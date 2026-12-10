@@ -1,0 +1,72 @@
+{
+  "executedAt": "2026-12-10T06:25:38.685Z",
+  "build": "WUMEN_E2E=1 (pre-granted host permissions; test build)",
+  "browser": "Playwright Chromium, fresh persistent profile, not signed in",
+  "results": [
+    {
+      "site": "zhihu",
+      "url": "https://www.zhihu.com/",
+      "status": "blocked",
+      "finalUrl": "https://www.zhihu.com/signin",
+      "title": "知乎 - 有问题，就会有答案",
+      "wumenStyle": true,
+      "hiddenCount": 0,
+      "copyCount": 0,
+      "visibleLoginOverlays": 0,
+      "note": "页面被重定向到登录、验证码或安全限制页，无法进行免登录验收",
+      "httpStatus": 200
+    },
+    {
+      "site": "xiaohongshu",
+      "url": "https://www.xiaohongshu.com/explore",
+      "status": "blocked",
+      "finalUrl": "https://www.xiaohongshu.com/website-login/error",
+      "title": "安全限制",
+      "wumenStyle": true,
+      "hiddenCount": 0,
+      "copyCount": 2,
+      "visibleLoginOverlays": 0,
+      "note": "页面被重定向到登录、验证码或安全限制页，无法进行免登录验收",
+      "httpStatus": 200
+    },
+    {
+      "site": "douyin",
+      "url": "https://www.douyin.com/",
+      "status": "blocked",
+      "finalUrl": "https://www.douyin.com/",
+      "title": "验证码中间页",
+      "wumenStyle": true,
+      "hiddenCount": 0,
+      "copyCount": 0,
+      "visibleLoginOverlays": 0,
+      "note": "页面被重定向到登录、验证码或安全限制页，无法进行免登录验收",
+      "httpStatus": 200
+    },
+    {
+      "site": "bilibili",
+      "url": "https://www.bilibili.com/",
+      "status": "signals_only",
+      "finalUrl": "https://www.bilibili.com/",
+      "title": "哔哩哔哩 (゜-゜)つロ 干杯~-bilibili",
+      "wumenStyle": true,
+      "hiddenCount": 1,
+      "copyCount": 0,
+      "visibleLoginOverlays": 0,
+      "note": "检测到 Wumen 注入，但这只是自动信号，不构成人工 passed",
+      "httpStatus": 200
+    },
+    {
+      "site": "weibo",
+      "url": "https://weibo.com/",
+      "status": "blocked",
+      "finalUrl": "https://weibo.com/newlogin",
+      "title": "微博 – 随时随地发现新鲜事",
+      "wumenStyle": true,
+      "hiddenCount": 0,
+      "copyCount": 0,
+      "visibleLoginOverlays": 0,
+      "note": "页面被重定向到登录、验证码或安全限制页，无法进行免登录验收",
+      "httpStatus": 200
+    }
+  ]
+}

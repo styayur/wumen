@@ -1,0 +1,18 @@
+import type { AdapterDiagnostics, SiteId } from './types';
+
+export type RuntimeMessage =
+  | { type: 'wumen:ping' }
+  | { type: 'wumen:dispose' }
+  | { type: 'wumen:refresh' }
+  | { type: 'wumen:get-diagnostics' }
+  | { type: 'wumen:enable-site'; siteId: SiteId; tabId: number }
+  | { type: 'wumen:disable-site'; siteId: SiteId; tabId: number }
+  | { type: 'wumen:get-diagnostics-for-tab'; tabId: number };
+
+export type DiagnosticsResponse =
+  { ok: true; diagnostics: AdapterDiagnostics } | { ok: false; error: string };
+
+export interface EnableSiteResponse {
+  ok: boolean;
+  error?: string;
+}
