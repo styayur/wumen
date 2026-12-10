@@ -82,13 +82,13 @@ PLAYWRIGHT_BROWSERS_PATH=.cache/ms-playwright node scripts/real-platform-check.m
 
 发行地址：`https://github.com/styayur/wumen/releases/tag/v0.1.0-rc.1`（prerelease）。
 
-| 项                 | 结果                                                                       |
-| ------------------ | -------------------------------------------------------------------------- |
-| GitHub Actions CI  | passed（run 48487634709）                                                  |
-| CodeQL             | passed（run 48487634570，javascript-typescript）                           |
-| 资产重新下载       | 两个 ZIP 与 `SHA256SUMS` 均通过 `sha256sum -c`                             |
-| 发行包 manifest    | `version 0.1.0`；permissions 仅 `storage`/`scripting`/`activeTab`；无 `host_permissions`、无静态 `content_scripts` |
-| 干净配置安装       | Playwright Chromium 1255 全新 profile 加载解压目录成功；`chrome.permissions.getAll()` 返回 `origins: []`；Popup 正常渲染并显示「本地运行 · 无浏览记录上传」 |
+| 项                | 结果                                                                                                                                                        |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GitHub Actions CI | passed（run 48487634709）                                                                                                                                   |
+| CodeQL            | passed（run 48487634570，javascript-typescript）                                                                                                            |
+| 资产重新下载      | 两个 ZIP 与 `SHA256SUMS` 均通过 `sha256sum -c`                                                                                                              |
+| 发行包 manifest   | `version 0.1.0`；permissions 仅 `storage`/`scripting`/`activeTab`；无 `host_permissions`、无静态 `content_scripts`                                          |
+| 干净配置安装      | Playwright Chromium 1255 全新 profile 加载解压目录成功；`chrome.permissions.getAll()` 返回 `origins: []`；Popup 正常渲染并显示「本地运行 · 无浏览记录上传」 |
 
 发行验证在 Release 创建后执行，因此该节内容未包含在本次源码归档中。
 
