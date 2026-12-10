@@ -79,16 +79,18 @@ Bilibili 的 `live` 为 `observed` 仅表示视频详情页、搜索页与评论
 
 ## 自动化测试
 
-| 层级               | 结果                                                      |
-| ------------------ | --------------------------------------------------------- |
-| Typecheck          | passed（strict）                                          |
-| Lint               | passed（4 条既有 console warning）                        |
-| Format             | passed                                                    |
-| Unit + Integration | 63 passed                                                 |
-| E2E                | 6 passed                                                  |
-| Production build   | passed                                                    |
-| Manifest 权限检查  | 无 host_permissions、无静态 content_scripts、无 E2E 消息  |
-| Dependency audit   | passed（本地 `pnpm audit --audit-level high` 无已知漏洞） |
+| 层级               | 结果                                                                                   |
+| ------------------ | -------------------------------------------------------------------------------------- |
+| Typecheck          | passed（strict）                                                                       |
+| Lint               | passed（4 条既有 console warning）                                                     |
+| Format             | passed                                                                                 |
+| Unit + Integration | 63 passed                                                                              |
+| E2E                | 6 passed                                                                               |
+| Production build   | passed                                                                                 |
+| Manifest 权限检查  | 无 host_permissions、无静态 content_scripts、无 E2E 消息                               |
+| Dependency audit   | passed（本地 `pnpm audit --audit-level high` 无已知漏洞）                              |
+| CI                 | passed（run 48562468745：lint/format/typecheck、unit、build、E2E、audit 全部 success） |
+| CodeQL             | passed（run 48562468575：javascript-typescript analyze success）                       |
 
 ## UI 回归
 
@@ -102,6 +104,22 @@ Bilibili 的 `live` 为 `observed` 仅表示视频详情页、搜索页与评论
 - 小红书未取得匿名可访问的公开笔记 URL。
 - E2E 的外部权限撤销事件为测试构建模拟，真实 Chrome 扩展管理页撤销未自动化。
 - 未执行 Chrome Web Store 安装验收；Firefox 未支持。
+
+## 发行验证
+
+- 标签：`v0.2.0-rc.1`（提交 `fedeadc`），GitHub Release：<https://github.com/styayur/wumen/releases/tag/v0.2.0-rc.1>，标记为 Pre-release。
+- 资产：`wumen-0.2.0-rc.1-chrome-mv3.zip`、`wumen-0.2.0-rc.1-source.zip`、`SHA256SUMS`。
+- 从 Release 重新下载三个资产后执行 `sha256sum -c SHA256SUMS`：全部 `OK`。
+- 重新解压下载的 ZIP：manifest 版本 `0.2.0`，权限仅为 `storage`、`scripting`、`activeTab`，无 `host_permissions`、无静态 `content_scripts`、无 E2E 专用消息。
+- 在全新 Playwright Chromium 配置中加载解压目录：Service Worker 启动，`chrome.permissions.getAll()` 返回 `origins: []`，Popup 正常渲染。
+- `v0.1.0-rc.1` 的标签与三项资产保持不变，未被覆盖。
+
+SHA-256：
+
+| 资产                              | SHA-256                                                            |
+| --------------------------------- | ------------------------------------------------------------------ |
+| `wumen-0.2.0-rc.1-chrome-mv3.zip` | `83f20a3157c85da2907dad5d82aad7ddad927862b4ccb1b11eec2707bf9614f1` |
+| `wumen-0.2.0-rc.1-source.zip`     | `ec0ec337b128cd398b64cb1c187ef6da7dad1df7a6c96adf111f7fe64c976b39` |
 
 ## 发布决定
 
