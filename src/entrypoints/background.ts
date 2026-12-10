@@ -1,5 +1,12 @@
 import { defineBackground } from 'wxt/utils/define-background';
 import { browser } from 'wxt/browser';
+import {
+  disableSites,
+  disableSitesForRemovedOrigins,
+  reconcileSettingsWithPermissions,
+  type PermissionLifecycleDeps,
+} from '@/core/permission-manager';
+import type { StorageAreaLike } from '@/core/settings';
 import type { RuntimeMessage } from '@/shared/messages';
 import { getSiteById, SITE_DEFINITIONS } from '@/shared/sites';
 import type { SiteDefinition } from '@/shared/types';
@@ -12,6 +19,15 @@ const HANDLED_MESSAGES = new Set<string>([
   'wumen:disable-site',
   'wumen:get-diagnostics-for-tab',
 ]);
+if (__WUMEN_E2E__) {
+  HANDLED_MESSAGES.add('wumen:e2e-simulate-permission-removal');
+}
+
+const lifecycleDeps: PermissionLifecycleDeps = {
+  permissions: browser.permissions,
+  storage: browser.storage.local as unknown as StorageAreaLike,
+  tabs: browser.tabs,
+};
 
 function scriptId(site: SiteDefinition): string {
   return `${SCRIPT_PREFIX}${site.id}`;
@@ -147,28 +163,44 @@ async function handleMessage(message: RuntimeMessage): Promise<unknown> {
         return { ok: false, error: 'content-script-unavailable' };
       }
     }
+    case 'wumen:e2e-simulate-permission-removal': {
+      if (!__WUMEN_E2E__) {
+        return { ok: false, error: 'unknown-message' };
+      }
+      const disabled = await disableSites([message.siteId], lifecycleDeps);
+      await reconcileContentScripts();
+      return { ok: true, disabled };
+    }
     default:
       return { ok: false, error: 'unknown-message' };
   }
 }
 
+async function reconcileAll(): Promise<void> {
+  await reconcileSettingsWithPermissions(lifecycleDeps);
+  await reconcileContentScripts();
+}
+
 export default defineBackground(() => {
-  void reconcileContentScripts();
+  void reconcileAll();
 
   browser.runtime.onInstalled.addListener(() => {
-    void reconcileContentScripts();
+    void reconcileAll();
   });
 
   browser.runtime.onStartup.addListener(() => {
-    void reconcileContentScripts();
+    void reconcileAll();
   });
 
   browser.permissions.onAdded.addListener(() => {
     void reconcileContentScripts();
   });
 
-  browser.permissions.onRemoved.addListener(() => {
-    void reconcileContentScripts();
+  browser.permissions.onRemoved.addListener((removed) => {
+    void (async () => {
+      await disableSitesForRemovedOrigins(removed.origins ?? [], lifecycleDeps);
+      await reconcileContentScripts();
+    })();
   });
 
   browser.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResponse) => {

@@ -18,10 +18,12 @@ export default defineContentScript({
       return;
     }
 
+    let runtime: ContentRuntime | null = null;
     try {
-      const runtime = new ContentRuntime(site, ctx);
+      runtime = new ContentRuntime(site, ctx);
       await runtime.start();
     } catch (error) {
+      runtime?.dispose();
       clearRuntimeActive();
       console.warn('[Wumen] content runtime failed to start', error);
     }

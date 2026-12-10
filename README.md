@@ -5,13 +5,13 @@ Open the web. Close the noise.
 
 Wumen 是一个本地优先的 Chrome 扩展：按站点授权后，移除登录遮罩、广告和 App 引导，恢复正文复制与视频页体验。所有修改可逆，暂停即恢复原页面。
 
-> 当前版本：`v0.1.0-rc.1`（Release Candidate）。manifest 版本为 `0.1.0`。P0 平台的匿名人工验收尚未完成，因此不标记 Stable。
+> 当前版本：`v0.2.0-rc.1`（Release Candidate）。manifest 版本为 `0.2.0`。本版聚焦权限撤销与运行时生命周期；P0 平台的匿名人工验收尚未完成，因此不标记 Stable。
 
 ![Popup 主界面](docs/testing/screenshots/automated-popup-main.png)
 
 ![信息中心](docs/testing/screenshots/automated-popup.png)
 
-> 截图来自 Playwright 自动化 E2E（340px 视口，测试环境）。真实平台验收状态见 [验收记录](docs/testing/acceptance-2026-12-10.md)。
+> 截图来自 Playwright 自动化 E2E（340px 视口，测试环境）。真实平台验收状态见 [v0.2.0 验收记录](docs/testing/acceptance-2026-12-10-v0.2.0.md)。
 
 ## 它做什么
 
@@ -52,6 +52,8 @@ Wumen 是一个本地优先的 Chrome 扩展：按站点授权后，移除登录
 
 规则范围、选择器与已知限制见 [站点支持](docs/SITE_SUPPORT.md)。
 
+验收状态分为 `implementation`、`automated`、`live`、`manual` 四层。fixture 测试通过只计入 `automated`；当前仅 Bilibili 在真实公网达到 `live: observed`，所有平台的 `manual` 均为 `not_executed`。知乎、小红书、抖音、微博的自动观测被登录、验证码或安全限制阻断，与未执行严格区分。
+
 ## 权限模型
 
 安装时只申请：
@@ -61,6 +63,8 @@ Wumen 是一个本地优先的 Chrome 扩展：按站点授权后，移除登录
 - `activeTab`：用户点击扩展时访问当前标签页。
 
 站点权限是**可选的、按平台独立的**，不申请 `<all_urls>`。只有你在某个站点点击「开启增强」时，才会请求该站点的访问权限；随时可在信息中心的「权限说明」中撤销。
+
+撤销某个平台的权限会同时停用该平台的全局增强，并让所有已打开的该平台标签页恢复原状；其他平台不受影响。从 Chrome 扩展管理页外部撤销权限同样会被处理；重新授权后需要你再次主动开启增强。
 
 ## 隐私
 
@@ -73,7 +77,7 @@ Wumen 是一个本地优先的 Chrome 扩展：按站点授权后，移除登录
 
 ### 从发行包安装
 
-1. 从 [Releases](https://github.com/styayur/wumen/releases) 下载 `wumen-0.1.0-rc.1-chrome-mv3.zip` 与 `SHA256SUMS`。
+1. 从 [Releases](https://github.com/styayur/wumen/releases) 下载 `wumen-0.2.0-rc.1-chrome-mv3.zip` 与 `SHA256SUMS`。
 2. 校验：`sha256sum -c SHA256SUMS`（Windows 可用 `certutil -hashfile`）。
 3. 解压 ZIP。
 4. 打开 `chrome://extensions`，启用「开发者模式」，选择「加载已解压的扩展程序」，指向解压目录。
@@ -110,15 +114,15 @@ pnpm exec playwright install chromium
 
 ## 当前验证状态
 
-| 项目                       | 状态                                                    |
-| -------------------------- | ------------------------------------------------------- |
-| Typecheck / Lint / Format  | 通过                                                    |
-| 单元 + 集成测试            | 50 项通过                                               |
-| Playwright E2E             | 3 项通过                                                |
-| 正式构建 manifest 最小权限 | 通过（无 `host_permissions`、无静态 `content_scripts`） |
-| 真实平台人工验收           | 未执行（P0 被登录/风控阻断）                            |
+| 项目                       | 状态                                                                 |
+| -------------------------- | -------------------------------------------------------------------- |
+| Typecheck / Lint / Format  | 通过                                                                 |
+| 单元 + 集成测试            | 63 项通过                                                            |
+| Playwright E2E             | 6 项通过（含双标签页撤销、暂停后重注入、20 次暂停/恢复）             |
+| 正式构建 manifest 最小权限 | 通过（无 `host_permissions`、无静态 `content_scripts`、无 E2E 消息） |
+| 真实平台人工验收           | 未执行（P0 被登录/风控阻断）                                         |
 
-真实平台观测：知乎、小红书、抖音、微博均被重定向到登录、验证码或安全限制页；Bilibili 首页加载成功并移除了登录提示浮层。完整记录见 [验收记录](docs/testing/acceptance-2026-12-10.md)。
+真实平台自动观测：知乎公开问题页返回 HTTP 403；小红书探索页被安全限制；抖音触发验证码；微博跳转登录。Bilibili 视频详情页、搜索页与评论区在未登录状态可访问且 Wumen 已注入，但只记为 `live: observed`，不计为人工通过。完整记录见 [v0.2.0 验收记录](docs/testing/acceptance-2026-12-10-v0.2.0.md)。
 
 ## 文档
 

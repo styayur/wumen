@@ -5,13 +5,13 @@
 
 Wumen is a local-first Chrome extension that removes login walls, ads and app prompts on supported sites, restores text copying and improves video pages. Every DOM change is reversible: pause Wumen and the original page returns.
 
-> Current release: `v0.1.0-rc.1` (Release Candidate). The manifest version is `0.1.0`. Anonymous manual acceptance on P0 sites is not complete, so this is not marked Stable.
+> Current release: `v0.2.0-rc.1` (Release Candidate). The manifest version is `0.2.0`. This release focuses on permission revocation and runtime lifecycle. Anonymous manual acceptance on P0 sites is not complete, so this is not marked Stable.
 
 ![Popup](docs/testing/screenshots/automated-popup-main.png)
 
 ![Info center](docs/testing/screenshots/automated-popup.png)
 
-> Screenshots come from Playwright E2E runs (340px viewport, test environment). See the [acceptance record](docs/testing/acceptance-2026-12-10.md).
+> Screenshots come from Playwright E2E runs (340px viewport, test environment). See the [v0.2.0 acceptance record](docs/testing/acceptance-2026-12-10-v0.2.0.md).
 
 ## What it does
 
@@ -60,6 +60,8 @@ At install time Wumen requests only:
 
 Site access is optional and per-platform. Wumen never asks for `<all_urls>`. Access is requested only when you click "Enable" on a site and can be revoked from the info center at any time.
 
+Revoking one site disables enhancement for that site globally and restores every open tab of that site; other sites are unaffected. Revocation from Chrome's extension manager is handled too. After re-granting, you must explicitly enable enhancement again.
+
 ## Privacy
 
 - No server, accounts, analytics or remote code.
@@ -72,7 +74,7 @@ See [Privacy](docs/PRIVACY.md).
 
 ### From a release
 
-1. Download `wumen-0.1.0-rc.1-chrome-mv3.zip` and `SHA256SUMS` from [Releases](https://github.com/styayur/wumen/releases).
+1. Download `wumen-0.2.0-rc.1-chrome-mv3.zip` and `SHA256SUMS` from [Releases](https://github.com/styayur/wumen/releases).
 2. Verify with `sha256sum -c SHA256SUMS`.
 3. Unzip the archive.
 4. Open `chrome://extensions`, enable Developer mode, choose "Load unpacked" and select the unzipped folder.
@@ -109,15 +111,15 @@ E2E uses a `WUMEN_E2E=1` build that pre-grants host permissions and statically r
 
 ## Verification status
 
-| Item                                    | Status                                                       |
-| --------------------------------------- | ------------------------------------------------------------ |
-| Typecheck / lint / format               | Passing                                                      |
-| Unit + integration                      | 50 passing                                                   |
-| Playwright E2E                          | 3 passing                                                    |
-| Production manifest minimal permissions | Passing (no `host_permissions`, no static `content_scripts`) |
-| Real-platform manual acceptance         | Not executed (P0 blocked by login/risk control)              |
+| Item                                    | Status                                                                       |
+| --------------------------------------- | ---------------------------------------------------------------------------- |
+| Typecheck / lint / format               | Passing                                                                      |
+| Unit + integration                      | 63 passing                                                                   |
+| Playwright E2E                          | 6 passing (multi-tab revocation, re-injection on resume, 20 pause/resume)    |
+| Production manifest minimal permissions | Passing (no `host_permissions`, no static `content_scripts`, no E2E message) |
+| Real-platform manual acceptance         | Not executed (P0 blocked by login/risk control)                              |
 
-Real-network observation: Zhihu, Xiaohongshu, Douyin and Weibo redirected to login, CAPTCHA or security-restriction pages; the Bilibili homepage loaded and its login popover was removed. Full record: [acceptance record](docs/testing/acceptance-2026-12-10.md).
+Acceptance uses four layers: `implementation`, `automated`, `live` and `manual`. Fixture tests count only as `automated`. On the real network, Zhihu returned HTTP 403, Xiaohongshu hit a security restriction, Douyin showed a CAPTCHA and Weibo redirected to login; all are recorded as `blocked`. Bilibili video, search and comment surfaces loaded anonymously with Wumen injected and are recorded as `live: observed`; no platform has `manual` acceptance. Full record: [v0.2.0 acceptance record](docs/testing/acceptance-2026-12-10-v0.2.0.md).
 
 ## Documentation
 

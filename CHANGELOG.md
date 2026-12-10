@@ -2,7 +2,45 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 的结构，版本号遵循 SemVer。
 
-## [0.1.0-rc.1] - 2026-12-10
+## [0.2.0-rc.1] - 2026-12-10
+
+可靠性与生命周期加固。`manifest.version` 为 `0.2.0`，GitHub Release 标记为 `v0.2.0-rc.1`，因为 P0 平台的匿名人工验收仍未完成。
+
+### Added
+
+- 平台验收四态模型：`implementation`、`automated`、`live`、`manual`；`blocked` 与 `not_executed` 严格区分。
+- 双标签页、跨平台权限撤销测试；暂停后经后台重新注入的 E2E；20 次连续暂停/恢复 E2E；25 次暂停/恢复运行时单元测试。
+- Navigation API `navigate` 事件使用目标 URL 判定路由，覆盖 `pushState` / `replaceState`。
+- 真实平台观测扩展到知乎公开问题页、小红书笔记流、Bilibili 视频详情页、搜索页与评论区。
+
+### Fixed
+
+- 撤销单个平台权限时未关闭全局增强、未恢复其他已打开标签页的问题。
+- 从 Chrome 扩展管理页外部撤销权限后状态未同步的问题。
+- 重启后「已启用但权限缺失」的残留状态。
+- `ContentRuntime` 的 storage、runtime message、popstate 与 Navigation API 监听器未在 dispose 时移除的问题。
+- 监听了并不存在的字面量 `wxt:locationchange` 事件，以及 `navigate` 事件期间读取旧 `location.href` 导致的路由误判。
+- SPA 从站点导航离开后返回时适配器未重新启用的问题。
+- 重复启动可能产生重复实例与重复订阅的问题。
+
+### Changed
+
+- 权限停用会写入显式 `enabled: false`；重新授权后必须由用户主动开启增强。
+- 正式构建继续排除 E2E 专用权限、静态 content script 与 E2E 模拟消息。
+
+### Testing
+
+- 单元 + 集成：63 项通过。
+- E2E：6 项通过（含双标签页撤销、暂停后重注入、20 次暂停/恢复）。
+- 真实平台：Bilibili 视频/搜索/评论区 `live: observed`；知乎、小红书、抖音、微博 `blocked`；全部平台人工验收 `not_executed`。
+
+### Notes
+
+- 外部撤销权限的 E2E 事件由仅存在于 `WUMEN_E2E=1` 构建的消息模拟；正式构建不含该消息。
+- 稳定版 `v0.2.0` 需在 P0 平台完成匿名人工验收后评估。
+
+[0.2.0-rc.1]: https://github.com/styayur/wumen/releases/tag/v0.2.0-rc.1
+[0.1.0-rc.1]: https://github.com/styayur/wumen/releases/tag/v0.1.0-rc.1
 
 首个发布候选版本。`manifest.version` 为 `0.1.0`，GitHub Release 标记为 `v0.1.0-rc.1`，因为 P0 平台的匿名人工验收尚未完成。
 

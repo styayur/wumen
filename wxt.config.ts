@@ -12,11 +12,16 @@ const ICONS = {
 
 export default defineConfig({
   srcDir: 'src',
+  vite: () => ({
+    define: {
+      __WUMEN_E2E__: JSON.stringify(isE2E),
+    },
+  }),
   manifest: {
     name: 'Wumen 无门',
     short_name: 'Wumen',
     description: '让网页回到内容本身。本地运行的网页增强扩展。',
-    version: '0.1.0',
+    version: '0.2.0',
     default_locale: 'zh_CN',
     minimum_chrome_version: '116',
     permissions: ['storage', 'scripting', 'activeTab'],

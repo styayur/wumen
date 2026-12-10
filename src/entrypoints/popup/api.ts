@@ -110,6 +110,7 @@ export async function pauseSite(site: SiteDefinition, tabId: number | null): Pro
 }
 
 export async function revokeSiteAccess(site: SiteDefinition, tabId: number | null): Promise<void> {
+  await setSiteEnabled(storage, site.id, false);
   try {
     await browser.permissions.remove({ origins: [...site.matchPatterns] });
   } catch {

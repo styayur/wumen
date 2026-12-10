@@ -1,72 +1,218 @@
 {
-  "executedAt": "2026-12-10T06:25:38.685Z",
+  "executedAt": "2026-12-10T13:55:27.595Z",
   "build": "WUMEN_E2E=1 (pre-granted host permissions; test build)",
   "browser": "Playwright Chromium, fresh persistent profile, not signed in",
-  "results": [
-    {
+  "model": {
+    "implementation": "代码与规则已实现，不代表平台有效",
+    "automated": "fixture / jsdom 自动化通过，不代表真实平台通过",
+    "live": "全新未登录配置自然访问真实公网：observed / blocked / unreachable / failed",
+    "manual": "人工在真实平台验收；本轮未执行"
+  },
+  "sites": {
+    "zhihu": {
       "site": "zhihu",
-      "url": "https://www.zhihu.com/",
-      "status": "blocked",
-      "finalUrl": "https://www.zhihu.com/signin",
-      "title": "知乎 - 有问题，就会有答案",
-      "wumenStyle": true,
-      "hiddenCount": 0,
-      "copyCount": 0,
-      "visibleLoginOverlays": 0,
-      "note": "页面被重定向到登录、验证码或安全限制页，无法进行免登录验收",
-      "httpStatus": 200
+      "implementation": "implemented",
+      "automated": "see tests",
+      "live": "blocked",
+      "manual": "not_executed",
+      "targets": ["zhihu-question"]
+    },
+    "xiaohongshu": {
+      "site": "xiaohongshu",
+      "implementation": "implemented",
+      "automated": "see tests",
+      "live": "blocked",
+      "manual": "not_executed",
+      "targets": ["xiaohongshu-explore"]
+    },
+    "douyin": {
+      "site": "douyin",
+      "implementation": "implemented",
+      "automated": "see tests",
+      "live": "blocked",
+      "manual": "not_executed",
+      "targets": ["douyin-home"]
+    },
+    "bilibili": {
+      "site": "bilibili",
+      "implementation": "implemented",
+      "automated": "see tests",
+      "live": "observed",
+      "manual": "not_executed",
+      "targets": ["bilibili-video", "bilibili-search", "bilibili-comments"]
+    },
+    "weibo": {
+      "site": "weibo",
+      "implementation": "implemented",
+      "automated": "see tests",
+      "live": "blocked",
+      "manual": "not_executed",
+      "targets": ["weibo-home"]
+    }
+  },
+  "targets": [
+    {
+      "id": "zhihu-question",
+      "site": "zhihu",
+      "surface": "公开问题页",
+      "url": "https://www.zhihu.com/question/19550225",
+      "live": "blocked",
+      "httpStatus": 403,
+      "finalUrl": "https://www.zhihu.com/question/19550225",
+      "title": "",
+      "wumen": {
+        "style": true,
+        "hiddenCount": 0,
+        "copyCount": 0,
+        "visibleLoginOverlays": 0
+      },
+      "content": {
+        "detected": false,
+        "selectorCounts": {
+          "question": 0,
+          "answer": 0
+        }
+      },
+      "note": "平台返回登录、验证码、安全限制或访问拒绝，无法进行免登录验收"
     },
     {
+      "id": "xiaohongshu-explore",
       "site": "xiaohongshu",
+      "surface": "公开笔记流（匿名无法取得可打开的笔记 URL）",
       "url": "https://www.xiaohongshu.com/explore",
-      "status": "blocked",
+      "live": "blocked",
+      "httpStatus": 200,
       "finalUrl": "https://www.xiaohongshu.com/website-login/error",
       "title": "安全限制",
-      "wumenStyle": true,
-      "hiddenCount": 0,
-      "copyCount": 2,
-      "visibleLoginOverlays": 0,
-      "note": "页面被重定向到登录、验证码或安全限制页，无法进行免登录验收",
-      "httpStatus": 200
+      "wumen": {
+        "style": true,
+        "hiddenCount": 0,
+        "copyCount": 2,
+        "visibleLoginOverlays": 0
+      },
+      "content": {
+        "detected": false,
+        "selectorCounts": {
+          "note": 0
+        }
+      },
+      "note": "平台返回登录、验证码、安全限制或访问拒绝，无法进行免登录验收"
     },
     {
+      "id": "douyin-home",
       "site": "douyin",
+      "surface": "首页",
       "url": "https://www.douyin.com/",
-      "status": "blocked",
+      "live": "blocked",
+      "httpStatus": 200,
       "finalUrl": "https://www.douyin.com/",
       "title": "验证码中间页",
-      "wumenStyle": true,
-      "hiddenCount": 0,
-      "copyCount": 0,
-      "visibleLoginOverlays": 0,
-      "note": "页面被重定向到登录、验证码或安全限制页，无法进行免登录验收",
-      "httpStatus": 200
+      "wumen": {
+        "style": true,
+        "hiddenCount": 0,
+        "copyCount": 0,
+        "visibleLoginOverlays": 0
+      },
+      "content": {
+        "detected": false,
+        "selectorCounts": {
+          "feed": 0
+        }
+      },
+      "note": "平台返回登录、验证码、安全限制或访问拒绝，无法进行免登录验收"
     },
     {
+      "id": "bilibili-video",
       "site": "bilibili",
-      "url": "https://www.bilibili.com/",
-      "status": "signals_only",
-      "finalUrl": "https://www.bilibili.com/",
-      "title": "哔哩哔哩 (゜-゜)つロ 干杯~-bilibili",
-      "wumenStyle": true,
-      "hiddenCount": 1,
-      "copyCount": 0,
-      "visibleLoginOverlays": 0,
-      "note": "检测到 Wumen 注入，但这只是自动信号，不构成人工 passed",
-      "httpStatus": 200
+      "surface": "视频详情页",
+      "url": "https://www.bilibili.com/video/BV1GJ411x7h7",
+      "live": "observed",
+      "httpStatus": 200,
+      "finalUrl": "https://www.bilibili.com/video/BV1GJ411x7h7/",
+      "title": "【官方 MV】Never Gonna Give You Up - Rick Astley_哔哩哔哩_bilibili",
+      "wumen": {
+        "style": true,
+        "hiddenCount": 2,
+        "copyCount": 1,
+        "visibleLoginOverlays": 0
+      },
+      "content": {
+        "detected": true,
+        "selectorCounts": {
+          "player": 3,
+          "title": 3
+        }
+      },
+      "note": "页面自然加载，Wumen 已注入且目标内容存在；仅自动观测，不是人工验收"
     },
     {
+      "id": "bilibili-search",
+      "site": "bilibili",
+      "surface": "搜索页",
+      "url": "https://search.bilibili.com/all?keyword=%E7%BA%AA%E5%BD%95%E7%89%87",
+      "live": "observed",
+      "httpStatus": 200,
+      "finalUrl": "https://search.bilibili.com/all",
+      "title": "纪录片-视频-哔哩哔哩视频",
+      "wumen": {
+        "style": true,
+        "hiddenCount": 1,
+        "copyCount": 0,
+        "visibleLoginOverlays": 0
+      },
+      "content": {
+        "detected": true,
+        "selectorCounts": {
+          "results": 50
+        }
+      },
+      "note": "页面自然加载，Wumen 已注入且目标内容存在；仅自动观测，不是人工验收"
+    },
+    {
+      "id": "bilibili-comments",
+      "site": "bilibili",
+      "surface": "视频评论区",
+      "url": "https://www.bilibili.com/video/BV1GJ411x7h7#comment",
+      "live": "observed",
+      "httpStatus": 200,
+      "finalUrl": "https://www.bilibili.com/video/BV1GJ411x7h7/",
+      "title": "【官方 MV】Never Gonna Give You Up - Rick Astley_哔哩哔哩_bilibili",
+      "wumen": {
+        "style": true,
+        "hiddenCount": 0,
+        "copyCount": 1,
+        "visibleLoginOverlays": 0
+      },
+      "content": {
+        "detected": true,
+        "selectorCounts": {
+          "comments": 1
+        }
+      },
+      "note": "页面自然加载，Wumen 已注入且目标内容存在；仅自动观测，不是人工验收"
+    },
+    {
+      "id": "weibo-home",
       "site": "weibo",
+      "surface": "首页",
       "url": "https://weibo.com/",
-      "status": "blocked",
+      "live": "blocked",
+      "httpStatus": 200,
       "finalUrl": "https://weibo.com/newlogin",
       "title": "微博 – 随时随地发现新鲜事",
-      "wumenStyle": true,
-      "hiddenCount": 0,
-      "copyCount": 0,
-      "visibleLoginOverlays": 0,
-      "note": "页面被重定向到登录、验证码或安全限制页，无法进行免登录验收",
-      "httpStatus": 200
+      "wumen": {
+        "style": true,
+        "hiddenCount": 0,
+        "copyCount": 0,
+        "visibleLoginOverlays": 0
+      },
+      "content": {
+        "detected": false,
+        "selectorCounts": {
+          "feed": 0
+        }
+      },
+      "note": "平台返回登录、验证码、安全限制或访问拒绝，无法进行免登录验收"
     }
   ]
 }

@@ -22,6 +22,16 @@
 - [ ] 真实平台人工验收（P0 必须）。
 - [ ] 根据验收修复规则并发布 v0.1.0 Stable。
 
+## Phase 1.5：v0.2.0 可靠性与生命周期
+
+- [x] 单平台权限撤销关闭全局增强并恢复所有已打开标签页。
+- [x] 处理 Chrome 扩展管理页的外部撤销与重启后的状态修复。
+- [x] ContentRuntime 监听器、定时器、WXT 上下文生命周期成对释放。
+- [x] 双标签页、跨平台撤销、20 次暂停/恢复测试。
+- [x] 平台验收四态模型（implementation / automated / live / manual）。
+- [x] Bilibili 视频、搜索、评论区真实公网观测。
+- [ ] P0 真实平台人工验收。
+
 ## Phase 2：稳定性与规则质量
 
 - [ ] 采用更稳定的语义锚点，减少纯类名依赖。
@@ -49,4 +59,4 @@
 - 正式构建 manifest 不含 `host_permissions` 与静态 `content_scripts`。
 - 依赖审计无 high/critical。
 - P0 平台完成匿名全新配置人工验收。
-- 未完成上述门禁时只发布 `v0.1.0-rc.N`，不得标记 Stable。
+- 未完成上述门禁时只发布对应版本的 `vX.Y.Z-rc.N`，不得标记 Stable。

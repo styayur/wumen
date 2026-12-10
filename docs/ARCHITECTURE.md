@@ -65,6 +65,14 @@ src/
 
 撤销权限或暂停时，内容脚本执行 `restore()` 移除所有修改，后台注销对应动态脚本。
 
+权限撤销遵循单一职责链：
+
+1. Popup 撤销时先写入该站点 `enabled: false`，再调用 `chrome.permissions.remove`。
+2. 用户从 Chrome 扩展管理页撤销时，后台 `permissions.onRemoved` 把被移除的 origins 映射为站点，只有在 `permissions.contains` 确认已不再持有时才停用，避免部分移除或 API 异常造成误伤。
+3. 停用会写入显式设置并广播 `wumen:site-disabled`；每个内容脚本只处理与自身站点匹配的消息，其他平台保持运行。
+4. 后台注销该站点的动态脚本；浏览器重启后还会把「已启用但权限缺失」的残留状态修复为停用。
+5. 重新授权只恢复权限，不自动开启增强；用户必须再次点击「开启增强」。
+
 ## 内容脚本生命周期
 
 `wumen.content` 以 `document_start` 运行，入口只做三件事：
@@ -77,8 +85,16 @@ src/
 
 - 读取设置，站点启用时创建适配器。
 - 监听 `chrome.storage.onChanged`：暂停即销毁适配器，功能开关变化即重建。
-- 监听 `wxt:locationchange`、`popstate` 与 Navigation API，在 SPA 路由变化后立即重放规则，并在 300ms、1000ms 再次重放，覆盖延迟渲染。
-- 响应 `ping`、`get-diagnostics`、`refresh`、`dispose` 消息。
+- 监听 `wxt:locationchange`、`popstate` 与 Navigation API，在 SPA 路由变化后立即重放规则，并在 300ms、1000ms 再次重放，覆盖延迟渲染；导航离开站点时销毁适配器，返回站点后重新创建。
+- 响应 `ping`、`get-diagnostics`、`refresh`、`dispose`、`site-disabled` 消息。
+
+生命周期约束：
+
+- 每次订阅都保存返回的取消函数，`dispose()` 统一调用；storage、runtime message、窗口事件与 Navigation API 监听器全部成对注册/移除。
+- 通过 `ctx.onInvalidated` 接入 WXT 上下文失效，并在 dispose 时注销该回调。
+- 定时器集中存放，dispose 时清空。
+- 入口的全局标记避免重复实例；`start()` 自身也做了幂等保护。
+- 暂停/恢复只销毁并重建适配器，不会新增运行时监听器，因此反复切换不会累积资源。
 
 ## 适配器与规则引擎
 

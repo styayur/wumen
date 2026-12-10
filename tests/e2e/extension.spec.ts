@@ -112,6 +112,47 @@ async function setSiteEnabled(siteId: string, enabled: boolean): Promise<void> {
   );
 }
 
+async function readSiteEnabled(siteId: string): Promise<boolean | undefined> {
+  return (await worker.evaluate(
+    async ({ key, siteId }) => {
+      const api = (globalThis as unknown as { chrome: ChromeLike }).chrome;
+      const stored = await api.storage.local.get(key);
+      const settings = stored[key] as { sites?: Record<string, { enabled?: boolean }> } | undefined;
+      return settings?.sites?.[siteId]?.enabled;
+    },
+    { key: STORAGE_KEY, siteId },
+  )) as boolean | undefined;
+}
+
+async function sendRuntimeMessage(message: unknown): Promise<unknown> {
+  const extensionId = new URL(worker.url()).host;
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${extensionId}/popup.html`);
+  const response = await page.evaluate(async (payload) => {
+    const api = (
+      globalThis as unknown as {
+        chrome: { runtime: { sendMessage(message: unknown): Promise<unknown> } };
+      }
+    ).chrome;
+    return api.runtime.sendMessage(payload);
+  }, message);
+  await page.close();
+  return response;
+}
+
+async function simulateExternalPermissionRemoval(siteId: string): Promise<unknown> {
+  return sendRuntimeMessage({ type: 'wumen:e2e-simulate-permission-removal', siteId });
+}
+
+async function findTabId(prefix: string): Promise<number | null> {
+  return (await worker.evaluate(async (urlPrefix) => {
+    const api = (globalThis as unknown as { chrome: ChromeLike }).chrome;
+    const tabs = await api.tabs.query({});
+    const tab = tabs.find((candidate) => (candidate.url ?? '').startsWith(urlPrefix));
+    return typeof tab?.id === 'number' ? tab.id : null;
+  }, prefix)) as number | null;
+}
+
 async function readDiagnostics(): Promise<DiagnosticsShape | null> {
   return (await worker.evaluate(async () => {
     const api = (globalThis as unknown as { chrome: ChromeLike }).chrome;
@@ -186,6 +227,134 @@ test('xiaohongshu: removes login container and restores note copy on a fresh pro
   await page.close();
 });
 
+test('permission removal disposes every zhihu tab and leaves xiaohongshu running', async () => {
+  const first = await context.newPage();
+  const second = await context.newPage();
+  const other = await context.newPage();
+
+  await first.goto('https://www.zhihu.com/question/1');
+  await second.goto('https://www.zhihu.com/question/2');
+  await other.goto('https://www.xiaohongshu.com/explore/abc123');
+
+  await expect(first.locator('.signFlowModal')).toHaveAttribute(
+    'data-wumen-hidden',
+    'zhihu-login-modal',
+  );
+  await expect(second.locator('.signFlowModal')).toHaveAttribute(
+    'data-wumen-hidden',
+    'zhihu-login-modal',
+  );
+  await expect(other.locator('.login-container')).toHaveAttribute('data-wumen-hidden');
+
+  const response = await simulateExternalPermissionRemoval('zhihu');
+  expect(response).toMatchObject({ ok: true, disabled: ['zhihu'] });
+
+  await expect(first.locator('[data-wumen-hidden]')).toHaveCount(0, { timeout: 10_000 });
+  await expect(second.locator('[data-wumen-hidden]')).toHaveCount(0, { timeout: 10_000 });
+  await expect(first.locator('#wumen-style')).toHaveCount(0);
+  await expect(second.locator('#wumen-style')).toHaveCount(0);
+  await expect(other.locator('.login-container')).toHaveAttribute('data-wumen-hidden');
+  await expect(other.locator('#wumen-style')).toHaveCount(1);
+
+  expect(await readSiteEnabled('zhihu')).toBe(false);
+
+  const reloaded = await context.newPage();
+  await reloaded.goto('https://www.zhihu.com/question/3');
+  await reloaded.waitForTimeout(300);
+  await expect(reloaded.locator('[data-wumen-hidden]')).toHaveCount(0);
+
+  await setSiteEnabled('zhihu', true);
+  await expect(reloaded.locator('.signFlowModal')).toHaveAttribute(
+    'data-wumen-hidden',
+    'zhihu-login-modal',
+  );
+
+  await Promise.all([first.close(), second.close(), other.close(), reloaded.close()]);
+});
+
+test('popup pause disposes, and resume re-injects a single runtime', async () => {
+  const page = await context.newPage();
+  await page.goto('https://www.zhihu.com/question/1');
+  await expect(page.locator('.signFlowModal')).toHaveAttribute(
+    'data-wumen-hidden',
+    'zhihu-login-modal',
+  );
+
+  const tabId = await findTabId('https://www.zhihu.com/');
+  expect(tabId).not.toBeNull();
+
+  await setSiteEnabled('zhihu', false);
+  const disabled = await sendRuntimeMessage({ type: 'wumen:disable-site', siteId: 'zhihu', tabId });
+  expect(disabled).toMatchObject({ ok: true });
+  await expect(page.locator('[data-wumen-hidden]')).toHaveCount(0, { timeout: 10_000 });
+  await expect(page.locator('#wumen-style')).toHaveCount(0);
+
+  await setSiteEnabled('zhihu', true);
+  const enabled = await sendRuntimeMessage({ type: 'wumen:enable-site', siteId: 'zhihu', tabId });
+  expect(enabled).toMatchObject({ ok: true });
+
+  await expect(page.locator('.signFlowModal')).toHaveAttribute(
+    'data-wumen-hidden',
+    'zhihu-login-modal',
+  );
+  await expect(page.locator('#wumen-style')).toHaveCount(1);
+
+  await page.evaluate(() => {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div class="signFlowModal" id="resume-modal">resume</div>',
+    );
+  });
+  await expect(page.locator('#resume-modal')).toHaveAttribute('data-wumen-hidden');
+  await expect(page.locator('#wumen-style')).toHaveCount(1);
+
+  const diagnostics = await readDiagnostics();
+  expect(diagnostics?.diagnostics?.running).toBe(true);
+  expect(diagnostics?.diagnostics?.errors).toEqual([]);
+
+  await page.close();
+});
+
+test('zhihu survives 20 consecutive pause and resume cycles', async () => {
+  const page = await context.newPage();
+  await page.goto('https://www.zhihu.com/question/1');
+  await expect(page.locator('.signFlowModal')).toHaveAttribute(
+    'data-wumen-hidden',
+    'zhihu-login-modal',
+  );
+
+  for (let cycle = 0; cycle < 20; cycle += 1) {
+    await setSiteEnabled('zhihu', false);
+    await page.waitForTimeout(60);
+    await setSiteEnabled('zhihu', true);
+    await page.waitForTimeout(60);
+  }
+
+  await expect(page.locator('#wumen-style')).toHaveCount(1);
+  await expect(page.locator('.signFlowModal')).toHaveAttribute(
+    'data-wumen-hidden',
+    'zhihu-login-modal',
+  );
+
+  await setSiteEnabled('zhihu', false);
+  await expect(page.locator('[data-wumen-hidden]')).toHaveCount(0, { timeout: 10_000 });
+  await expect(page.locator('#wumen-style')).toHaveCount(0);
+
+  await setSiteEnabled('zhihu', true);
+  await expect(page.locator('.signFlowModal')).toHaveAttribute(
+    'data-wumen-hidden',
+    'zhihu-login-modal',
+  );
+  await expect(page.locator('#wumen-style')).toHaveCount(1);
+
+  const diagnostics = await readDiagnostics();
+  expect(diagnostics?.diagnostics?.running).toBe(true);
+  expect(diagnostics?.diagnostics?.observerActive).toBe(true);
+  expect(diagnostics?.diagnostics?.errors).toEqual([]);
+
+  await page.close();
+});
+
 test('popup: renders the minimal UI and the information center', async () => {
   const extensionId = new URL(worker.url()).host;
   const page = await context.newPage();
@@ -198,13 +367,17 @@ test('popup: renders the minimal UI and the information center', async () => {
       globalThis as unknown as {
         chrome: {
           tabs: { query: () => Promise<Array<{ id: number; url: string }>> };
-          permissions: { contains: () => Promise<boolean> };
+          permissions: {
+            contains: () => Promise<boolean>;
+            remove: () => Promise<boolean>;
+          };
           runtime: { sendMessage: () => Promise<unknown> };
         };
       }
     ).chrome;
     api.tabs.query = async () => [{ id: 1, url: 'https://www.zhihu.com/question/1?token=secret' }];
     api.permissions.contains = async () => true;
+    api.permissions.remove = async () => true;
     api.runtime.sendMessage = async () => ({
       ok: true,
       diagnostics: {
@@ -256,11 +429,18 @@ test('popup: renders the minimal UI and the information center', async () => {
 
   await page.locator('.info summary', { hasText: '项目信息' }).click();
   await expect(info.getByText('AGPL-3.0-only', { exact: true })).toBeVisible();
-  await expect(info.getByText('0.1.0', { exact: true }).last()).toBeVisible();
+  await expect(info.getByText('0.2.0', { exact: true }).last()).toBeVisible();
 
   await page.screenshot({ path: path.join(SCREENSHOTS, 'automated-popup.png'), fullPage: true });
 
   await page.locator('.back-button').click();
   await expect(info).toHaveCount(0);
+
+  await page.locator('.info-button').click();
+  await page.locator('.info summary', { hasText: '权限说明' }).click();
+  await page.getByRole('button', { name: '撤销当前网站权限' }).click();
+  await expect(page.locator('.info .notice')).toHaveText('已撤销权限。刷新页面后完全恢复原状。');
+  expect(await readSiteEnabled('zhihu')).toBe(false);
+
   await page.close();
 });

@@ -51,6 +51,28 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - name: Verify production manifest
+        run: |
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const manifest = JSON.parse(fs.readFileSync('.output/chrome-mv3/manifest.json', 'utf8'));
+          const fail = (message) => {
+            console.error(message);
+            process.exit(1);
+          };
+          if (manifest.host_permissions) fail('host_permissions must not ship');
+          if (manifest.content_scripts) fail('content_scripts must not ship');
+          if (JSON.stringify(manifest.permissions) !== JSON.stringify(['storage', 'scripting', 'activeTab'])) {
+            fail(`unexpected permissions: ${JSON.stringify(manifest.permissions)}`);
+          }
+          for (const file of ['background.js', 'content-scripts/wumen.js']) {
+            const source = fs.readFileSync(`.output/chrome-mv3/${file}`, 'utf8');
+            if (source.includes('wumen:e2e-simulate-permission-removal')) {
+              fail(`E2E-only message leaked into ${file}`);
+            }
+          }
+          console.info('production manifest check passed');
+          NODE
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: chrome-mv3

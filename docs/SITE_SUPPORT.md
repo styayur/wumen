@@ -6,7 +6,21 @@ Wumen 只对经过验证的站点启用规则。状态说明：
 - `beta`：规则可用，仍可能因平台改版失效。
 - `experimental`：规则覆盖有限，优先观察兼容性。
 
-当前所有站点均为 `beta` 或 `experimental`，尚未完成 v0.1.0 的人工验收。
+当前所有站点均为 `beta` 或 `experimental`，尚未完成 v0.2.0 的人工验收。
+
+## 验收状态
+
+平台状态分为四层：`implementation`（代码与规则存在）、`automated`（fixture/单元/集成通过）、`live`（真实公网自动观测）、`manual`（人工验收）。fixture 通过不计入 `live`，自动观测不计入 `manual`。
+
+| 平台     | implementation | automated                     | live                | manual       |
+| -------- | -------------- | ----------------------------- | ------------------- | ------------ |
+| 知乎     | 已实现         | fixture E2E + 集成            | blocked（HTTP 403） | not_executed |
+| 小红书   | 已实现         | fixture E2E + 集成            | blocked（安全限制） | not_executed |
+| 抖音     | 已实现         | 规则目录 + 适配器集成         | blocked（验证码）   | not_executed |
+| Bilibili | 已实现         | 适配器集成 + 真实目标自动观测 | observed            | not_executed |
+| 微博     | 已实现         | 规则目录 + 适配器集成         | blocked（登录跳转） | not_executed |
+
+`blocked` 表示平台主动阻断，`not_executed` 表示未执行，两者不混用。Bilibili 的 `live` 仅覆盖视频详情页、搜索页与评论区的自动观测，不代表人工验收通过。详细记录见 [v0.2.0 验收记录](testing/acceptance-2026-12-10-v0.2.0.md)。
 
 ## 支持矩阵
 
