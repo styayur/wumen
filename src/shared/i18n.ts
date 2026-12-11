@@ -14,6 +14,12 @@ const zh = {
   statusBrowserRestricted: '浏览器未允许在此站点运行',
   statusAdapterError: '已启用 · 适配器发生异常',
   statusNotRunning: '已启用 · 未在此页面运行',
+  restrictedGuest: '该网站限制游客访问，当前内容无法加载。',
+  restrictedAuthRequired: '该网站要求登录后访问，当前内容无法加载。',
+  restrictedCaptcha: '该网站要求完成安全验证，当前内容暂不可访问。',
+  restrictedRiskControl: '该网站限制了当前访问，内容暂不可用。',
+  restrictedPaywall: '该内容需要会员或付费权限，当前无法查看。',
+  restrictedGeo: '该内容受地区访问限制，当前无法查看。',
   restrictedHint:
     'Wumen 已开启，但这个页面仍受平台登录、验证码或访问限制；Wumen 不会绕过这些限制。',
   browserRestrictedHint:
@@ -56,6 +62,10 @@ const zh = {
   diagnosticsErrors: '执行错误',
   diagnosticsDegradations: '安全降级',
   diagnosticsPerf: '规则耗时 p50 / p95',
+  diagnosticsGate: '访问判断',
+  diagnosticsGatePhase: '访问状态',
+  diagnosticsGateView: '受限视图',
+  diagnosticsGateReason: '访问策略',
   diagnosticsCopy: '复制脱敏诊断信息',
   diagnosticsCopied: '诊断信息已复制',
   diagnosticsEmpty: '打开一个受支持的网站后，这里会显示运行状态。',
@@ -84,8 +94,9 @@ const zh = {
   notRunning: '未运行',
   running: '运行中',
   releaseNotes:
+    'v0.4.0-rc.1：Gate Intelligence 访问判定、内容可用性探测、受限页面说明、软登录恢复与 RedNote 独立适配。',
+  releaseNotesPrev:
     'v0.3.0-rc.2：CSS 实例隔离与登录意图判定加固、站点权限按需收窄、升级与长期运行实测。',
-  releaseNotesPrev: 'v0.3.0-rc.1：安装即增强、静态站点权限、DOM 修改台账、规则安全降级与性能诊断。',
 };
 
 type Dictionary = typeof zh;
@@ -104,6 +115,12 @@ const en: Dictionary = {
   statusBrowserRestricted: 'The browser does not allow Wumen on this site',
   statusAdapterError: 'Enabled · adapter error',
   statusNotRunning: 'Enabled · not running on this page',
+  restrictedGuest: 'This site restricts guest access, so the content cannot load.',
+  restrictedAuthRequired: 'This site requires sign-in before the content can load.',
+  restrictedCaptcha: 'This site requires a security check before the content can be viewed.',
+  restrictedRiskControl: 'This site has limited the current access, so the content is unavailable.',
+  restrictedPaywall: 'This content requires a membership or paid access.',
+  restrictedGeo: 'This content is not available in your region.',
   restrictedHint:
     'Wumen is on, but this page is still gated by login, captcha or access limits. Wumen does not bypass them.',
   browserRestrictedHint:
@@ -146,6 +163,10 @@ const en: Dictionary = {
   diagnosticsErrors: 'Errors',
   diagnosticsDegradations: 'Safety downgrades',
   diagnosticsPerf: 'Rule time p50 / p95',
+  diagnosticsGate: 'Access judgement',
+  diagnosticsGatePhase: 'Access state',
+  diagnosticsGateView: 'Restricted view',
+  diagnosticsGateReason: 'Access policy',
   diagnosticsCopy: 'Copy sanitized diagnostics',
   diagnosticsCopied: 'Diagnostics copied',
   diagnosticsEmpty: 'Open a supported site to see runtime status here.',
@@ -175,9 +196,9 @@ const en: Dictionary = {
   notRunning: 'Not running',
   running: 'Running',
   releaseNotes:
-    'v0.3.0-rc.2: CSS instance isolation and login-intent hardening, site permissions narrowed to supported pages, verified upgrade and long-run behavior.',
+    'v0.4.0-rc.1: Gate Intelligence access judgement, content-availability probes, restricted-page explanations, soft-login recovery and an independent RedNote adapter.',
   releaseNotesPrev:
-    'v0.3.0-rc.1: install-and-enhance, static site permissions, DOM mutation ledger, rule safety downgrade and performance diagnostics.',
+    'v0.3.0-rc.2: CSS instance isolation and login-intent hardening, site permissions narrowed to supported pages, verified upgrade and long-run behavior.',
 };
 
 const dictionaries: Record<Locale, Dictionary> = { zh, en };

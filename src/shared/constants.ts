@@ -3,7 +3,7 @@ import type { FeatureFlags, FeatureId, WumenSettings } from './types';
 export const STORAGE_KEY = 'wumen.settings.v2';
 export const LEGACY_STORAGE_KEYS = ['wumen.settings.v1'] as const;
 export const SETTINGS_SCHEMA_VERSION = 2 as const;
-export const EXTENSION_VERSION = '0.3.0';
+export const EXTENSION_VERSION = '0.4.0';
 export const PROJECT_URL = 'https://github.com/styayur/wumen';
 export const ISSUES_URL = 'https://github.com/styayur/wumen/issues';
 

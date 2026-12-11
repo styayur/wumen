@@ -42,6 +42,7 @@ export function createEmptyDiagnostics(
     status: 'running',
     statusReason: null,
     page: { contentDetected: false, loginWallVisible: false, restrictionSignal: null },
+    gate: null,
     degradations: [],
     performance: {
       totalRuns: 0,
@@ -53,6 +54,28 @@ export function createEmptyDiagnostics(
       ruleTimings: [],
     },
   };
+}
+
+function gateLines(diagnostics: AdapterDiagnostics): string[] {
+  const gate = diagnostics.gate;
+  if (!gate) {
+    return ['访问判断: 未运行'];
+  }
+  const lines = [
+    `访问判断: ${gate.gateType} · 内容: ${gate.content} · 置信度: ${gate.confidence}`,
+    `访问状态: ${gate.phase} · 策略: ${gate.policyAction} (${gate.policyReason})`,
+    `受限视图: ${gate.restrictedViewShown ? '已显示' : '未显示'} · 恢复尝试: ${gate.recoveryAttempts}`,
+  ];
+  if (gate.evidence.length > 0) {
+    const tokens = gate.evidence
+      .map((item) => `${item.source}:${item.value}:${item.confidence}`)
+      .join(' | ');
+    lines.push(`访问证据: ${tokens}`);
+  }
+  if (gate.userInitiated) {
+    lines.push('用户主动登录: 是');
+  }
+  return lines;
 }
 
 export function formatDiagnostics(diagnostics: AdapterDiagnostics): string {
@@ -75,6 +98,7 @@ export function formatDiagnostics(diagnostics: AdapterDiagnostics): string {
     `正文识别: ${diagnostics.page.contentDetected ? '是' : '否'} · 登录层可见: ${
       diagnostics.page.loginWallVisible ? '是' : '否'
     }`,
+    ...gateLines(diagnostics),
     `规则耗时 p50/p95: ${diagnostics.performance.p50Ms}ms / ${diagnostics.performance.p95Ms}ms`,
     '规则命中:',
   ].filter((line): line is string => line !== null);

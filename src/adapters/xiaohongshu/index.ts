@@ -1,3 +1,4 @@
+import { GATE_PROFILES } from '@/adapters/gates';
 import { BaseAdapter, type AdapterEnvironment } from '@/core/adapter-manager';
 import { requireSiteById } from '@/shared/sites';
 import type { Rule } from '@/shared/types';
@@ -20,7 +21,7 @@ export const XIAOHONGSHU_RULES: readonly Rule[] = Object.freeze([
     enabledByDefault: true,
     guard: { maxMatches: 4, protect: NOTE_SAFE },
     source: SOURCE,
-    version: '0.3.0',
+    version: '0.4.0',
     unlockScroll: true,
     sideEffects: '无登录语义的同名容器不会被误伤。',
   },
@@ -41,7 +42,7 @@ export const XIAOHONGSHU_RULES: readonly Rule[] = Object.freeze([
       protect: NOTE_SAFE,
     },
     source: SOURCE,
-    version: '0.3.0',
+    version: '0.4.0',
     unlockScroll: true,
     sideEffects: '图片查看器、评论弹层使用的遮罩不会被隐藏。',
   },
@@ -58,7 +59,7 @@ export const XIAOHONGSHU_RULES: readonly Rule[] = Object.freeze([
     enabledByDefault: true,
     guard: { maxMatches: 10 },
     source: SOURCE,
-    version: '0.3.0',
+    version: '0.4.0',
     sideEffects: '无',
   },
   {
@@ -74,7 +75,7 @@ export const XIAOHONGSHU_RULES: readonly Rule[] = Object.freeze([
     textPatterns: ['广告', '赞助', '推广', '品牌合作'],
     guard: { maxMatches: 20, protect: NOTE_SAFE },
     source: SOURCE,
-    version: '0.3.0',
+    version: '0.4.0',
     sideEffects: '笔记正文即使包含这些词也不会被隐藏。',
   },
   {
@@ -88,7 +89,7 @@ export const XIAOHONGSHU_RULES: readonly Rule[] = Object.freeze([
     priority: 40,
     enabledByDefault: true,
     source: SOURCE,
-    version: '0.3.0',
+    version: '0.4.0',
     sideEffects: '不再对任意 .desc 生效，只处理笔记容器内的描述区域。',
   },
   {
@@ -104,13 +105,13 @@ export const XIAOHONGSHU_RULES: readonly Rule[] = Object.freeze([
     textPatterns: ['广告', '推广', '赞助'],
     guard: { maxMatches: 10, protect: NOTE_SAFE },
     source: SOURCE,
-    version: '0.3.0',
+    version: '0.4.0',
     sideEffects: '仅在用户手动开启“非商业普通推荐内容过滤”后生效。',
   },
 ]);
 
 export class XiaohongshuAdapter extends BaseAdapter {
   constructor(env: AdapterEnvironment) {
-    super(site, XIAOHONGSHU_RULES, env);
+    super(site, XIAOHONGSHU_RULES, env, GATE_PROFILES.xiaohongshu);
   }
 }

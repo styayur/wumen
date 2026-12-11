@@ -1,0 +1,382 @@
+import type { FeatureFlags } from '@/shared/types';
+import { nowStamp } from './content-verifier';
+import { collectGateEvidence, type GateEvidenceCollection } from './evidence-collector';
+import { classifyGate } from './gate-classifier';
+import { decidePolicy } from './policy-engine';
+import { attemptSoftClose } from './recovery';
+import { RestrictedView } from './restricted-view';
+import { GateStateMachine } from './state-machine';
+import type {
+  ContentAvailability,
+  GateDiagnostics,
+  GateObservation,
+  GatePolicyDecision,
+  GateProfile,
+  GateType,
+  RestrictedMessageKey,
+} from './types';
+
+const INITIAL_SETTLE_MS = 700;
+const ROUTE_SETTLE_MS = 500;
+const EVALUATE_DEBOUNCE_MS = 320;
+const RECHECK_DELAY_MS = 450;
+const MAX_RECOVERY_ATTEMPTS = 2;
+const CACHE_WINDOW_MS = 250;
+const MAX_EVIDENCE = 12;
+
+export interface GateControllerOptions {
+  document: Document;
+  profile: GateProfile;
+  getUrl: () => string;
+  features: FeatureFlags;
+  isUserInitiated?: () => boolean;
+  language?: string;
+}
+
+let INSTANCE_SEQ = 0;
+
+function isStructural(element: Element, doc: Document): boolean {
+  return (
+    element === doc.documentElement ||
+    element === doc.body ||
+    element.tagName === 'HTML' ||
+    element.tagName === 'BODY' ||
+    element.querySelector('main, article') !== null
+  );
+}
+
+export class GateController {
+  readonly instanceId: string;
+
+  private readonly doc: Document;
+  private readonly profile: GateProfile;
+  private readonly getUrl: () => string;
+  private readonly isUserInitiated: () => boolean;
+  private features: FeatureFlags;
+  private readonly state = new GateStateMachine();
+  private readonly view: RestrictedView;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private nextEvaluationAt = 0;
+  private running = false;
+  private disposed = false;
+  private settleUntil = 0;
+  private currentUrl: string | null = null;
+  private lastEvaluationAt = 0;
+  private lastEvaluationUrl: string | null = null;
+  private observation: GateObservation | null = null;
+  private decision: GatePolicyDecision | null = null;
+  private probeContent: ContentAvailability = 'unknown';
+  private pageType = 'unknown';
+  private recoveryAttempts = 0;
+  private shownGateType: GateType | null = null;
+  private emptyUnknownStreak = 0;
+  private shownOnce = false;
+  private promoStyle: HTMLStyleElement | null = null;
+  private readonly markedPromos = new Set<Element>();
+
+  constructor(options: GateControllerOptions) {
+    this.doc = options.document;
+    this.profile = options.profile;
+    this.getUrl = options.getUrl;
+    this.features = options.features;
+    this.isUserInitiated = options.isUserInitiated ?? (() => false);
+    INSTANCE_SEQ += 1;
+    this.instanceId = `g${INSTANCE_SEQ}`;
+    this.view = new RestrictedView(this.doc, this.instanceId, options.language);
+  }
+
+  start(): void {
+    if (this.running || this.disposed) {
+      return;
+    }
+    this.running = true;
+    this.state.move('observing');
+    this.settleUntil = nowStamp() + INITIAL_SETTLE_MS;
+    this.requestEvaluation(INITIAL_SETTLE_MS + 20);
+  }
+
+  setFeatures(features: FeatureFlags): void {
+    this.features = features;
+    this.requestEvaluation(0);
+  }
+
+  /** Debounced re-evaluation, called by the adapter on DOM changes. */
+  requestEvaluation(delayMs = EVALUATE_DEBOUNCE_MS): void {
+    if (this.disposed || !this.running) {
+      return;
+    }
+    // Keep the earliest deadline. A busy page that mutates continuously must
+    // not be able to postpone every evaluation forever; requests arriving
+    // later than an already scheduled pass are coalesced into it.
+    const due = nowStamp() + delayMs;
+    if (this.timer !== null && this.nextEvaluationAt <= due) {
+      return;
+    }
+    if (this.timer !== null) {
+      clearTimeout(this.timer);
+    }
+    this.nextEvaluationAt = due;
+    const wait = Math.max(0, due - nowStamp());
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      this.nextEvaluationAt = 0;
+      this.evaluateNow(false);
+    }, wait);
+  }
+
+  evaluateNow(force: boolean): void {
+    if (this.disposed || !this.running) {
+      return;
+    }
+    const url = this.getUrl();
+    const now = nowStamp();
+
+    if (url !== this.currentUrl) {
+      this.currentUrl = url;
+      this.resetEpisode();
+      this.settleUntil = now + ROUTE_SETTLE_MS;
+      this.requestEvaluation(ROUTE_SETTLE_MS + 20);
+      return;
+    }
+
+    if (!force && now < this.settleUntil) {
+      this.requestEvaluation(this.settleUntil - now + 10);
+      return;
+    }
+    if (!this.doc.body) {
+      this.requestEvaluation(160);
+      return;
+    }
+    if (!force && this.lastEvaluationUrl === url && now - this.lastEvaluationAt < CACHE_WINDOW_MS) {
+      return;
+    }
+    this.lastEvaluationAt = now;
+    this.lastEvaluationUrl = url;
+
+    if (this.state.phase === 'idle' || this.state.phase === 'recovered') {
+      this.state.move('observing');
+    }
+    this.state.move('deciding');
+    const pageType = this.profile.contentProbe.detectPageType(this.doc, url);
+    const probe = this.profile.contentProbe.inspect(this.doc, url, pageType);
+    const collected = collectGateEvidence(this.doc, url, this.profile);
+    const observation = classifyGate({
+      siteId: this.profile.siteId,
+      pageType,
+      content: probe.availability,
+      contentEvidence: probe.evidence,
+      matched: collected.matched,
+      routeMatched: collected.routeMatched,
+      evidence: collected.evidence,
+      userInitiated: this.isUserInitiated(),
+    });
+    const decision = decidePolicy(observation, { features: this.features });
+
+    this.pageType = pageType;
+    this.probeContent = probe.availability;
+    this.observation = observation;
+    this.decision = decision;
+    this.applyDecision(observation, decision, collected);
+  }
+
+  getDiagnostics(): GateDiagnostics {
+    const observation = this.observation;
+    const decision = this.decision;
+    return {
+      phase: this.state.phase,
+      gateType: observation?.gateType ?? 'none',
+      content: observation?.content ?? this.probeContent,
+      confidence: observation?.confidence ?? 'low',
+      pageType: observation?.pageType ?? this.pageType,
+      evidence: (observation?.evidence ?? []).slice(0, MAX_EVIDENCE).map((item) => ({
+        source: item.source,
+        value: item.value,
+        confidence: item.confidence,
+      })),
+      policyAction: decision?.action ?? 'none',
+      policyReason: decision?.reason ?? 'not-evaluated',
+      restrictedViewShown: this.view.isShown,
+      userInitiated: observation?.userInitiated ?? false,
+      lastTransition: this.state.lastTransition,
+      transitions: this.state.transitions,
+      recoveryAttempts: this.recoveryAttempts,
+    };
+  }
+
+  get isRestricted(): boolean {
+    return this.state.phase === 'restricted' && this.view.isShown;
+  }
+
+  dispose(): void {
+    if (this.disposed) {
+      return;
+    }
+    this.disposed = true;
+    this.running = false;
+    if (this.timer !== null) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+    this.nextEvaluationAt = 0;
+    this.clearPromos();
+    this.view.dispose();
+    this.state.reset();
+  }
+
+  private applyDecision(
+    observation: GateObservation,
+    decision: GatePolicyDecision,
+    collected: GateEvidenceCollection,
+  ): void {
+    if (decision.action !== 'hide-app-promo') {
+      this.hidePromos([]);
+    }
+    switch (decision.action) {
+      case 'hide-app-promo':
+        this.hidePromos(collected.hits['app-promo'] ?? []);
+        this.maybeHideView(observation);
+        return;
+
+      case 'recover-soft-login':
+      case 'recheck':
+        this.attemptRecovery(observation);
+        return;
+
+      case 'show-restricted': {
+        const key: RestrictedMessageKey = decision.messageKey ?? 'restricted.guest';
+        this.view.show(key);
+        this.shownGateType = observation.gateType;
+        this.shownOnce = true;
+        this.emptyUnknownStreak = 0;
+        this.state.move('restricted');
+        return;
+      }
+
+      case 'none':
+        this.maybeHideView(observation);
+        return;
+    }
+  }
+
+  private attemptRecovery(observation: GateObservation): void {
+    this.maybeHideView(observation);
+    if (this.recoveryAttempts >= MAX_RECOVERY_ATTEMPTS) {
+      return;
+    }
+    const outcome = attemptSoftClose(this.doc, this.profile);
+    if (!outcome.attempted) {
+      return;
+    }
+    this.recoveryAttempts += 1;
+    this.state.move('recovering');
+    this.requestEvaluation(RECHECK_DELAY_MS);
+  }
+
+  private maybeHideView(observation: GateObservation): void {
+    if (!this.view.isShown) {
+      if (
+        this.recoveryAttempts > 0 &&
+        (observation.content === 'ready' || observation.content === 'partial')
+      ) {
+        this.state.move('recovered');
+        this.recoveryAttempts = 0;
+      }
+      this.emptyUnknownStreak = 0;
+      return;
+    }
+    if (observation.content === 'ready' || observation.content === 'partial') {
+      this.hideView(true);
+      return;
+    }
+    if (observation.gateType === 'none' || observation.gateType === 'unknown') {
+      this.emptyUnknownStreak += 1;
+      if (this.emptyUnknownStreak >= 2) {
+        this.hideView(false);
+      }
+      return;
+    }
+    if (this.shownGateType !== null && observation.gateType !== this.shownGateType) {
+      this.hideView(false);
+      return;
+    }
+    this.emptyUnknownStreak = 0;
+  }
+
+  private hideView(recovered: boolean): void {
+    this.view.hide();
+    this.shownGateType = null;
+    this.emptyUnknownStreak = 0;
+    if (recovered && this.shownOnce) {
+      this.state.move('recovered');
+    } else {
+      this.state.move('observing');
+    }
+    this.shownOnce = false;
+  }
+
+  private resetEpisode(): void {
+    this.view.hide();
+    this.recoveryAttempts = 0;
+    this.emptyUnknownStreak = 0;
+    this.shownGateType = null;
+    this.shownOnce = false;
+    this.observation = null;
+    this.decision = null;
+    this.probeContent = 'unknown';
+    this.pageType = 'unknown';
+    this.lastEvaluationAt = 0;
+    this.lastEvaluationUrl = null;
+  }
+
+  private hidePromos(elements: readonly Element[]): void {
+    const active = new Set<Element>();
+    for (const element of elements) {
+      if (isStructural(element, this.doc)) {
+        continue;
+      }
+      const owner = element.getAttribute('data-wumen-gate-promo');
+      if (owner !== null && owner !== this.instanceId) {
+        continue;
+      }
+      active.add(element);
+    }
+
+    for (const element of [...this.markedPromos]) {
+      if (!active.has(element)) {
+        element.removeAttribute('data-wumen-gate-promo');
+        this.markedPromos.delete(element);
+      }
+    }
+    if (active.size === 0) {
+      this.promoStyle?.remove();
+      this.promoStyle = null;
+      return;
+    }
+
+    this.ensurePromoStyle();
+    for (const element of active) {
+      element.setAttribute('data-wumen-gate-promo', this.instanceId);
+      this.markedPromos.add(element);
+    }
+  }
+
+  private ensurePromoStyle(): void {
+    if (this.promoStyle?.isConnected) {
+      return;
+    }
+    const style = this.doc.createElement('style');
+    style.setAttribute('data-wumen-gate-style', this.instanceId);
+    style.textContent = `[data-wumen-gate-promo="${this.instanceId}"]{display:none!important}`;
+    (this.doc.head ?? this.doc.documentElement).append(style);
+    this.promoStyle = style;
+  }
+
+  private clearPromos(): void {
+    for (const element of this.markedPromos) {
+      element.removeAttribute('data-wumen-gate-promo');
+    }
+    this.markedPromos.clear();
+    this.promoStyle?.remove();
+    this.promoStyle = null;
+  }
+}

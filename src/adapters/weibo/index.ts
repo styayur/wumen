@@ -1,4 +1,5 @@
 import { BaseAdapter, type AdapterEnvironment } from '@/core/adapter-manager';
+import { GATE_PROFILES } from '@/adapters/gates';
 import { requireSiteById } from '@/shared/sites';
 import type { Rule } from '@/shared/types';
 
@@ -21,7 +22,7 @@ export const WEIBO_RULES: readonly Rule[] = Object.freeze([
     enabledByDefault: true,
     guard: { maxMatches: 5, protect: FEED_SAFE },
     source: SOURCE,
-    version: '0.3.0',
+    version: '0.4.0',
     unlockScroll: true,
     sideEffects: '用户主动打开的登录窗口会在点击后暂时让行。',
   },
@@ -37,7 +38,7 @@ export const WEIBO_RULES: readonly Rule[] = Object.freeze([
     enabledByDefault: true,
     guard: { maxMatches: 10, protect: FEED_SAFE },
     source: SOURCE,
-    version: '0.3.0',
+    version: '0.4.0',
     sideEffects: '无',
   },
   {
@@ -52,7 +53,7 @@ export const WEIBO_RULES: readonly Rule[] = Object.freeze([
     enabledByDefault: true,
     guard: { maxMatches: 30, protect: FEED_SAFE },
     source: SOURCE,
-    version: '0.3.0',
+    version: '0.4.0',
     sideEffects: '仅处理站点自身标注为广告的容器，不按正文关键词判断。',
   },
   {
@@ -68,7 +69,7 @@ export const WEIBO_RULES: readonly Rule[] = Object.freeze([
     enabledByDefault: true,
     guard: { maxMatches: 20, protect: FEED_SAFE },
     source: EASYLIST,
-    version: '0.3.0',
+    version: '0.4.0',
     sideEffects: '仅处理站点广告标记；正文与信息流正文容器受保护。',
   },
   {
@@ -82,7 +83,7 @@ export const WEIBO_RULES: readonly Rule[] = Object.freeze([
     priority: 40,
     enabledByDefault: true,
     source: SOURCE,
-    version: '0.3.0',
+    version: '0.4.0',
     sideEffects: '无',
   },
   {
@@ -98,13 +99,13 @@ export const WEIBO_RULES: readonly Rule[] = Object.freeze([
     textPatterns: ['广告', '推广', '赞助'],
     guard: { maxMatches: 10, protect: FEED_SAFE },
     source: SOURCE,
-    version: '0.3.0',
+    version: '0.4.0',
     sideEffects: '仅在用户手动开启“非商业普通推荐内容过滤”后生效。',
   },
 ]);
 
 export class WeiboAdapter extends BaseAdapter {
   constructor(env: AdapterEnvironment) {
-    super(site, WEIBO_RULES, env);
+    super(site, WEIBO_RULES, env, GATE_PROFILES.weibo);
   }
 }

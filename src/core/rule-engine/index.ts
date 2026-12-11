@@ -234,6 +234,12 @@ export class RuleEngine {
     return [...this.degradations];
   }
 
+  /** A deliberate login interaction is active; gate actions must stand down. */
+  hasActiveLoginIntent(): boolean {
+    const intent = this.loginIntent;
+    return intent !== null && this.now() < intent.until;
+  }
+
   getPerformance(): EnginePerformance {
     return this.metrics.snapshot();
   }
@@ -266,24 +272,29 @@ export class RuleEngine {
       return 0;
     }
 
-    const maxMatches = rule.guard?.maxMatches;
-    if (maxMatches !== undefined && elements.length > maxMatches) {
-      this.recordDegradation(
-        rule,
-        `命中范围异常（${elements.length} > ${maxMatches}），整条规则跳过`,
-      );
-      degradations.push({
-        ruleId: rule.id,
-        reason: `matched-too-many: ${elements.length} > ${maxMatches}`,
-      });
+    // Count only candidates this rule may actually touch this run. Elements
+    // that are protected, excluded, already processed or owned elsewhere are
+    // not anomalies.
+    const pending = elements.filter((element) => !this.shouldSkip(element, rule));
+    if (pending.length === 0) {
       return 0;
     }
 
+    const maxMatches = rule.guard?.maxMatches;
+    let batch = pending;
+    if (maxMatches !== undefined && pending.length > maxMatches) {
+      // Process a bounded batch and let later observer runs continue. A rare
+      // page-wide match is a safety downgrade, not a runtime error.
+      batch = pending.slice(0, maxMatches);
+      degradations.push({
+        ruleId: rule.id,
+        kind: 'limit',
+        reason: `matched-too-many: ${pending.length} effective > ${maxMatches}, processed ${maxMatches}`,
+      });
+    }
+
     let applied = 0;
-    for (const element of elements) {
-      if (this.shouldSkip(element, rule)) {
-        continue;
-      }
+    for (const element of batch) {
       if (this.applyToElement(element, rule)) {
         applied += 1;
       }
@@ -754,12 +765,15 @@ export class RuleEngine {
       if (!isElement(target)) {
         return;
       }
+      // Only intercept events inside nodes this engine actually restored.
+      // Site-owned data-wumen-copy markers and unrelated targets stay native.
       try {
-        if (target.closest(this.copySelector)) {
-          event.stopImmediatePropagation();
+        if (!target.closest(`[data-wumen-copy="${this.instanceId}"]`)) {
+          return;
         }
+        event.stopImmediatePropagation();
       } catch {
-        // Invalid selectors are reported during apply and ignored here.
+        // The instance-scoped selector is always valid; ignore defensively.
       }
     };
 
@@ -829,10 +843,6 @@ export class RuleEngine {
       view.removeEventListener('click', markIntent, true);
       view.removeEventListener('focusin', markTyping, true);
     };
-  }
-
-  private recordDegradation(rule: Rule, reason: string): void {
-    this.reportError(`规则 ${rule.id} 已跳过: ${reason}`);
   }
 
   private reportError(message: string): void {

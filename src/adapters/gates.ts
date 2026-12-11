@@ -1,0 +1,617 @@
+import {
+  combineProbes,
+  nowStamp,
+  probeCards,
+  probeImages,
+  probeText,
+  probeVideo,
+} from '@/core/gate-intelligence/content-verifier';
+import type {
+  ContentProbe,
+  ContentProbeResult,
+  GateProfile,
+  GateSelectorSignal,
+} from '@/core/gate-intelligence/types';
+import type { SiteId } from '@/shared/types';
+
+function unknownContent(label: string): ContentProbeResult {
+  return {
+    availability: 'unknown',
+    confidence: 'low',
+    evidence: [
+      {
+        source: 'content',
+        value: `content:${label}:not-probed`,
+        confidence: 'low',
+        timestamp: nowStamp(),
+      },
+    ],
+  };
+}
+
+function emptyOnLoginRoute(label: string): ContentProbeResult {
+  return {
+    availability: 'empty',
+    confidence: 'high',
+    evidence: [
+      {
+        source: 'content',
+        value: `content:${label}:login-route`,
+        confidence: 'high',
+        timestamp: nowStamp(),
+      },
+    ],
+  };
+}
+
+function probeFor(
+  detect: (url: URL) => string,
+  inspect: (doc: Document, pageType: string) => ContentProbeResult,
+): ContentProbe {
+  return {
+    detectPageType(_doc: Document, url: string): string {
+      try {
+        return detect(new URL(url));
+      } catch {
+        return 'other';
+      }
+    },
+    inspect(doc: Document, _url: string, pageType: string): ContentProbeResult {
+      return inspect(doc, pageType);
+    },
+  };
+}
+
+function signal(
+  id: string,
+  confidence: GateSelectorSignal['confidence'],
+  ...selectors: string[]
+): GateSelectorSignal {
+  return { id, confidence, selectors };
+}
+
+const GATE_PROMO = [
+  signal('common-app-promo', 'medium', '[class*="open-app"]', '[class*="app-download"]'),
+];
+const GATE_PAYWALL = [
+  signal(
+    'paywall-container',
+    'medium',
+    '.paywall',
+    '[class*="paywall"]',
+    '[class*="pay-wall"]',
+    '.vip-limit',
+  ),
+];
+const GATE_GEO = [
+  signal(
+    'geo-container',
+    'medium',
+    '.region-limit',
+    '[class*="geo-restrict"]',
+    '[class*="region-restrict"]',
+  ),
+];
+
+const ZHIHU_GATE: GateProfile = {
+  siteId: 'zhihu',
+  loginSignals: [
+    signal('sign-flow-modal', 'high', '.signFlowModal'),
+    signal('sign-flow-container', 'medium', '.signFlow-container'),
+    signal('modal-backdrop', 'low', '.Modal-backdrop'),
+  ],
+  captchaSignals: [
+    signal('geetest', 'high', '.geetest_panel', '.geetest_panelBox'),
+    signal('captcha-generic', 'medium', '[class*="captcha"]'),
+  ],
+  riskSignals: [
+    signal('risk-container', 'medium', '[class*="risk-control"]', '.ErrorPage', '.error-page'),
+  ],
+  paywallSignals: GATE_PAYWALL,
+  geoSignals: GATE_GEO,
+  appPromoSignals: [
+    signal('open-in-app', 'high', '.OpenInAppButton', '.AppDownloadButton', '.open-in-app'),
+    ...GATE_PROMO,
+  ],
+  restrictedRoutes: [/^\/signin(\/|$)/i, /^\/login(\/|$)/i],
+  loginContainers: ['.signFlowModal', '.signFlow-container'],
+  softGateCloseSelectors: ['.Modal-closeButton', '.Modal-close', '.signFlow-close'],
+  loginTriggerSelectors: ['.Login-button', '.signin', '[class*="login"]'],
+  contentProbe: probeFor(
+    (url) => {
+      const path = url.pathname;
+      if (/^\/(signin|login)(\/|$)/i.test(path)) {
+        return 'login';
+      }
+      if (/^\/p\//.test(path) || /^\/question\//.test(path)) {
+        return 'article';
+      }
+      if (/^\/search/.test(path)) {
+        return 'feed';
+      }
+      if (path === '/') {
+        return 'feed';
+      }
+      return 'other';
+    },
+    (doc, pageType) => {
+      switch (pageType) {
+        case 'login':
+          return emptyOnLoginRoute('zhihu');
+        case 'article':
+          return combineProbes([
+            probeText(
+              doc,
+              { selectors: ['.RichText', '.Post-RichText', 'article'], minLength: 80 },
+              'zhihu-article',
+            ),
+            probeImages(
+              doc,
+              { selectors: ['.RichText img', '.Post-RichText img'], minLoaded: 1 },
+              'zhihu-article',
+            ),
+          ]);
+        case 'feed':
+          return combineProbes([
+            probeCards(
+              doc,
+              {
+                selectors: ['.TopstoryItem', '.SearchResult-Card', '.Card'],
+                minText: 20,
+                minCards: 2,
+              },
+              'zhihu-feed',
+            ),
+          ]);
+        default:
+          return unknownContent('zhihu');
+      }
+    },
+  ),
+};
+
+const XIAOHONGSHU_GATE: GateProfile = {
+  siteId: 'xiaohongshu',
+  loginSignals: [
+    signal('login-container', 'high', '.login-container'),
+    signal('login-modal', 'high', '.login-modal'),
+    signal('login-mask', 'low', '.login-mask', '.reds-mask'),
+  ],
+  captchaSignals: [
+    signal('captcha-container', 'high', '#redcaptcha', '.redcaptcha'),
+    signal('captcha-widget', 'medium', '.captcha-widget', '[class*="captcha"]'),
+  ],
+  riskSignals: [
+    signal('access-modal', 'high', '.access-modal', '.access-container'),
+    signal('access-limit', 'medium', '[class*="access-limit"]', '[class*="risk-control"]'),
+  ],
+  paywallSignals: GATE_PAYWALL,
+  geoSignals: GATE_GEO,
+  appPromoSignals: [
+    signal(
+      'open-app',
+      'high',
+      '.download-app',
+      '.open-app',
+      '.download-btn',
+      '[class*="download-app"]',
+      '[class*="open-app"]',
+    ),
+  ],
+  restrictedRoutes: [/^\/login(\/|$)/i, /^\/website-login/i],
+  loginContainers: ['.login-container', '.login-modal'],
+  softGateCloseSelectors: [
+    '.close-button',
+    '.button.close',
+    '.icon-btn-wrapper',
+    '.reds-popup-close',
+  ],
+  loginTriggerSelectors: [
+    '#login-btn',
+    '.login-btn',
+    '.to-login',
+    '.comments-login',
+    '.login-container .login-btn',
+  ],
+  contentProbe: probeFor(
+    (url) => {
+      const path = url.pathname;
+      if (/^\/(login|website-login)/i.test(path)) {
+        return 'login';
+      }
+      if (/^\/explore\/[^/]+/.test(path) || /^\/discovery\/item\//.test(path)) {
+        return 'note';
+      }
+      if (/^\/user\/profile/.test(path) || /^\/user\//.test(path)) {
+        return 'profile';
+      }
+      if (/^\/explore\/?$/.test(path) || path === '/') {
+        return 'feed';
+      }
+      return 'other';
+    },
+    (doc, pageType) => {
+      switch (pageType) {
+        case 'login':
+          return emptyOnLoginRoute('xiaohongshu');
+        case 'note':
+          return combineProbes([
+            probeText(
+              doc,
+              {
+                selectors: [
+                  '.note-content',
+                  '.note-text',
+                  '.note-detail .desc',
+                  '.note-scroller .desc',
+                ],
+                minLength: 20,
+              },
+              'xhs-note',
+            ),
+            probeImages(
+              doc,
+              {
+                selectors: ['.note-slider img', '.media-container img', '.note-detail img'],
+                minLoaded: 1,
+              },
+              'xhs-note',
+            ),
+          ]);
+        case 'feed':
+        case 'profile':
+          return combineProbes([
+            probeCards(
+              doc,
+              {
+                selectors: ['.note-item', '.feeds-page .note-item', '.note-cover'],
+                minText: 10,
+                minCards: 2,
+              },
+              'xhs-feed',
+            ),
+          ]);
+        default:
+          return unknownContent('xiaohongshu');
+      }
+    },
+  ),
+};
+
+/* RedNote mirrors the note UI but owns its container, route and promo signals. */
+const REDNOTE_GATE: GateProfile = {
+  siteId: 'rednote',
+  loginSignals: [
+    signal('login-container', 'high', '.login-container'),
+    signal('login-modal', 'high', '.login-modal'),
+    signal('login-mask', 'low', '.login-mask', '.reds-mask'),
+  ],
+  captchaSignals: [
+    signal('redcaptcha', 'high', '#redcaptcha', '.redcaptcha'),
+    signal('captcha-widget', 'medium', '.captcha-widget', '[class*="captcha"]'),
+  ],
+  riskSignals: [
+    signal('access-modal', 'high', '.access-modal', '.access-container'),
+    signal('access-limit', 'medium', '[class*="access-limit"]', '[class*="risk-control"]'),
+  ],
+  paywallSignals: GATE_PAYWALL,
+  geoSignals: GATE_GEO,
+  appPromoSignals: [
+    signal(
+      'open-app-btn',
+      'high',
+      '.open-app-btn',
+      '.open-app',
+      '.download-app',
+      '[class*="open-app"]',
+    ),
+  ],
+  restrictedRoutes: [/^\/login(\/|$)/i, /^\/website-login/i],
+  loginContainers: ['.login-container', '.login-modal'],
+  softGateCloseSelectors: [
+    '.close-button',
+    '.button.close',
+    '.icon-btn-wrapper',
+    '.reds-popup-close',
+  ],
+  loginTriggerSelectors: ['#login-btn', '.login-btn', '.to-login', '.comments-login'],
+  contentProbe: probeFor(
+    (url) => {
+      const path = url.pathname;
+      if (/^\/(login|website-login)/i.test(path)) {
+        return 'login';
+      }
+      if (/^\/explore\/[^/]+/.test(path) || /^\/discovery\/item\//.test(path)) {
+        return 'note';
+      }
+      if (/^\/user\//.test(path)) {
+        return 'profile';
+      }
+      if (/^\/explore\/?$/.test(path) || path === '/') {
+        return 'feed';
+      }
+      return 'other';
+    },
+    (doc, pageType) => {
+      switch (pageType) {
+        case 'login':
+          return emptyOnLoginRoute('rednote');
+        case 'note':
+          return combineProbes([
+            probeText(
+              doc,
+              { selectors: ['.note-content', '.note-text', '.note-detail .desc'], minLength: 20 },
+              'rednote-note',
+            ),
+            probeImages(
+              doc,
+              {
+                selectors: ['.note-slider img', '.media-container img', '.note-detail img'],
+                minLoaded: 1,
+              },
+              'rednote-note',
+            ),
+          ]);
+        case 'feed':
+        case 'profile':
+          return combineProbes([
+            probeCards(
+              doc,
+              {
+                selectors: ['.note-item', '.feeds-page .note-item', '.note-cover'],
+                minText: 10,
+                minCards: 2,
+              },
+              'rednote-feed',
+            ),
+          ]);
+        default:
+          return unknownContent('rednote');
+      }
+    },
+  ),
+};
+
+const DOUYIN_GATE: GateProfile = {
+  siteId: 'douyin',
+  loginSignals: [
+    signal('login-panel', 'high', '#login-panel', '[class*="login-panel"]'),
+    signal('login-mask', 'low', '.login-mask'),
+  ],
+  captchaSignals: [
+    signal('captcha-container', 'high', '#captcha_container', '.captcha_verify_container'),
+    signal('captcha-generic', 'medium', '[class*="captcha"]'),
+  ],
+  riskSignals: [
+    signal('risk-container', 'medium', '[class*="risk-control"]', '[class*="access-limit"]'),
+  ],
+  paywallSignals: GATE_PAYWALL,
+  geoSignals: GATE_GEO,
+  appPromoSignals: [
+    signal('open-app', 'medium', '[data-e2e="open-app"]', '.open-app-btn', '[class*="open-app"]'),
+  ],
+  restrictedRoutes: [/^\/login(\/|$)/i, /^\/passport\//i],
+  loginContainers: ['#login-panel', '[class*="login-panel"]'],
+  softGateCloseSelectors: ['.login-panel-close', '[class*="close-btn"]', '[data-e2e="close"]'],
+  loginTriggerSelectors: ['#login-panel .login-btn', '.login-btn', '[class*="login"]'],
+  contentProbe: probeFor(
+    (url) => {
+      const path = url.pathname;
+      if (/^\/(login|passport)(\/|$)/i.test(path)) {
+        return 'login';
+      }
+      if (/^\/video\//.test(path)) {
+        return 'video';
+      }
+      if (/^\/user\//.test(path)) {
+        return 'profile';
+      }
+      if (path === '/') {
+        return 'feed';
+      }
+      return 'other';
+    },
+    (doc, pageType) => {
+      switch (pageType) {
+        case 'login':
+          return emptyOnLoginRoute('douyin');
+        case 'video':
+        case 'feed':
+        case 'profile':
+          return combineProbes([
+            probeVideo(
+              doc,
+              {
+                selectors: ['#sliderVideo video', '[data-e2e="feed-active-video"] video', 'video'],
+              },
+              'douyin-video',
+            ),
+            probeText(
+              doc,
+              { selectors: ['[data-e2e="video-desc"]', '.video-info-detail'], minLength: 10 },
+              'douyin-video',
+            ),
+          ]);
+        default:
+          return unknownContent('douyin');
+      }
+    },
+  ),
+};
+
+const BILIBILI_GATE: GateProfile = {
+  siteId: 'bilibili',
+  loginSignals: [
+    signal('mini-login', 'high', '.bili-mini-login'),
+    signal('login-panel', 'medium', '.login-panel', '.login-panel-popover'),
+    signal('mini-mask', 'low', '.bili-mini-mask'),
+  ],
+  captchaSignals: [
+    signal('geetest', 'high', '.geetest_panel', '.geetest_panelBox'),
+    signal('captcha-generic', 'medium', '.bili-captcha', '[class*="captcha"]'),
+  ],
+  riskSignals: [signal('risk-container', 'medium', '.error-container', '[class*="risk-control"]')],
+  paywallSignals: [
+    signal('paywall-container', 'medium', '.paywall', '[class*="paywall"]', '.vip-limit'),
+  ],
+  geoSignals: GATE_GEO,
+  appPromoSignals: [signal('open-app', 'medium', '.openapp-btn', '.download-app', '.bili-openapp')],
+  restrictedRoutes: [/^\/login(\/|$)/i],
+  loginContainers: ['.bili-mini-login', '.login-panel'],
+  softGateCloseSelectors: ['.bili-mini-close', '.close', '[class*="close-btn"]'],
+  loginTriggerSelectors: ['.header-login-entry', '.login-btn', '[class*="login"]'],
+  contentProbe: probeFor(
+    (url) => {
+      const path = url.pathname;
+      if (/^\/login(\/|$)/i.test(path)) {
+        return 'login';
+      }
+      if (/^\/video\//.test(path)) {
+        return 'video';
+      }
+      if (/^\/read\//.test(path)) {
+        return 'article';
+      }
+      if (/^\/search/.test(path)) {
+        return 'feed';
+      }
+      if (/^\/space\//.test(path)) {
+        return 'profile';
+      }
+      if (path === '/' || path === '/index.html') {
+        return 'feed';
+      }
+      return 'other';
+    },
+    (doc, pageType) => {
+      switch (pageType) {
+        case 'login':
+          return emptyOnLoginRoute('bilibili');
+        case 'video':
+          return combineProbes([
+            probeVideo(
+              doc,
+              { selectors: ['#bilibili-player video', '.bpx-player-container video', 'video'] },
+              'bilibili-video',
+            ),
+            probeText(
+              doc,
+              { selectors: ['h1.video-title', '.video-title'], minLength: 4 },
+              'bilibili-video',
+            ),
+          ]);
+        case 'article':
+          return combineProbes([
+            probeText(doc, { selectors: ['.article-content'], minLength: 60 }, 'bilibili-article'),
+            probeImages(
+              doc,
+              { selectors: ['.article-content img'], minLoaded: 1 },
+              'bilibili-article',
+            ),
+          ]);
+        case 'feed':
+        case 'profile':
+          return combineProbes([
+            probeCards(
+              doc,
+              {
+                selectors: ['.bili-video-card', '.bili-video-card__wrap', '.video-card'],
+                minText: 4,
+                minCards: 3,
+              },
+              'bilibili-feed',
+            ),
+          ]);
+        default:
+          return unknownContent('bilibili');
+      }
+    },
+  ),
+};
+
+const WEIBO_GATE: GateProfile = {
+  siteId: 'weibo',
+  loginSignals: [
+    signal('login-form', 'high', '#pl_login_form'),
+    signal('login-popup', 'high', '.login-popup'),
+    signal('login-layer', 'medium', '.layer_login', '[class*="loginLayer"]'),
+  ],
+  captchaSignals: [
+    signal('geetest', 'high', '.geetest_panel', '.geetest_panelBox'),
+    signal('captcha-generic', 'medium', '.captcha', '[class*="captcha"]'),
+  ],
+  riskSignals: [signal('risk-container', 'medium', '.error-page', '[class*="risk-control"]')],
+  paywallSignals: GATE_PAYWALL,
+  geoSignals: GATE_GEO,
+  appPromoSignals: [
+    signal('open-app', 'medium', '.openapp', '.app-download', '[class*="openapp"]'),
+  ],
+  restrictedRoutes: [/^\/login(\/|$)/i, /^\/newlogin(\/|$)/i, /^\/signup(\/|$)/i],
+  loginContainers: ['#pl_login_form', '.login-popup', '.layer_login'],
+  softGateCloseSelectors: ['.close', '.W_close', '.icon-close', '[class*="close"]'],
+  loginTriggerSelectors: ['#login', '.login-btn', '[class*="login"]'],
+  contentProbe: probeFor(
+    (url) => {
+      const path = url.pathname;
+      if (/^\/(login|newlogin|signup)(\/|$)/i.test(path)) {
+        return 'login';
+      }
+      if (/^\/detail\//.test(path) || /^\/\d+\//.test(path)) {
+        return 'post';
+      }
+      if (/^\/search/.test(path)) {
+        return 'feed';
+      }
+      if (/^\/u\//.test(path) || /^\/profile/.test(path)) {
+        return 'profile';
+      }
+      if (path === '/') {
+        return 'feed';
+      }
+      return 'other';
+    },
+    (doc, pageType) => {
+      switch (pageType) {
+        case 'login':
+          return emptyOnLoginRoute('weibo');
+        case 'post':
+          return combineProbes([
+            probeText(
+              doc,
+              { selectors: ['.WB_text', '.detail_wbtext'], minLength: 20 },
+              'weibo-post',
+            ),
+            probeImages(
+              doc,
+              { selectors: ['.WB_media_wrap img', '.woo-picture-img'], minLoaded: 1 },
+              'weibo-post',
+            ),
+          ]);
+        case 'feed':
+        case 'profile':
+          return combineProbes([
+            probeCards(
+              doc,
+              {
+                selectors: ['.Feed .card-wrap', '[action-type="feed_list_item"]', '.card-wrap'],
+                minText: 10,
+                minCards: 2,
+              },
+              'weibo-feed',
+            ),
+          ]);
+        default:
+          return unknownContent('weibo');
+      }
+    },
+  ),
+};
+
+export const GATE_PROFILES: Readonly<Record<SiteId, GateProfile>> = Object.freeze({
+  zhihu: ZHIHU_GATE,
+  xiaohongshu: XIAOHONGSHU_GATE,
+  douyin: DOUYIN_GATE,
+  bilibili: BILIBILI_GATE,
+  weibo: WEIBO_GATE,
+  rednote: REDNOTE_GATE,
+});

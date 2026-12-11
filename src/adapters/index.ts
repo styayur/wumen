@@ -2,6 +2,7 @@ import type { AdapterEnvironment, SiteAdapter } from '@/core/adapter-manager';
 import type { Rule, SiteId } from '@/shared/types';
 import { BilibiliAdapter, BILIBILI_RULES } from './bilibili';
 import { DouyinAdapter, DOUYIN_RULES } from './douyin';
+import { RedNoteAdapter, REDNOTE_RULES } from './rednote';
 import { WEIBO_RULES, WeiboAdapter } from './weibo';
 import { XIAOHONGSHU_RULES, XiaohongshuAdapter } from './xiaohongshu';
 import { ZHIHU_RULES, ZhihuAdapter } from './zhihu';
@@ -12,6 +13,7 @@ const RULE_CATALOG: Record<SiteId, readonly Rule[]> = {
   douyin: DOUYIN_RULES,
   bilibili: BILIBILI_RULES,
   weibo: WEIBO_RULES,
+  rednote: REDNOTE_RULES,
 };
 
 export function getRulesForSite(siteId: SiteId): readonly Rule[] {
@@ -30,6 +32,8 @@ export function createAdapterForSite(siteId: SiteId, env: AdapterEnvironment): S
       return new BilibiliAdapter(env);
     case 'weibo':
       return new WeiboAdapter(env);
+    case 'rednote':
+      return new RedNoteAdapter(env);
     default:
       return null;
   }
@@ -40,3 +44,4 @@ export { XIAOHONGSHU_RULES } from './xiaohongshu';
 export { DOUYIN_RULES } from './douyin';
 export { BILIBILI_RULES } from './bilibili';
 export { WEIBO_RULES } from './weibo';
+export { REDNOTE_RULES } from './rednote';

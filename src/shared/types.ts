@@ -1,4 +1,6 @@
-export type SiteId = 'zhihu' | 'xiaohongshu' | 'douyin' | 'bilibili' | 'weibo';
+import type { GateDiagnostics } from '@/core/gate-intelligence/types';
+
+export type SiteId = 'zhihu' | 'xiaohongshu' | 'douyin' | 'bilibili' | 'weibo' | 'rednote';
 
 export type FeatureId = 'login-wall' | 'ads' | 'app-prompt' | 'copy' | 'video' | 'recommend';
 
@@ -111,6 +113,8 @@ export interface EnginePerformance {
 
 export interface RuleDegradation {
   ruleId: string;
+  /** A bounded match count is a safe limit, not a runtime failure. */
+  kind?: 'safety' | 'limit';
   reason: string;
 }
 
@@ -146,6 +150,8 @@ export interface AdapterDiagnostics {
   status: AdapterStatus;
   statusReason: string | null;
   page: PageReport;
+  /** Gate Intelligence judgement; null while the adapter has not started. */
+  gate: GateDiagnostics | null;
   degradations: RuleDegradation[];
   performance: EnginePerformance;
   resourceCounters?: ResourceCounters;

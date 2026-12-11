@@ -1,4 +1,6 @@
 import { pushError, sanitizeError, sanitizeUrl } from '@/core/diagnostics';
+import { GateController } from '@/core/gate-intelligence';
+import type { GateProfile } from '@/core/gate-intelligence/types';
 import { RuleEngine } from '@/core/rule-engine';
 import { inspectPage } from '@/core/rule-engine/page-state';
 import type {
@@ -62,7 +64,9 @@ export class BaseAdapter implements SiteAdapter {
   private readonly site: SiteDefinition;
   private readonly rules: readonly Rule[];
   private readonly env: AdapterEnvironment;
+  private readonly gateProfile: GateProfile | null;
   private engine: RuleEngine | null = null;
+  private gate: GateController | null = null;
   private observer: MutationObserver | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private running = false;
@@ -72,7 +76,12 @@ export class BaseAdapter implements SiteAdapter {
   private fatalError: string | null = null;
   private readonly errors: string[] = [];
 
-  constructor(site: SiteDefinition, rules: readonly Rule[], env: AdapterEnvironment) {
+  constructor(
+    site: SiteDefinition,
+    rules: readonly Rule[],
+    env: AdapterEnvironment,
+    gateProfile: GateProfile | null = null,
+  ) {
     this.site = site;
     this.id = site.id;
     this.name = site.name;
@@ -81,6 +90,7 @@ export class BaseAdapter implements SiteAdapter {
     this.capabilities = site.capabilities;
     this.rules = rules;
     this.env = env;
+    this.gateProfile = gateProfile;
   }
 
   match(url: URL | string): boolean {
@@ -109,6 +119,16 @@ export class BaseAdapter implements SiteAdapter {
     } catch (error) {
       this.fatalError = sanitizeError(error);
       pushError(this.errors, error);
+    }
+    if (this.gateProfile) {
+      this.gate = new GateController({
+        document: this.env.document,
+        profile: this.gateProfile,
+        getUrl: this.env.getUrl,
+        features: this.env.features,
+        isUserInitiated: () => this.engine?.hasActiveLoginIntent() ?? false,
+      });
+      this.gate.start();
     }
     this.observe();
   }
@@ -156,6 +176,8 @@ export class BaseAdapter implements SiteAdapter {
     }
     this.observer?.disconnect();
     this.observer = null;
+    this.gate?.dispose();
+    this.gate = null;
     this.engine?.restore();
     this.engine = null;
   }
@@ -184,6 +206,7 @@ export class BaseAdapter implements SiteAdapter {
       status,
       statusReason: this.statusReason(status, page),
       page,
+      gate: this.gate?.getDiagnostics() ?? null,
       degradations: this.engine?.getDegradations() ?? [],
       performance: this.engine?.getPerformance() ?? { ...EMPTY_PERFORMANCE },
       resourceCounters: counters,
@@ -203,6 +226,9 @@ export class BaseAdapter implements SiteAdapter {
     if (this.fatalError) {
       return 'error';
     }
+    if (this.gate) {
+      return this.gate.isRestricted ? 'restricted' : 'running';
+    }
     if (page.restrictionSignal || page.loginWallVisible) {
       return 'restricted';
     }
@@ -212,6 +238,13 @@ export class BaseAdapter implements SiteAdapter {
   private statusReason(status: AdapterStatus, page: PageReport): string | null {
     if (status === 'error') {
       return this.fatalError;
+    }
+    if (this.gate) {
+      if (!this.gate.isRestricted) {
+        return null;
+      }
+      const gate = this.gate.getDiagnostics();
+      return `gate:${gate.gateType}:${gate.content}`;
     }
     if (page.restrictionSignal) {
       return page.restrictionSignal;
@@ -243,6 +276,7 @@ export class BaseAdapter implements SiteAdapter {
     } catch (error) {
       pushError(this.errors, error);
     }
+    this.gate?.requestEvaluation();
   }
 }
 

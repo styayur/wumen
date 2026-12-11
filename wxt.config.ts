@@ -21,11 +21,11 @@ export default defineConfig({
     name: 'Wumen 无门',
     short_name: 'Wumen',
     description: '让网页回到内容本身。本地运行的网页增强扩展。',
-    version: '0.3.0',
+    version: '0.4.0',
     default_locale: 'zh_CN',
     minimum_chrome_version: '116',
     permissions: ['storage', 'activeTab', 'scripting'],
-    // Reviewed scope: the five supported platforms only. No <all_urls>, no
+    // Reviewed scope: the six supported platforms only. No <all_urls>, no
     // cookies/history/tabs. Site access can still be restricted or revoked by
     // the user in Chrome, in which case the content script simply never runs.
     host_permissions: [...SITE_MATCH_PATTERNS],

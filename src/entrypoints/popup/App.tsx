@@ -478,6 +478,34 @@ function InfoPanel(props: InfoPanelProps) {
                 value={diagnostics.page.contentDetected ? messages.yes : messages.no}
               />
               <Row
+                label={messages.diagnosticsGate}
+                value={
+                  diagnostics.gate
+                    ? `${diagnostics.gate.gateType} · ${diagnostics.gate.content} · ${confidenceLabel(
+                        diagnostics.gate.confidence,
+                      )}`
+                    : messages.none
+                }
+              />
+              <Row
+                label={messages.diagnosticsGatePhase}
+                value={
+                  diagnostics.gate
+                    ? `${diagnostics.gate.phase} · ${diagnostics.gate.policyAction}`
+                    : messages.none
+                }
+              />
+              <Row
+                label={messages.diagnosticsGateView}
+                value={
+                  diagnostics.gate
+                    ? diagnostics.gate.restrictedViewShown
+                      ? messages.yes
+                      : messages.no
+                    : messages.no
+                }
+              />
+              <Row
                 label={messages.diagnosticsRunning}
                 value={diagnostics.running ? messages.yes : messages.no}
               />

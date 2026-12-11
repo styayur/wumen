@@ -18,6 +18,8 @@ const SUPPORTED_ORIGINS = new Set([
   '*://search.bilibili.com/*',
   '*://weibo.com/*',
   '*://s.weibo.com/*',
+  'https://rednote.com/*',
+  'https://www.rednote.com/*',
 ]);
 const REQUIRED_PERMISSIONS = new Set(['storage', 'activeTab', 'scripting']);
 const CONTENT_SCRIPT_FILE = 'content-scripts/wumen.js';

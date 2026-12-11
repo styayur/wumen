@@ -10,8 +10,10 @@ export interface UpstreamReference {
 }
 
 /**
- * Pinned snapshots reviewed for v0.3.0. Code was not copied; behavior-only
- * references are marked as such. See docs/research/UPSTREAM_AUDIT.md.
+ * Pinned snapshots reviewed for v0.3.0 and reused by v0.4.0. Code was not
+ * copied; behavior-only references are marked as such. RedNote rules are
+ * independent observations and add no upstream source. See
+ * docs/research/UPSTREAM_AUDIT.md and UPSTREAM_AUDIT_V0.4.0.md.
  */
 export const UPSTREAM_REFERENCES: readonly UpstreamReference[] = Object.freeze([
   {

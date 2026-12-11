@@ -1,4 +1,5 @@
 import { BaseAdapter, type AdapterEnvironment } from '@/core/adapter-manager';
+import { GATE_PROFILES } from '@/adapters/gates';
 import { requireSiteById } from '@/shared/sites';
 import type { Rule } from '@/shared/types';
 
@@ -27,7 +28,7 @@ export const DOUYIN_RULES: readonly Rule[] = Object.freeze([
     enabledByDefault: true,
     guard: { maxMatches: 6, protect: PLAYER_SAFE },
     source: SOURCE,
-    version: '0.3.0',
+    version: '0.4.0',
     unlockScroll: true,
     sideEffects: '播放器与视频信息不会被隐藏；用户主动登录时暂时让行。',
   },
@@ -43,7 +44,7 @@ export const DOUYIN_RULES: readonly Rule[] = Object.freeze([
     enabledByDefault: true,
     guard: { maxMatches: 10, protect: PLAYER_SAFE },
     source: SOURCE,
-    version: '0.3.0',
+    version: '0.4.0',
     sideEffects: '无',
   },
   {
@@ -58,7 +59,7 @@ export const DOUYIN_RULES: readonly Rule[] = Object.freeze([
     enabledByDefault: true,
     guard: { maxMatches: 12, protect: PLAYER_SAFE },
     source: SOURCE,
-    version: '0.3.0',
+    version: '0.4.0',
     sideEffects: '仅处理站点自身标注为广告的容器，不按正文关键词判断。',
   },
   {
@@ -73,7 +74,7 @@ export const DOUYIN_RULES: readonly Rule[] = Object.freeze([
     enabledByDefault: true,
     guard: { maxMatches: 4, protect: PLAYER_SAFE },
     source: EASYLIST,
-    version: '0.3.0',
+    version: '0.4.0',
     sideEffects: '仅处理侧栏 iframe，不触碰播放器与视频信息。',
   },
   {
@@ -88,7 +89,7 @@ export const DOUYIN_RULES: readonly Rule[] = Object.freeze([
     enabledByDefault: true,
     guard: { maxMatches: 6, protect: PLAYER_SAFE },
     source: SOURCE,
-    version: '0.3.0',
+    version: '0.4.0',
     sideEffects: '不会修改播放器控件、字幕或音量。',
   },
   {
@@ -104,13 +105,13 @@ export const DOUYIN_RULES: readonly Rule[] = Object.freeze([
     textPatterns: ['广告', '推广', '赞助'],
     guard: { maxMatches: 10, protect: PLAYER_SAFE },
     source: SOURCE,
-    version: '0.3.0',
+    version: '0.4.0',
     sideEffects: '仅在用户手动开启“非商业普通推荐内容过滤”后生效。',
   },
 ]);
 
 export class DouyinAdapter extends BaseAdapter {
   constructor(env: AdapterEnvironment) {
-    super(site, DOUYIN_RULES, env);
+    super(site, DOUYIN_RULES, env, GATE_PROFILES.douyin);
   }
 }

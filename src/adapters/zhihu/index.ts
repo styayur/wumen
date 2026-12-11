@@ -1,4 +1,5 @@
 import { BaseAdapter, type AdapterEnvironment } from '@/core/adapter-manager';
+import { GATE_PROFILES } from '@/adapters/gates';
 import { requireSiteById } from '@/shared/sites';
 import type { Rule } from '@/shared/types';
 
@@ -22,7 +23,7 @@ export const ZHIHU_RULES: readonly Rule[] = Object.freeze([
     enabledByDefault: true,
     guard: { maxMatches: 4, protect: PLAYER_SAFE },
     source: SOURCE,
-    version: '0.3.0',
+    version: '0.4.0',
     unlockScroll: true,
     sideEffects: '不会隐藏正常登录按钮；用户主动点击登录时会暂时让行。',
   },
@@ -43,7 +44,7 @@ export const ZHIHU_RULES: readonly Rule[] = Object.freeze([
       protect: PLAYER_SAFE,
     },
     source: SOURCE,
-    version: '0.3.0',
+    version: '0.4.0',
     unlockScroll: true,
     sideEffects: '普通图片查看器、评论对话框使用的遮罩不会被隐藏。',
   },
@@ -64,7 +65,7 @@ export const ZHIHU_RULES: readonly Rule[] = Object.freeze([
       protect: PLAYER_SAFE,
     },
     source: SOURCE,
-    version: '0.3.0',
+    version: '0.4.0',
     unlockScroll: true,
     sideEffects: '无登录文字、无登录结构的普通模态不会被处理。',
   },
@@ -80,7 +81,7 @@ export const ZHIHU_RULES: readonly Rule[] = Object.freeze([
     enabledByDefault: true,
     guard: { maxMatches: 6 },
     source: SOURCE,
-    version: '0.3.0',
+    version: '0.4.0',
     sideEffects: '无',
   },
   {
@@ -95,7 +96,7 @@ export const ZHIHU_RULES: readonly Rule[] = Object.freeze([
     enabledByDefault: true,
     guard: { maxMatches: 8 },
     source: SOURCE,
-    version: '0.3.0',
+    version: '0.4.0',
     sideEffects: '无',
   },
   {
@@ -110,7 +111,7 @@ export const ZHIHU_RULES: readonly Rule[] = Object.freeze([
     enabledByDefault: true,
     guard: { maxMatches: 12 },
     source: SOURCE,
-    version: '0.3.0',
+    version: '0.4.0',
     sideEffects: '仅处理站点自身标注为广告的容器。',
   },
   {
@@ -126,7 +127,7 @@ export const ZHIHU_RULES: readonly Rule[] = Object.freeze([
     enabledByDefault: true,
     guard: { maxMatches: 12, protect: PLAYER_SAFE },
     source: `${EASYLIST} / ${ADGUARD}`,
-    version: '0.3.0',
+    version: '0.4.0',
     sideEffects: '仅处理广告类名或数据标记，普通回答与文章不受影响。',
   },
   {
@@ -142,7 +143,7 @@ export const ZHIHU_RULES: readonly Rule[] = Object.freeze([
     enabledByDefault: true,
     guard: { maxMatches: 12, protect: PLAYER_SAFE },
     source: `${EASYLIST} / ${ADGUARD}`,
-    version: '0.3.0',
+    version: '0.4.0',
     sideEffects: '命中范围异常时整条跳过；正文容器始终受保护。',
   },
   {
@@ -158,7 +159,7 @@ export const ZHIHU_RULES: readonly Rule[] = Object.freeze([
     textPatterns: ['广告', '推广', '赞助', '品牌合作'],
     guard: { maxMatches: 20, protect: PLAYER_SAFE },
     source: SOURCE,
-    version: '0.3.0',
+    version: '0.4.0',
     sideEffects: '包含正文或播放器的容器不会被隐藏。',
   },
   {
@@ -172,7 +173,7 @@ export const ZHIHU_RULES: readonly Rule[] = Object.freeze([
     priority: 40,
     enabledByDefault: true,
     source: SOURCE,
-    version: '0.3.0',
+    version: '0.4.0',
     sideEffects: '无',
   },
   {
@@ -188,13 +189,13 @@ export const ZHIHU_RULES: readonly Rule[] = Object.freeze([
     textPatterns: ['广告', '推广', '赞助'],
     guard: { maxMatches: 10, protect: PLAYER_SAFE },
     source: SOURCE,
-    version: '0.3.0',
+    version: '0.4.0',
     sideEffects: '仅在用户手动开启“非商业普通推荐内容过滤”后生效。',
   },
 ]);
 
 export class ZhihuAdapter extends BaseAdapter {
   constructor(env: AdapterEnvironment) {
-    super(site, ZHIHU_RULES, env);
+    super(site, ZHIHU_RULES, env, GATE_PROFILES.zhihu);
   }
 }
