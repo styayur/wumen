@@ -44,7 +44,7 @@ const zh = {
   lastRun: '最近一次执行',
   siteName: '平台',
   permissionExplainer:
-    'Wumen 只声明五个受支持平台的站点访问权限，不使用 <all_urls>，不申请 cookies、history 或 tabs。安装并同意浏览器授权后，访问受支持平台即自动增强。',
+    'Wumen 只声明六个受支持平台的站点访问权限，不使用 <all_urls>，不申请 cookies、history 或 tabs。安装并同意浏览器授权后，访问受支持平台即自动增强。',
   permissionGranted: '浏览器站点权限：已授予',
   permissionMissing: '浏览器站点权限：未授予',
   permissionManageHow:
@@ -53,7 +53,7 @@ const zh = {
     '所有设置仅保存在浏览器本地的 chrome.storage.local。Wumen 不上传浏览记录、网页正文或 Cookie，不使用第三方统计，不远程执行代码，也不需要自有服务器。',
   privacyStorage: '存储位置：chrome.storage.local',
   privacyNetwork: '网络请求：无（仅加载扩展自身文件）',
-  privacyClearHint: '清除后所有站点设置恢复默认，五个平台重新按默认配置增强。',
+  privacyClearHint: '清除后所有站点设置恢复默认，六个平台重新按默认配置增强。',
   clearData: '清除本地数据',
   clearDone: '本地数据已清除。',
   diagnosticsDetected: '正文识别',
@@ -145,7 +145,7 @@ const en: Dictionary = {
   lastRun: 'Last run',
   siteName: 'Site',
   permissionExplainer:
-    'Wumen declares site access for its five supported platforms only. It never uses <all_urls> or requests cookies, history or tabs. After install and the browser permission prompt, supported sites are enhanced automatically.',
+    'Wumen declares site access for its six supported platforms only. It never uses <all_urls> or requests cookies, history or tabs. After install and the browser permission prompt, supported sites are enhanced automatically.',
   permissionGranted: 'Browser site access: granted',
   permissionMissing: 'Browser site access: not granted',
   permissionManageHow:
@@ -154,7 +154,7 @@ const en: Dictionary = {
     'Settings live only in chrome.storage.local inside your browser. Wumen does not upload browsing history, page content or cookies, uses no third-party analytics, never executes remote code and needs no server.',
   privacyStorage: 'Storage: chrome.storage.local',
   privacyNetwork: 'Network requests: none (extension files only)',
-  privacyClearHint: 'Clearing restores defaults, so the five platforms enhance by default again.',
+  privacyClearHint: 'Clearing restores defaults, so the six platforms enhance by default again.',
   clearData: 'Clear local data',
   clearDone: 'Local data cleared.',
   diagnosticsDetected: 'Content detected',
