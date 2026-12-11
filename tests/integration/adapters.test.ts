@@ -7,6 +7,8 @@ function envFor(url: string, features: FeatureFlags = allFeatures()) {
   return { document, features, getUrl: () => url };
 }
 
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 describe('zhihu adapter', () => {
   it('removes the login wall while keeping the article readable', async () => {
     document.head.innerHTML = '';
@@ -122,6 +124,7 @@ describe('zhihu adapter', () => {
     document.body.innerHTML = '<div class="login-container">安全验证</div><p>请完成验证</p>';
     const adapter = createAdapterForSite('zhihu', envFor('https://www.zhihu.com/signin'));
     await adapter?.initialize();
+    await wait(1700);
 
     const diagnostics = adapter?.getDiagnostics();
     expect(diagnostics?.status).toBe('restricted');
@@ -193,10 +196,11 @@ describe('xiaohongshu adapter', () => {
       ),
     );
     await adapter?.initialize();
+    await wait(1700);
 
     const diagnostics = adapter?.getDiagnostics();
     expect(diagnostics?.status).toBe('restricted');
-    expect(diagnostics?.statusReason).toBe('restricted-path');
+    expect(diagnostics?.statusReason).toContain('auth-required');
     adapter?.dispose();
   });
 
@@ -255,10 +259,11 @@ describe('weibo adapter', () => {
     document.body.innerHTML = '<div class="login-form">登录微博</div>';
     const adapter = createAdapterForSite('weibo', envFor('https://weibo.com/newlogin?url=home'));
     await adapter?.initialize();
+    await wait(1700);
 
     const diagnostics = adapter?.getDiagnostics();
     expect(diagnostics?.status).toBe('restricted');
-    expect(diagnostics?.statusReason).toBe('restricted-path');
+    expect(diagnostics?.statusReason).toContain('auth-required');
     adapter?.dispose();
   });
 
@@ -324,16 +329,112 @@ describe('douyin adapter', () => {
   });
 });
 
+describe('rednote adapter', () => {
+  it('owns its login, mask and copy rules without touching verification UI', async () => {
+    document.body.innerHTML = `
+      <div class="login-container">登录</div>
+      <div class="reds-mask"></div>
+      <div id="redcaptcha">安全验证</div>
+      <div class="note-content" id="note">RedNote 笔记正文内容</div>
+      <div class="open-app-btn">打开 App</div>
+    `;
+    const adapter = createAdapterForSite('rednote', envFor('https://www.rednote.com/explore/abc'));
+    await adapter?.initialize();
+
+    expect(document.querySelector('.login-container')?.hasAttribute('data-wumen-hidden')).toBe(
+      true,
+    );
+    expect(document.querySelector('.reds-mask')?.hasAttribute('data-wumen-hidden')).toBe(true);
+    expect(document.getElementById('redcaptcha')?.hasAttribute('data-wumen-hidden')).toBe(false);
+    expect(document.getElementById('note')?.hasAttribute('data-wumen-copy')).toBe(true);
+    expect(document.querySelector('.open-app-btn')?.hasAttribute('data-wumen-hidden')).toBe(true);
+    adapter?.dispose();
+  });
+
+  it('shows the restricted view for a captcha page without content', async () => {
+    document.body.innerHTML = '<div id="redcaptcha">安全验证</div>';
+    const adapter = createAdapterForSite(
+      'rednote',
+      envFor('https://www.rednote.com/website-login/captcha?redirectPath=%2Fexplore'),
+    );
+    await adapter?.initialize();
+    await wait(1900);
+
+    const diagnostics = adapter?.getDiagnostics();
+    expect(diagnostics?.status).toBe('restricted');
+    expect(diagnostics?.gate?.gateType).toBe('captcha');
+    expect(diagnostics?.gate?.content).toBe('empty');
+    expect(diagnostics?.gate?.restrictedViewShown).toBe(true);
+    const host = document.querySelector('[data-wumen-restricted]');
+    expect(host).not.toBeNull();
+    expect(host?.shadowRoot?.querySelector('p')?.textContent?.length).toBeGreaterThan(0);
+
+    adapter?.dispose();
+    expect(document.querySelector('[data-wumen-restricted]')).toBeNull();
+  });
+
+  it('resolves a native soft login while keeping the note', async () => {
+    document.body.innerHTML = `
+      <div class="note-content" id="note">${'RedNote 正文'.repeat(8)}</div>
+      <div class="login-container" id="login">
+        <button class="close-button" id="close">×</button>
+      </div>
+    `;
+
+    const adapter = createAdapterForSite('rednote', envFor('https://www.rednote.com/explore/abc'));
+    await adapter?.initialize();
+    await wait(1900);
+
+    const login = document.getElementById('login');
+    expect(login === null || login.hasAttribute('data-wumen-hidden')).toBe(true);
+    expect(document.getElementById('note')).not.toBeNull();
+    expect(adapter?.getDiagnostics().gate?.restrictedViewShown).toBe(false);
+    expect(adapter?.getDiagnostics().status).toBe('running');
+    adapter?.dispose();
+    expect(document.querySelector('[data-wumen-hidden]')).toBeNull();
+    expect(document.getElementById('note')).not.toBeNull();
+  });
+
+  it('hides the app promo through the gate while the feed stays usable', async () => {
+    document.body.innerHTML = `
+      <div class="note-item">第一条笔记的完整内容</div>
+      <div class="note-item">第二条笔记的完整内容</div>
+      <button class="open-app-btn">打开 App</button>
+    `;
+    const adapter = createAdapterForSite('rednote', envFor('https://www.rednote.com/explore'));
+    await adapter?.initialize();
+    await wait(1900);
+
+    const promo = document.querySelector('.open-app-btn');
+    expect(
+      promo?.hasAttribute('data-wumen-gate-promo') || promo?.hasAttribute('data-wumen-hidden'),
+    ).toBe(true);
+    expect(document.querySelectorAll('.note-item')).toHaveLength(2);
+    expect(document.querySelector('[data-wumen-restricted]')).toBeNull();
+    adapter?.dispose();
+    expect(document.querySelector('[data-wumen-gate-promo]')).toBeNull();
+    expect(document.querySelector('[data-wumen-gate-style]')).toBeNull();
+    expect(document.querySelector('[data-wumen-hidden]')).toBeNull();
+  });
+});
+
 describe('rule catalog', () => {
   it('is consistent for every site', () => {
-    for (const siteId of ['zhihu', 'xiaohongshu', 'douyin', 'bilibili', 'weibo'] as const) {
+    for (const siteId of [
+      'zhihu',
+      'xiaohongshu',
+      'douyin',
+      'bilibili',
+      'weibo',
+      'rednote',
+    ] as const) {
       const rules = getRulesForSite(siteId);
       expect(rules.length).toBeGreaterThan(0);
       const ids = new Set<string>();
       for (const rule of rules) {
         expect(rule.platform).toBe(siteId);
         expect(rule.source.length).toBeGreaterThan(0);
-        expect(rule.version).toBe('0.3.0');
+        expect(rule.version).toBe('0.4.0');
         expect(ids.has(rule.id)).toBe(false);
         ids.add(rule.id);
       }

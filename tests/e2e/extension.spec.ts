@@ -26,10 +26,22 @@ const zhihuHtml = readFileSync(path.join(FIXTURES, 'zhihu.html'), 'utf8');
 const zhihuRestrictedHtml = readFileSync(path.join(FIXTURES, 'zhihu-restricted.html'), 'utf8');
 const xiaohongshuHtml = readFileSync(path.join(FIXTURES, 'xiaohongshu.html'), 'utf8');
 const bilibiliHtml = readFileSync(path.join(FIXTURES, 'bilibili.html'), 'utf8');
+const rednoteHtml = readFileSync(path.join(FIXTURES, 'rednote.html'), 'utf8');
+const rednoteRestrictedHtml = readFileSync(path.join(FIXTURES, 'rednote-restricted.html'), 'utf8');
+const rednoteRiskHtml = readFileSync(path.join(FIXTURES, 'rednote-risk.html'), 'utf8');
+const rednoteFeedHtml = readFileSync(path.join(FIXTURES, 'rednote-feed.html'), 'utf8');
+const douyinHtml = readFileSync(path.join(FIXTURES, 'douyin.html'), 'utf8');
+const weiboHtml = readFileSync(path.join(FIXTURES, 'weibo.html'), 'utf8');
 
 const ZHIHU_URL = 'https://www.zhihu.com/question/1';
 const XIAOHONGSHU_URL = 'https://www.xiaohongshu.com/explore/abc123';
 const BILIBILI_URL = 'https://www.bilibili.com/video/BV1xx411c7mD';
+const REDNOTE_URL = 'https://www.rednote.com/explore/abc123';
+const REDNOTE_CAPTCHA_URL = 'https://www.rednote.com/website-login/captcha?redirectPath=%2Fexplore';
+const REDNOTE_RISK_URL = 'https://www.rednote.com/explore/limited';
+const REDNOTE_FEED_URL = 'https://www.rednote.com/explore';
+const DOUYIN_URL = 'https://www.douyin.com/video/1';
+const WEIBO_URL = 'https://weibo.com/u/1';
 
 interface ChromeLike {
   storage: {
@@ -69,6 +81,17 @@ interface DiagnosticsShape {
     statusReason: string | null;
     errors: string[];
     page: { contentDetected: boolean; loginWallVisible: boolean };
+    gate: {
+      phase: string;
+      gateType: string;
+      content: string;
+      confidence: string;
+      pageType: string;
+      policyAction: string;
+      restrictedViewShown: boolean;
+      userInitiated: boolean;
+      recoveryAttempts: number;
+    } | null;
     degradations: unknown[];
     performance: { totalRuns: number; p50Ms: number; p95Ms: number };
   };
@@ -85,7 +108,7 @@ const DEFAULT_FEATURES = {
 
 const RUNNING_DIAGNOSTICS = {
   siteId: 'zhihu',
-  adapterVersion: '0.3.0',
+  adapterVersion: '0.4.0',
   running: true,
   observerActive: true,
   lastRunAt: '2026-12-10T00:00:00.000Z',
@@ -164,6 +187,38 @@ test.beforeAll(async () => {
         status: 200,
         contentType: 'text/html; charset=utf-8',
         body: bilibiliHtml,
+      });
+      return;
+    }
+    if (url.hostname === 'rednote.com' || url.hostname === 'www.rednote.com') {
+      let body = rednoteHtml;
+      if (url.pathname.startsWith('/website-login')) {
+        body = rednoteRestrictedHtml;
+      } else if (url.pathname === '/explore/limited') {
+        body = rednoteRiskHtml;
+      } else if (url.pathname === '/explore' || url.pathname === '/') {
+        body = rednoteFeedHtml;
+      }
+      await route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body });
+      return;
+    }
+    if (url.hostname === 'www.douyin.com' || url.hostname === 'douyin.com') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/html; charset=utf-8',
+        body: douyinHtml,
+      });
+      return;
+    }
+    if (
+      url.hostname === 'weibo.com' ||
+      url.hostname === 'www.weibo.com' ||
+      url.hostname.endsWith('.weibo.com')
+    ) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/html; charset=utf-8',
+        body: weiboHtml,
       });
       return;
     }
@@ -746,6 +801,221 @@ test('bilibili keeps the player, danmaku and body while hiding reviewed ad slots
   await page.close();
 });
 
+test('rednote note page: login, mask and app promo hidden, note copy restored', async () => {
+  const page = await context.newPage();
+  await page.goto(REDNOTE_URL);
+
+  await expect(page.locator('#login')).toHaveAttribute('data-wumen-hidden');
+  await expect(page.locator('#login-mask')).toHaveAttribute('data-wumen-hidden');
+  await expect(page.locator('#open-app')).toHaveAttribute('data-wumen-hidden');
+  await expect(page.locator('#note-body')).toHaveAttribute('data-wumen-copy', ENGINE_COPY_VALUE);
+  await expect(page.locator('#note-desc')).toHaveAttribute('data-wumen-copy', ENGINE_COPY_VALUE);
+  await expect(page.locator('#profile-desc')).not.toHaveAttribute('data-wumen-copy');
+  await expect(page.locator('#site-copy-flag')).toHaveAttribute('data-wumen-copy', 'site-flag');
+  await expect(page.locator('#note-body')).toContainText('RedNote 笔记正文');
+  await expect(page.locator('[data-wumen-restricted]')).toHaveCount(0);
+
+  await expect
+    .poll(async () => (await readDiagnosticsFor(REDNOTE_URL))?.diagnostics?.gate?.content, {
+      timeout: 10_000,
+    })
+    .toBe('ready');
+  const diagnostics = await readDiagnosticsFor(REDNOTE_URL);
+  expect(diagnostics?.diagnostics?.status).toBe('running');
+  expect(diagnostics?.diagnostics?.gate?.restrictedViewShown).toBe(false);
+
+  await page.screenshot({ path: path.join(SCREENSHOTS, 'automated-rednote.png'), fullPage: true });
+  await page.close();
+});
+
+test('rednote captcha: restricted view explains the check with an independent shadow surface', async () => {
+  const page = await context.newPage();
+  await page.goto(REDNOTE_CAPTCHA_URL);
+
+  const host = page.locator('[data-wumen-restricted]');
+  await expect(host).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('[data-wumen-restricted] p')).toHaveText(
+    '该网站要求完成安全验证，当前内容暂不可访问。',
+  );
+
+  const surface = await page.evaluate(() => {
+    const element = document.querySelector('[data-wumen-restricted]');
+    const root = element?.shadowRoot;
+    const style = element ? getComputedStyle(element) : null;
+    return {
+      position: style?.position ?? '',
+      inset: [style?.top, style?.right, style?.bottom, style?.left].join(','),
+      background: style?.backgroundColor ?? '',
+      color: style?.color ?? '',
+      paragraphs: root?.querySelectorAll('p').length ?? 0,
+      interactive: root?.querySelectorAll('button, a, img, svg, input').length ?? 0,
+      pagePreserved: Boolean(document.querySelector('#redcaptcha')),
+    };
+  });
+  expect(surface.position).toBe('fixed');
+  expect(surface.inset).toBe('0px,0px,0px,0px');
+  expect(surface.background).toBe('rgb(250, 250, 250)');
+  expect(surface.color).toBe('rgb(63, 63, 70)');
+  expect(surface.paragraphs).toBe(1);
+  expect(surface.interactive).toBe(0);
+  expect(surface.pagePreserved).toBe(true);
+
+  await expect
+    .poll(async () => (await readDiagnosticsFor(REDNOTE_CAPTCHA_URL))?.diagnostics?.status, {
+      timeout: 10_000,
+    })
+    .toBe('restricted');
+  const diagnostics = await readDiagnosticsFor(REDNOTE_CAPTCHA_URL);
+  expect(diagnostics?.diagnostics?.gate?.gateType).toBe('captcha');
+  expect(diagnostics?.diagnostics?.gate?.content).toBe('empty');
+  expect(diagnostics?.diagnostics?.gate?.policyAction).toBe('show-restricted');
+  expect(diagnostics?.diagnostics?.gate?.restrictedViewShown).toBe(true);
+
+  await page.screenshot({
+    path: path.join(SCREENSHOTS, 'automated-rednote-restricted.png'),
+    fullPage: true,
+  });
+
+  // Pause removes the overlay without touching the site DOM; resume restores it.
+  await setSiteEnabled('rednote', false);
+  await expect(host).toHaveCount(0, { timeout: 10_000 });
+  await expect(page.locator('#redcaptcha')).toBeVisible();
+  await expect(page.locator('body')).toContainText('请完成验证后继续访问');
+
+  await setSiteEnabled('rednote', true);
+  await expect(host).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('#redcaptcha')).toBeVisible();
+
+  await page.close();
+});
+
+test('rednote risk-control: restricted view explains the access limit', async () => {
+  const page = await context.newPage();
+  await page.goto(REDNOTE_RISK_URL);
+
+  await expect(page.locator('[data-wumen-restricted]')).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('[data-wumen-restricted] p')).toHaveText(
+    '该网站限制了当前访问，内容暂不可用。',
+  );
+
+  await expect
+    .poll(async () => (await readDiagnosticsFor(REDNOTE_RISK_URL))?.diagnostics?.gate?.gateType, {
+      timeout: 10_000,
+    })
+    .toBe('risk-control');
+  await page.close();
+});
+
+test('rednote feed: app promo hidden while every note stays usable', async () => {
+  const page = await context.newPage();
+  await page.goto(REDNOTE_FEED_URL);
+
+  await expect(page.locator('#open-app')).toHaveAttribute('data-wumen-hidden');
+  await expect(page.locator('.note-item')).toHaveCount(3);
+  for (const item of await page.locator('.note-item').all()) {
+    await expect(item).toBeVisible();
+  }
+  await expect(page.locator('[data-wumen-restricted]')).toHaveCount(0);
+
+  await expect
+    .poll(async () => (await readDiagnosticsFor(REDNOTE_FEED_URL))?.diagnostics?.gate?.content, {
+      timeout: 10_000,
+    })
+    .toBe('ready');
+  await page.close();
+});
+
+test('douyin keeps the player and description while hiding login, promo and sidebar ad', async () => {
+  const page = await context.newPage();
+  await page.goto(DOUYIN_URL);
+
+  await expect(page.locator('#login-panel')).toHaveAttribute('data-wumen-hidden');
+  await expect(page.locator('#app-download')).toHaveAttribute('data-wumen-hidden');
+  await expect(page.locator('#feed-ad')).toHaveAttribute('data-wumen-hidden');
+  await expect(page.locator('#sidebar-ad')).toHaveAttribute('data-wumen-hidden');
+  await expect(page.locator('#sliderVideo')).not.toHaveAttribute('data-wumen-hidden');
+  await expect(page.locator('#video')).not.toHaveAttribute('data-wumen-hidden');
+  await expect(page.locator('#video-desc')).not.toHaveAttribute('data-wumen-hidden');
+  await expect(page.locator('#video-desc')).toContainText('用于验收的视频描述内容');
+  await expect(page.locator('[data-wumen-restricted]')).toHaveCount(0);
+  await page.close();
+});
+
+test('weibo hides ads and login while keeping the posts readable', async () => {
+  const page = await context.newPage();
+  await page.goto(WEIBO_URL);
+
+  await expect(page.locator('#pl_login_form')).toHaveAttribute('data-wumen-hidden');
+  await expect(page.locator('#app-download')).toHaveAttribute('data-wumen-hidden');
+  await expect(page.locator('#feed-ad')).toHaveAttribute('data-wumen-hidden');
+  await expect(page.locator('#ug-ad')).toHaveAttribute('data-wumen-hidden');
+  await expect(page.locator('#post-1')).toBeVisible();
+  await expect(page.locator('#post-2')).toBeVisible();
+  await expect(page.locator('#post-1')).toHaveAttribute('data-wumen-copy', ENGINE_COPY_VALUE);
+  await expect(page.locator('[data-wumen-restricted]')).toHaveCount(0);
+  await page.close();
+});
+
+test('real copy: a site copy blocker cannot intercept Wumen-restored text', async () => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], {
+    origin: 'https://www.zhihu.com',
+  });
+  const page = await context.newPage();
+  await page.goto(ZHIHU_URL);
+  await expect(page.locator('#answer-body')).toHaveAttribute('data-wumen-copy', ENGINE_COPY_VALUE);
+
+  const isolation = await page.evaluate(() => {
+    const article = document.querySelector('#answer-body');
+    if (!article) {
+      return null;
+    }
+    const foreign = document.createElement('div');
+    foreign.id = 'site-copy-flag';
+    foreign.setAttribute('data-wumen-copy', 'site-flag');
+    foreign.textContent = '站点自己的复制标记';
+    document.body.append(foreign);
+    const state = window as unknown as { __siteCopyHandled: boolean };
+    state.__siteCopyHandled = false;
+    const own = new ClipboardEvent('copy', { bubbles: true, cancelable: true });
+    article.dispatchEvent(own);
+    const ownHandled = state.__siteCopyHandled;
+    state.__siteCopyHandled = false;
+    const siteOwned = new ClipboardEvent('copy', { bubbles: true, cancelable: true });
+    foreign.dispatchEvent(siteOwned);
+    return {
+      ownPrevented: own.defaultPrevented,
+      ownHandled,
+      siteOwnedHandled: state.__siteCopyHandled,
+    };
+  });
+  expect(isolation).not.toBeNull();
+  expect(isolation?.ownPrevented).toBe(false);
+  expect(isolation?.ownHandled).toBe(false);
+  expect(isolation?.siteOwnedHandled).toBe(true);
+
+  await page.evaluate(() => {
+    (window as unknown as { __siteCopyHandled: boolean }).__siteCopyHandled = false;
+    const article = document.querySelector('#answer-body');
+    const range = document.createRange();
+    range.selectNodeContents(article!);
+    const selection = getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    (article as HTMLElement | null)?.focus();
+  });
+  await page.keyboard.press('Control+C');
+
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain('登录弹窗不应遮挡这段内容');
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __siteCopyHandled: boolean }).__siteCopyHandled,
+    ),
+  ).toBe(false);
+
+  await page.close();
+});
+
 test('a restricted page is reported as restricted instead of a false success', async () => {
   const page = await context.newPage();
   await page.goto('https://www.zhihu.com/signin');
@@ -838,7 +1108,7 @@ test('popup: minimal UI without footer, real status, and a nine-section info cen
     '更新记录',
   ]);
 
-  await expect(info.locator('.row-value').filter({ hasText: '0.3.0' }).first()).toBeVisible();
+  await expect(info.locator('.row-value').filter({ hasText: '0.4.0' }).first()).toBeVisible();
 
   await page.locator('.info details').evaluateAll((details) => {
     for (const detail of details) {
@@ -846,8 +1116,8 @@ test('popup: minimal UI without footer, real status, and a nine-section info cen
     }
   });
   await expect(info.getByText('AGPL-3.0-only', { exact: true })).toBeVisible();
-  await expect(info.locator('.row-value').filter({ hasText: '0.3.0' }).first()).toBeVisible();
-  await expect(info).toContainText('v0.3.0-rc.2');
+  await expect(info.locator('.row-value').filter({ hasText: '0.4.0' }).first()).toBeVisible();
+  await expect(info).toContainText('v0.4.0-rc.1');
   await expect(info).toContainText('网站访问权限');
   await expect(page.getByRole('button', { name: '撤销当前网站权限' })).toHaveCount(0);
 

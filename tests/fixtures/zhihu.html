@@ -12,6 +12,19 @@
         display: none;
       }
     </style>
+    <script>
+      window.__siteCopyHandled = false;
+      document.addEventListener(
+        'copy',
+        (event) => {
+          window.__siteCopyHandled = true;
+          if (event.target instanceof Element && event.target.closest('#answer-body')) {
+            event.preventDefault();
+          }
+        },
+        true,
+      );
+    </script>
   </head>
   <body>
     <header class="SiteHeader">

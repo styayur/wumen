@@ -8,8 +8,8 @@ import {
 } from '@/shared/sites';
 
 describe('site registry', () => {
-  it('contains the five shipped sites', () => {
-    for (const id of ['zhihu', 'xiaohongshu', 'douyin', 'bilibili', 'weibo'] as const) {
+  it('contains the six shipped sites', () => {
+    for (const id of ['zhihu', 'xiaohongshu', 'douyin', 'bilibili', 'weibo', 'rednote'] as const) {
       expect(getSiteById(id)?.id).toBe(id);
     }
   });
@@ -45,7 +45,7 @@ describe('site registry', () => {
   });
 
   it('exposes the reviewed origin set without <all_urls>', () => {
-    expect(SITE_MATCH_PATTERNS).toHaveLength(11);
+    expect(SITE_MATCH_PATTERNS).toHaveLength(13);
     expect(SITE_MATCH_PATTERNS).toEqual([
       '*://www.zhihu.com/*',
       '*://zhuanlan.zhihu.com/*',
@@ -58,10 +58,12 @@ describe('site registry', () => {
       '*://search.bilibili.com/*',
       '*://weibo.com/*',
       '*://s.weibo.com/*',
+      'https://rednote.com/*',
+      'https://www.rednote.com/*',
     ]);
     expect(SITE_MATCH_PATTERNS).not.toContain('<all_urls>');
     for (const pattern of SITE_MATCH_PATTERNS) {
-      expect(pattern).toMatch(/^\*:\/\//);
+      expect(pattern).toMatch(/^(https?|\*):\/\//);
     }
   });
 });

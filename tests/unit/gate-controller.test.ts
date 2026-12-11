@@ -1,0 +1,270 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GateController } from '@/core/gate-intelligence';
+import type {
+  ContentAvailability,
+  ContentProbe,
+  GateProfile,
+  GateSelectorSignal,
+} from '@/core/gate-intelligence/types';
+import { allFeatures } from '../helpers';
+
+const URL = 'https://www.rednote.com/explore/abc123';
+
+function probe(state: { availability: ContentAvailability }): ContentProbe {
+  return {
+    detectPageType: () => 'note',
+    inspect: () => ({
+      availability: state.availability,
+      confidence: state.availability === 'empty' ? 'high' : 'high',
+      evidence: [
+        {
+          source: 'content',
+          value: `content:test:${state.availability}`,
+          confidence: 'high',
+          timestamp: 0,
+        },
+      ],
+    }),
+  };
+}
+
+function selector(
+  id: string,
+  selectors: string[],
+  confidence: GateSelectorSignal['confidence'] = 'high',
+): GateSelectorSignal {
+  return { id, selectors, confidence };
+}
+
+function profile(
+  overrides: Partial<GateProfile>,
+  state: { availability: ContentAvailability },
+): GateProfile {
+  return {
+    siteId: 'rednote',
+    loginSignals: [],
+    captchaSignals: [],
+    riskSignals: [],
+    paywallSignals: [],
+    geoSignals: [],
+    appPromoSignals: [],
+    restrictedRoutes: [],
+    loginContainers: [],
+    softGateCloseSelectors: [],
+    loginTriggerSelectors: [],
+    contentProbe: probe(state),
+    ...overrides,
+  };
+}
+
+function controller(
+  gateProfile: GateProfile,
+  options: { userInitiated?: () => boolean } = {},
+): GateController {
+  const instance = new GateController({
+    document,
+    profile: gateProfile,
+    getUrl: () => URL,
+    features: allFeatures(),
+    language: 'zh-CN',
+    isUserInitiated: options.userInitiated,
+  });
+  instance.start();
+  // The first forced pass binds the URL; the second performs the evaluation.
+  instance.evaluateNow(true);
+  instance.evaluateNow(true);
+  return instance;
+}
+
+describe('GateController', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    document.body.innerHTML = '';
+    document.querySelectorAll('[data-wumen-restricted]').forEach((node) => node.remove());
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('shows the restricted view for a high-confidence captcha with no content', () => {
+    document.body.innerHTML = '<div class="geetest_panel">安全验证</div>';
+    const gate = controller(
+      profile(
+        { captchaSignals: [selector('captcha', ['.geetest_panel'])] },
+        { availability: 'empty' },
+      ),
+    );
+
+    const diagnostics = gate.getDiagnostics();
+    expect(diagnostics.gateType).toBe('captcha');
+    expect(diagnostics.content).toBe('empty');
+    expect(diagnostics.restrictedViewShown).toBe(true);
+    expect(diagnostics.phase).toBe('restricted');
+    expect(gate.isRestricted).toBe(true);
+    const paragraph = document
+      .querySelector('[data-wumen-restricted]')
+      ?.shadowRoot?.querySelector('p');
+    expect(paragraph?.textContent).toContain('安全验证');
+
+    gate.dispose();
+    expect(document.querySelectorAll('[data-wumen-restricted]')).toHaveLength(0);
+  });
+
+  it('does not show a prompt on an unattributed empty page', () => {
+    const gate = controller(profile({}, { availability: 'empty' }), {});
+    expect(gate.getDiagnostics().gateType).toBe('none');
+    expect(gate.getDiagnostics().restrictedViewShown).toBe(false);
+    gate.dispose();
+  });
+
+  it('closes a native soft login and recovers usable content', () => {
+    document.body.innerHTML =
+      '<div class="note-content">正文</div>' +
+      '<div class="login-container"><button class="close-button" id="close">×</button></div>';
+    let clicked = false;
+    document.getElementById('close')?.addEventListener('click', () => {
+      clicked = true;
+      document.querySelector('.login-container')?.remove();
+    });
+
+    const gate = controller(
+      profile(
+        {
+          loginSignals: [selector('login', ['.login-container'])],
+          loginContainers: ['.login-container'],
+          softGateCloseSelectors: ['.close-button'],
+        },
+        { availability: 'ready' },
+      ),
+    );
+
+    expect(clicked).toBe(true);
+    expect(gate.getDiagnostics().restrictedViewShown).toBe(false);
+    expect(gate.getDiagnostics().recoveryAttempts).toBe(1);
+
+    vi.advanceTimersByTime(600);
+    expect(gate.getDiagnostics().phase).toBe('recovered');
+    expect(gate.getDiagnostics().recoveryAttempts).toBe(0);
+    gate.dispose();
+  });
+
+  it('keeps a user-opened login surface untouched', () => {
+    document.body.innerHTML =
+      '<div class="login-container"><button class="close-button" id="close">×</button></div>';
+    let clicked = false;
+    document.getElementById('close')?.addEventListener('click', () => {
+      clicked = true;
+    });
+
+    const gate = controller(
+      profile(
+        {
+          loginSignals: [selector('login', ['.login-container'])],
+          loginContainers: ['.login-container'],
+          softGateCloseSelectors: ['.close-button'],
+        },
+        { availability: 'empty' },
+      ),
+      { userInitiated: () => true },
+    );
+
+    expect(clicked).toBe(false);
+    expect(gate.getDiagnostics().restrictedViewShown).toBe(false);
+    expect(gate.getDiagnostics().userInitiated).toBe(true);
+    gate.dispose();
+  });
+
+  it('hides and restores an app promotion reversibly', () => {
+    document.body.innerHTML = '<button class="open-app-btn">打开 App</button>';
+    const gate = controller(
+      profile(
+        { appPromoSignals: [selector('open-app', ['.open-app-btn'])] },
+        { availability: 'ready' },
+      ),
+    );
+
+    const promo = document.querySelector('.open-app-btn');
+    expect(promo?.getAttribute('data-wumen-gate-promo')).toBe(gate.instanceId);
+    expect(document.querySelector('[data-wumen-gate-style]')).not.toBeNull();
+
+    promo?.remove();
+    gate.evaluateNow(true);
+    expect(document.querySelector('[data-wumen-gate-style]')).toBeNull();
+    gate.dispose();
+  });
+
+  it('removes the restricted view when content becomes available', () => {
+    document.body.innerHTML = '<div class="geetest_panel">安全验证</div>';
+    const state: { availability: ContentAvailability } = { availability: 'empty' };
+    const gate = controller(
+      profile({ captchaSignals: [selector('captcha', ['.geetest_panel'])] }, state),
+    );
+    expect(gate.getDiagnostics().restrictedViewShown).toBe(true);
+
+    state.availability = 'ready';
+    gate.evaluateNow(true);
+    expect(gate.getDiagnostics().restrictedViewShown).toBe(false);
+    expect(gate.getDiagnostics().phase).toBe('recovered');
+    expect(document.querySelectorAll('[data-wumen-restricted]')).toHaveLength(0);
+    gate.dispose();
+  });
+
+  it('updates the sentence when the gate type changes while restricted', () => {
+    document.body.innerHTML =
+      '<div class="geetest_panel">安全验证</div><div class="paywall">会员专享</div>';
+    const gate = controller(
+      profile(
+        {
+          captchaSignals: [selector('captcha', ['.geetest_panel'])],
+          paywallSignals: [selector('paywall', ['.paywall'])],
+        },
+        { availability: 'empty' },
+      ),
+    );
+    const paragraph = (): Element | null | undefined =>
+      document.querySelector('[data-wumen-restricted]')?.shadowRoot?.querySelector('p');
+    expect(paragraph()?.textContent).toContain('安全验证');
+
+    document.querySelector('.geetest_panel')?.remove();
+    gate.evaluateNow(true);
+    expect(paragraph()?.textContent).toContain('会员');
+    expect(document.querySelectorAll('[data-wumen-restricted]')).toHaveLength(1);
+    gate.dispose();
+  });
+
+  it('evaluates even when mutations keep requesting a debounced pass', () => {
+    let inspections = 0;
+    const counting: ContentProbe = {
+      detectPageType: () => 'note',
+      inspect: () => {
+        inspections += 1;
+        return {
+          availability: 'ready',
+          confidence: 'high',
+          evidence: [
+            {
+              source: 'content',
+              value: 'content:test:ready',
+              confidence: 'high',
+              timestamp: Date.now(),
+            },
+          ],
+        };
+      },
+    };
+    const gate = new GateController({
+      document,
+      profile: profile({ contentProbe: counting }, { availability: 'ready' }),
+      getUrl: () => URL,
+      features: allFeatures(),
+    });
+    gate.start();
+    for (let tick = 0; tick < 30; tick += 1) {
+      gate.requestEvaluation();
+      vi.advanceTimersByTime(100);
+    }
+    expect(inspections).toBeGreaterThan(0);
+    gate.dispose();
+  });
+});

@@ -152,15 +152,26 @@ describe('RuleEngine guard context', () => {
     expect(document.querySelector('.Modal-backdrop')?.hasAttribute('data-wumen-hidden')).toBe(true);
   });
 
-  it('skips a rule whose match count exceeds maxMatches', () => {
+  it('processes maxMatches in bounded batches instead of skipping the rule', () => {
     document.body.innerHTML = '<div class="item"></div>'.repeat(4);
     const runner = engine([
       makeRule({ selector: '.item', action: 'hide', guard: { maxMatches: 3 } }),
     ]);
     const run = runner.apply();
 
-    expect(document.querySelectorAll('[data-wumen-hidden]')).toHaveLength(0);
-    expect(run.degradations).toEqual([{ ruleId: 'test-rule', reason: 'matched-too-many: 4 > 3' }]);
+    expect(document.querySelectorAll('[data-wumen-hidden]')).toHaveLength(3);
+    expect(run.degradations).toEqual([
+      {
+        ruleId: 'test-rule',
+        kind: 'limit',
+        reason: 'matched-too-many: 4 effective > 3, processed 3',
+      },
+    ]);
+    expect(run.errors).toEqual([]);
+
+    const second = runner.apply();
+    expect(document.querySelectorAll('[data-wumen-hidden]')).toHaveLength(4);
+    expect(second.degradations).toEqual([]);
   });
 
   it('never hides protected media containers', () => {
@@ -540,6 +551,26 @@ describe('RuleEngine copy rules', () => {
     document.body.appendChild(outside);
     outside.dispatchEvent(new Event('copy', { bubbles: true }));
     expect(reached).toEqual(['document']);
+
+    runner.restore();
+  });
+
+  it('never intercepts copy inside a site-owned data-wumen-copy marker', () => {
+    document.body.innerHTML =
+      '<div class="article"><span id="ours">hello</span></div>' +
+      '<div id="foreign" data-wumen-copy="site-flag"><span id="theirs">world</span></div>';
+    const runner = engine([makeRule({ selector: '.article', action: 'restoreCopy' })]);
+    runner.apply();
+
+    const reached: string[] = [];
+    document.addEventListener('copy', () => reached.push('document'));
+
+    document.getElementById('theirs')?.dispatchEvent(new Event('copy', { bubbles: true }));
+    expect(reached).toEqual(['document']);
+
+    reached.length = 0;
+    document.getElementById('ours')?.dispatchEvent(new Event('copy', { bubbles: true }));
+    expect(reached).toEqual([]);
 
     runner.restore();
   });
