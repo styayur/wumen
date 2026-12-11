@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 /**
- * Release-asset verification for Wumen v0.4.0-rc.1.
+ * Release-asset verification for Wumen v0.4.0-rc.2.
  *
  * Runs against the archives downloaded from the published GitHub Release
  * (not the local build), proving the shipped bytes install and migrate:
- *   1. fresh-install-downloaded — downloaded rc.1 ZIP on a clean profile
- *   2. migrate-v1-downloaded    — v0.2.0-rc.1 release → downloaded rc.1 ZIP
+ *   1. fresh-install-downloaded — downloaded rc.2 ZIP on a clean profile
+ *   2. migrate-v1-downloaded    — v0.2.0-rc.1 release → downloaded rc.2 ZIP
  *
  * The script also re-hashes both downloaded archives with node:crypto and
  * compares them against the downloaded SHA256SUMS, independent of sha256sum.
  *
  * Requires the historical v0.2.0-rc.1 release zip under release/.
- * Output: docs/testing/release-verify-v0.4.0-rc.1.json
+ * Output: docs/testing/release-verify-v0.4.0-rc.2.json
  */
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -22,13 +22,13 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const RELEASE_DIR = path.join(root, '.output', 'release-verify-040rc1');
-const RELEASE_ZIP = path.join(RELEASE_DIR, 'wumen-0.4.0-rc.1-chrome-mv3.zip');
-const SOURCE_ZIP = path.join(RELEASE_DIR, 'wumen-0.4.0-rc.1-source.zip');
+const RELEASE_DIR = path.join(root, '.output', 'release-verify-040rc2');
+const RELEASE_ZIP = path.join(RELEASE_DIR, 'wumen-0.4.0-rc.2-chrome-mv3.zip');
+const SOURCE_ZIP = path.join(RELEASE_DIR, 'wumen-0.4.0-rc.2-source.zip');
 const SUMS_FILE = path.join(RELEASE_DIR, 'SHA256SUMS');
 const V020_ZIP = path.join(root, 'release', 'download-verify', 'wumen-0.2.0-rc.1-chrome-mv3.zip');
 const WORK_DIR = path.join(root, '.cache', 'release-verify');
-const OUTPUT = path.join(root, 'docs', 'testing', 'release-verify-v0.4.0-rc.1.json');
+const OUTPUT = path.join(root, 'docs', 'testing', 'release-verify-v0.4.0-rc.2.json');
 
 const FIXTURES = path.join(root, 'tests', 'fixtures');
 const STORAGE_KEY = 'wumen.settings.v2';
@@ -36,7 +36,11 @@ const LEGACY_STORAGE_KEY = 'wumen.settings.v1';
 
 const ZHIHU_URL = 'https://www.zhihu.com/question/1';
 const BILIBILI_URL = 'https://www.bilibili.com/video/BV1xx411c7mD';
+const BILIBILI_FEED_URL = 'https://www.bilibili.com/';
+const DOUYIN_PLAYER_URL = 'https://www.douyin.com/jingxuan?modal_id=7710845137894608147';
 const REDNOTE_URL = 'https://www.rednote.com/explore/abc123';
+const REDNOTE_ZH_URL = 'https://www.rednote.com/zh';
+const REDNOTE_ZH_DETAIL_URL = 'https://www.rednote.com/zh/discovery/item/6688aabbccdd';
 const REDNOTE_CAPTCHA_URL = 'https://www.rednote.com/website-login/captcha?redirectPath=%2Fexplore';
 
 const NARROWED_ORIGINS = [
@@ -69,6 +73,8 @@ const FEATURES = {
   copy: true,
   video: true,
   recommend: false,
+  live: true,
+  player: true,
 };
 
 function fail(message) {
@@ -155,7 +161,12 @@ function clearServiceWorkerCache(profileDir) {
 function routeHandler() {
   const zhihuHtml = readFileSync(path.join(FIXTURES, 'zhihu.html'), 'utf8');
   const bilibiliHtml = readFileSync(path.join(FIXTURES, 'bilibili.html'), 'utf8');
+  const bilibiliFeedHtml = readFileSync(path.join(FIXTURES, 'bilibili-feed.html'), 'utf8');
+  const douyinHtml = readFileSync(path.join(FIXTURES, 'douyin.html'), 'utf8');
+  const douyinPlayerHtml = readFileSync(path.join(FIXTURES, 'douyin-player.html'), 'utf8');
   const rednoteHtml = readFileSync(path.join(FIXTURES, 'rednote.html'), 'utf8');
+  const rednoteZhFeedHtml = readFileSync(path.join(FIXTURES, 'rednote-zh-feed.html'), 'utf8');
+  const rednoteZhDetailHtml = readFileSync(path.join(FIXTURES, 'rednote-zh-detail.html'), 'utf8');
   const rednoteRestrictedHtml = readFileSync(
     path.join(FIXTURES, 'rednote-restricted.html'),
     'utf8',
@@ -178,16 +189,28 @@ function routeHandler() {
       await route.fulfill({
         status: 200,
         contentType: 'text/html; charset=utf-8',
-        body: bilibiliHtml,
+        body: url.pathname === '/' ? bilibiliFeedHtml : bilibiliHtml,
+      });
+      return;
+    }
+    if (url.hostname === 'www.douyin.com' || url.hostname === 'douyin.com') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/html; charset=utf-8',
+        body: url.pathname.startsWith('/jingxuan') ? douyinPlayerHtml : douyinHtml,
       });
       return;
     }
     if (url.hostname === 'www.rednote.com' || url.hostname === 'rednote.com') {
-      await route.fulfill({
-        status: 200,
-        contentType: 'text/html; charset=utf-8',
-        body: url.pathname.startsWith('/website-login') ? rednoteRestrictedHtml : rednoteHtml,
-      });
+      let body = rednoteHtml;
+      if (url.pathname.startsWith('/website-login')) {
+        body = rednoteRestrictedHtml;
+      } else if (url.pathname.startsWith('/zh/discovery/item/')) {
+        body = rednoteZhDetailHtml;
+      } else if (url.pathname === '/zh' || url.pathname === '/zh/') {
+        body = rednoteZhFeedHtml;
+      }
+      await route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body });
       return;
     }
     await route.abort();
@@ -342,7 +365,7 @@ function verifySums() {
   );
 }
 
-/** Scenario 1: the downloaded rc.1 ZIP installs and enhances on a clean profile. */
+/** Scenario 1: the downloaded rc.2 ZIP installs and enhances on a clean profile. */
 async function scenarioFreshInstall() {
   const scenario = 'fresh-install-downloaded';
   log(scenario);
@@ -417,6 +440,88 @@ async function scenarioFreshInstall() {
     'rednote-site-copy-untouched',
   );
   await rednote.close();
+
+  const rednoteZh = await openPage(context, REDNOTE_ZH_URL);
+  expectTrue(
+    await waitEnhanced(rednoteZh, '#login-modal', 'data-wumen-gate-login'),
+    scenario,
+    'rednote-zh-login-hidden',
+  );
+  await sleep(400);
+  expectTrue(
+    await rednoteZh.evaluate(
+      () =>
+        document.querySelectorAll('.note-item').length === 3 &&
+        !document.documentElement.classList.contains('reds-lock-scroll'),
+    ),
+    scenario,
+    'rednote-zh-notes-usable-scroll-released',
+  );
+  expectTrue(
+    (await rednoteZh.locator('[data-wumen-restricted]').count()) === 0,
+    scenario,
+    'rednote-zh-no-restricted-view',
+  );
+  await rednoteZh.close();
+
+  const rednoteZhDetail = await openPage(context, REDNOTE_ZH_DETAIL_URL);
+  expectTrue(
+    await waitEnhanced(rednoteZhDetail, '#note-body', 'data-wumen-copy'),
+    scenario,
+    'rednote-zh-detail-copy-restored',
+  );
+  expectTrue(
+    await rednoteZhDetail.evaluate(
+      () =>
+        Boolean(document.querySelector('#author')) &&
+        document.querySelectorAll('#comments .comment-item').length === 2 &&
+        !document.querySelector('[data-wumen-restricted]'),
+    ),
+    scenario,
+    'rednote-zh-detail-content-kept',
+  );
+  await rednoteZhDetail.close();
+
+  const douyin = await openPage(context, DOUYIN_PLAYER_URL);
+  await douyin
+    .waitForFunction(
+      () => document.querySelector('#immersive')?.getAttribute('aria-checked') === 'true',
+      { timeout: 10_000 },
+    )
+    .catch(() => {});
+  const douyinState = await douyin.evaluate(() => ({
+    immersive: document.querySelector('#immersive')?.getAttribute('aria-checked'),
+    danmaku: document.querySelector('#danmaku')?.getAttribute('aria-checked'),
+    inputHidden: document.querySelector('#danmaku-input')?.hasAttribute('data-wumen-player-hidden'),
+  }));
+  expectTrue(
+    douyinState.immersive === 'true' &&
+      douyinState.danmaku === 'false' &&
+      douyinState.inputHidden === true,
+    scenario,
+    'douyin-player-defaults',
+    JSON.stringify(douyinState),
+  );
+  await douyin.close();
+
+  const bilibiliFeed = await openPage(context, BILIBILI_FEED_URL);
+  await bilibiliFeed
+    .waitForFunction(
+      () => document.querySelector('#live-card')?.hasAttribute('data-wumen-live-hidden'),
+      { timeout: 10_000 },
+    )
+    .catch(() => {});
+  expectTrue(
+    await bilibiliFeed.evaluate(
+      () =>
+        Boolean(document.querySelector('#live-card')?.hasAttribute('data-wumen-live-hidden')) &&
+        Boolean(document.querySelector('#normal-1')) &&
+        !document.querySelector('#normal-1')?.hasAttribute('data-wumen-live-hidden'),
+    ),
+    scenario,
+    'bilibili-feed-live-filtered',
+  );
+  await bilibiliFeed.close();
 
   const captcha = await openPage(context, REDNOTE_CAPTCHA_URL);
   await captcha
@@ -498,14 +603,14 @@ async function scenarioFreshInstall() {
     }
   });
   const infoText = (await popupPage.locator('.info').textContent()) ?? '';
-  expectTrue(infoText.includes('v0.4.0-rc.1'), scenario, 'popup-info-shows-release-notes');
+  expectTrue(infoText.includes('v0.4.0-rc.2'), scenario, 'popup-info-shows-release-notes');
   await popupPage.close();
 
   await context.close();
   return { extensionId, manifestVersion };
 }
 
-/** Scenario 2: v0.2.0-rc.1 upgrade to the downloaded rc.1 ZIP, v1 → v2 migration. */
+/** Scenario 2: v0.2.0-rc.1 upgrade to the downloaded rc.2 ZIP, v1 → v2 migration. */
 async function scenarioMigrateFromV020() {
   const scenario = 'migrate-v1-downloaded';
   log(scenario);
@@ -557,7 +662,7 @@ async function scenarioMigrateFromV020() {
   rmSync(extensionDir, { recursive: true, force: true });
   extractZip(RELEASE_ZIP, extensionDir);
   const newVersion = readManifestVersion(extensionDir);
-  expectTrue(newVersion === '0.4.0', scenario, 'upgraded-to-downloaded-rc1', newVersion);
+  expectTrue(newVersion === '0.4.0', scenario, 'upgraded-to-downloaded-rc2', newVersion);
   clearServiceWorkerCache(profileDir);
 
   const context = await launchWithExtension(profileDir, extensionDir, {
@@ -655,7 +760,7 @@ async function main() {
   const failed = CHECKS.filter((check) => !check.passed);
   const result = {
     generatedAt: new Date().toISOString(),
-    release: 'v0.4.0-rc.1',
+    release: 'v0.4.0-rc.2',
     sources: {
       extensionZip: path.relative(root, RELEASE_ZIP),
       sourceZip: path.relative(root, SOURCE_ZIP),
