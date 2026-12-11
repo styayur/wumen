@@ -123,6 +123,10 @@ node scripts/soak-test.mjs --extension=.output/chrome-mv3 --label=v0.4.0-rc.1 --
 
 15 分钟 soak 覆盖连续插入、虚拟列表复用、SPA 导航、动态模态与多标签页，采样堆内存、脚本/任务耗时、Observer/Listener 数量与长任务。v0.4.0 实际运行 15.02 分钟、449 轮、31 次采样：长任务 133 个（合计 7658ms，最大 116ms），堆增长 669,980 字节，Observer 1、Listener 11，无运行时错误。v0.3.0-rc.2 的 30 分钟对照为长任务 1674 个（合计 115,368ms，最大 173ms）、堆增长 1,048,148 字节；折算每分钟约 8.9 个 vs 55.8 个。时长不同，结论仅限原始观测对照。结果写入 `docs/testing/soak-v0.4.0-rc.1.json`。
 
+### 发行资产校验
+
+`scripts/release-verify.mjs` 只使用从 GitHub Release 下载的归档，独立重算 SHA-256，并在全新配置中安装、在 v0.2.0-rc.1 配置上原位升级。v0.4.0-rc.1 结果 37/37 通过：全新安装 13 个 origin 全部授权，RedNote 自动增强、正文复制恢复、验证码说明层文案与计算样式正确、暂停隐藏、恢复重现；升级后 manifest 为 `0.4.0`，v1 设置迁移为 v2，暂停与自定义开关保留，遗留动态脚本被清理，旧授权覆盖 12 个既有 origin。原始数据见 `docs/testing/release-verify-v0.4.0-rc.1.json`。
+
 ### 真实平台验收
 
 `scripts/live-smoke.mjs` 使用全新持久化配置、未登录状态、正式构建，依次访问六个平台并记录 HTTP 状态、最终 URL、是否注入、隐藏标记数、自有样式、限制信号、诊断与截图。

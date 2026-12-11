@@ -39,6 +39,7 @@ Gate Intelligence：访问判定、内容可用性探测、受限说明、软登
 - Playwright E2E：24 项通过（无头 Chromium，fixture 路由）。
 - 类型检查、lint、格式检查、正式构建与 `audit:manifest` 通过。
 - 压力测试：`docs/testing/perf-v0.4.0-rc.1.json`；15 分钟 soak：15.02 分钟、449 轮，长任务 133 个（最大 116ms），堆增长 669,980 字节，见 `docs/testing/soak-v0.4.0-rc.1.json`。
+- 下载已发布资产校验：SHA-256 匹配，`scripts/release-verify.mjs` 37/37 通过（全新安装与 v0.2.0-rc.1 升级），见 `docs/testing/release-verify-v0.4.0-rc.1.json`。
 - v0.4.0 未重跑真实公网 smoke；RedNote `live` 未观测；所有平台 `manual: not_executed`。v0.3.0 的公网观测不能作为 v0.4.0 的真实平台通过证据。
 
 ## [0.3.0-rc.2] - 2026-12-11

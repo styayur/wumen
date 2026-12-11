@@ -92,6 +92,10 @@
 
 E2E 使用 `context.route` 把真实域名映射到 `tests/fixtures` 静态页面，验证扩展行为，不代表真实平台人工验收。
 
+### 下载资产校验
+
+`scripts/release-verify.mjs` 使用 GitHub Release 下载的归档，37/37 通过：全新配置安装后 13 个 origin 全部授权，RedNote 自动增强与复制恢复，验证码说明层文案、`position: fixed`、背景色、原页面保留、暂停隐藏与恢复重现均符合预期；v0.2.0-rc.1 升级后 manifest 为 `0.4.0`，v1 设置迁移为 v2，暂停与自定义开关保留，遗留动态脚本被清理。原始数据见 `docs/testing/release-verify-v0.4.0-rc.1.json`。
+
 ### 性能与长期运行
 
 - 压力测试：`docs/testing/perf-v0.4.0-rc.1.json`，六个场景（连续插入、虚拟列表、属性变化、SPA、动态模态、视频保留），0 个长任务，gate 正常求值。

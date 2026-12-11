@@ -1,0 +1,232 @@
+{
+  "generatedAt": "2026-12-11T13:12:30.227Z",
+  "release": "v0.4.0-rc.1",
+  "sources": {
+    "extensionZip": ".output\\release-verify-040rc1\\wumen-0.4.0-rc.1-chrome-mv3.zip",
+    "sourceZip": ".output\\release-verify-040rc1\\wumen-0.4.0-rc.1-source.zip",
+    "v020": "release\\download-verify\\wumen-0.2.0-rc.1-chrome-mv3.zip"
+  },
+  "scenarios": {
+    "fresh-install-downloaded": {
+      "extensionId": "fcgidnjngnljgmnhelgnaakknpplmofo",
+      "manifestVersion": "0.4.0"
+    },
+    "migrate-v1-downloaded": {
+      "oldVersion": "0.2.0",
+      "newVersion": "0.4.0",
+      "extensionId": "dpnjabajgodkmmbkmepgcadafcadenha"
+    }
+  },
+  "summary": {
+    "total": 37,
+    "passed": 37,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "scenario": "checksums",
+      "id": "sha256-wumen-0.4.0-rc.1-chrome-mv3.zip",
+      "passed": true,
+      "detail": "bcc375b1c76f37b8…"
+    },
+    {
+      "scenario": "checksums",
+      "id": "sha256-wumen-0.4.0-rc.1-source.zip",
+      "passed": true,
+      "detail": "a5db001ee610a4ea…"
+    },
+    {
+      "scenario": "checksums",
+      "id": "sha256sums-covers-both-archives",
+      "passed": true,
+      "detail": "2 entries"
+    },
+    {
+      "scenario": "fresh-install-downloaded",
+      "id": "manifest-version-040",
+      "passed": true,
+      "detail": "0.4.0"
+    },
+    {
+      "scenario": "fresh-install-downloaded",
+      "id": "manifest-thirteen-origins",
+      "passed": true,
+      "detail": "[\"*://www.zhihu.com/*\",\"*://zhuanlan.zhihu.com/*\",\"*://www.xiaohongshu.com/*\",\"*://www.douyin.com/*\",\"*://www.bilibili.com/*\",\"*://space.bilibili.com/*\",\"*://live.bilibili.com/*\",\"*://t.bilibili.com/*\",\"*://search.bilibili.com/*\",\"*://weibo.com/*\",\"*://s.weibo.com/*\",\"https://rednote.com/*\",\"https://www.rednote.com/*\"]"
+    },
+    {
+      "scenario": "fresh-install-downloaded",
+      "id": "manifest-no-allurls-no-e2e",
+      "passed": true
+    },
+    {
+      "scenario": "fresh-install-downloaded",
+      "id": "fresh-install-no-settings",
+      "passed": true
+    },
+    {
+      "scenario": "fresh-install-downloaded",
+      "id": "permissions-thirteen-origins",
+      "passed": true,
+      "detail": "[\"*://live.bilibili.com/*\",\"*://s.weibo.com/*\",\"*://search.bilibili.com/*\",\"*://space.bilibili.com/*\",\"*://t.bilibili.com/*\",\"*://weibo.com/*\",\"*://www.bilibili.com/*\",\"*://www.douyin.com/*\",\"*://www.xiaohongshu.com/*\",\"*://www.zhihu.com/*\",\"*://zhuanlan.zhihu.com/*\",\"https://rednote.com/*\",\"https://www.rednote.com/*\"]"
+    },
+    {
+      "scenario": "fresh-install-downloaded",
+      "id": "permissions-three-apis",
+      "passed": true,
+      "detail": "[\"activeTab\",\"storage\",\"scripting\"]"
+    },
+    {
+      "scenario": "fresh-install-downloaded",
+      "id": "auto-enhance-without-onboarding",
+      "passed": true
+    },
+    {
+      "scenario": "fresh-install-downloaded",
+      "id": "auto-enhance-hides-ads",
+      "passed": true
+    },
+    {
+      "scenario": "fresh-install-downloaded",
+      "id": "single-owned-stylesheet",
+      "passed": true
+    },
+    {
+      "scenario": "fresh-install-downloaded",
+      "id": "rednote-login-hidden",
+      "passed": true
+    },
+    {
+      "scenario": "fresh-install-downloaded",
+      "id": "rednote-copy-restored",
+      "passed": true
+    },
+    {
+      "scenario": "fresh-install-downloaded",
+      "id": "rednote-site-copy-untouched",
+      "passed": true
+    },
+    {
+      "scenario": "fresh-install-downloaded",
+      "id": "rednote-restricted-view",
+      "passed": true,
+      "detail": "该网站要求完成安全验证，当前内容暂不可访问。"
+    },
+    {
+      "scenario": "fresh-install-downloaded",
+      "id": "rednote-restricted-surface",
+      "passed": true,
+      "detail": "{\"text\":\"该网站要求完成安全验证，当前内容暂不可访问。\",\"position\":\"fixed\",\"background\":\"rgb(250, 250, 250)\",\"pagePreserved\":true}"
+    },
+    {
+      "scenario": "fresh-install-downloaded",
+      "id": "rednote-pause-hides-view",
+      "passed": true
+    },
+    {
+      "scenario": "fresh-install-downloaded",
+      "id": "rednote-resume-shows-view",
+      "passed": true
+    },
+    {
+      "scenario": "fresh-install-downloaded",
+      "id": "popup-renders-status",
+      "passed": true,
+      "detail": "status=\"已启用 · 未在此页面运行\""
+    },
+    {
+      "scenario": "fresh-install-downloaded",
+      "id": "popup-has-site-switch",
+      "passed": true
+    },
+    {
+      "scenario": "fresh-install-downloaded",
+      "id": "popup-info-shows-release-notes",
+      "passed": true
+    },
+    {
+      "scenario": "migrate-v1-downloaded",
+      "id": "seed-written-before-upgrade",
+      "passed": true
+    },
+    {
+      "scenario": "migrate-v1-downloaded",
+      "id": "legacy-script-registered",
+      "passed": true
+    },
+    {
+      "scenario": "migrate-v1-downloaded",
+      "id": "upgraded-to-downloaded-rc1",
+      "passed": true,
+      "detail": "0.4.0"
+    },
+    {
+      "scenario": "migrate-v1-downloaded",
+      "id": "settings-migrated-to-v2",
+      "passed": true
+    },
+    {
+      "scenario": "migrate-v1-downloaded",
+      "id": "paused-site-stays-paused",
+      "passed": true,
+      "detail": "zhihu.enabled=false"
+    },
+    {
+      "scenario": "migrate-v1-downloaded",
+      "id": "custom-feature-preserved-zhihu-login-wall",
+      "passed": true
+    },
+    {
+      "scenario": "migrate-v1-downloaded",
+      "id": "enabled-site-stays-enabled",
+      "passed": true
+    },
+    {
+      "scenario": "migrate-v1-downloaded",
+      "id": "custom-feature-preserved-bilibili-ads",
+      "passed": true
+    },
+    {
+      "scenario": "migrate-v1-downloaded",
+      "id": "custom-feature-preserved-bilibili-recommend",
+      "passed": true
+    },
+    {
+      "scenario": "migrate-v1-downloaded",
+      "id": "legacy-grant-covers-legacy-origins",
+      "passed": true,
+      "detail": "[\"*://live.bilibili.com/*\",\"*://s.weibo.com/*\",\"*://search.bilibili.com/*\",\"*://space.bilibili.com/*\",\"*://t.bilibili.com/*\",\"*://weibo.com/*\",\"*://www.bilibili.com/*\",\"*://www.douyin.com/*\",\"*://www.xiaohongshu.com/*\",\"*://www.zhihu.com/*\",\"*://zhuanlan.zhihu.com/*\",\"https://rednote.com/*\",\"https://www.rednote.com/*\"]"
+    },
+    {
+      "scenario": "migrate-v1-downloaded",
+      "id": "legacy-dynamic-scripts-removed",
+      "passed": true,
+      "detail": "[]"
+    },
+    {
+      "scenario": "migrate-v1-downloaded",
+      "id": "paused-page-not-enhanced",
+      "passed": true,
+      "detail": "data-wumen-hidden count=2 (expect 2 site-owned)"
+    },
+    {
+      "scenario": "migrate-v1-downloaded",
+      "id": "paused-page-no-owned-styles",
+      "passed": true
+    },
+    {
+      "scenario": "migrate-v1-downloaded",
+      "id": "enabled-page-enhanced",
+      "passed": true
+    },
+    {
+      "scenario": "migrate-v1-downloaded",
+      "id": "popup-renders-status",
+      "passed": true,
+      "detail": "status=\"已启用 · 未在此页面运行\""
+    }
+  ],
+  "manualOnly": [
+    "原生 permissions.request 授权弹窗与真实 Chrome Web Store 安装链路无法自动化，需人工在浏览器中执行一次。",
+    "下载产物的图形化解压与文件管理器操作未自动化。"
+  ]
+}
