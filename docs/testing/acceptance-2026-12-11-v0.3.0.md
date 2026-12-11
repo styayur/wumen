@@ -98,6 +98,27 @@ v0.3 的虚拟列表复用与属性变化场景由「未收敛」变为「收敛
 - 状态覆盖运行、暂停、缺权限、平台限制、不支持与适配器错误，不只依赖样式或隐藏数量。
 - 截图：`docs/testing/screenshots/automated-popup-main.png`、`automated-popup-info.png`、`automated-popup-restricted.png`。
 
+## CI 与 CodeQL
+
+- CI：run [48708990941](https://github.com/styayur/wumen/actions/runs/48708990941)，`success`。
+- CodeQL：run [48708990766](https://github.com/styayur/wumen/actions/runs/48708990766)，`success`。
+
+## 发行验证
+
+- 标签：`v0.3.0-rc.1`（提交 `7e8270a`），GitHub Release：<https://github.com/styayur/wumen/releases/tag/v0.3.0-rc.1>，标记为 Pre-release。
+- 资产：`wumen-0.3.0-rc.1-chrome-mv3.zip`、`wumen-0.3.0-rc.1-source.zip`、`SHA256SUMS`。
+- 从 Release 重新下载三个资产后执行 `sha256sum -c SHA256SUMS`：两项均为 `OK`。
+- 重新解压下载的 ZIP：manifest 版本 `0.3.0`，权限为 `storage`、`activeTab`、`scripting`，`host_permissions` 仅包含五个受支持站点，`content_scripts` 仅包含 `content-scripts/wumen.js`，`all_frames: false`，`run_at: document_start`，无 E2E 专用消息。
+- 在全新 Playwright Chromium 配置中加载解压目录：Service Worker `background.js` 启动，`chrome.permissions.getAll()` 返回五个精确 origins 与三项权限；存储初始为空；加载知乎 fixture 后 10 个 `data-wumen-hidden` 标记、1 个自有样式节点；Popup 正常渲染且无页脚。
+- `v0.1.0-rc.1` 与 `v0.2.0-rc.1` 的标签、Release 与资产保持不变，未被覆盖。
+
+SHA-256：
+
+| 资产                              | SHA-256                                                            |
+| --------------------------------- | ------------------------------------------------------------------ |
+| `wumen-0.3.0-rc.1-chrome-mv3.zip` | `cd17b51e9339144e6857a4be4bc6b10fdcfd1cfdade83d1980b1b2c9ca3f82b6` |
+| `wumen-0.3.0-rc.1-source.zip`     | `a66ac0fa46ceab7deb5b0604eb927ff13397fb5c2733e06aea23b633f7b040b0` |
+
 ## 未覆盖项
 
 - P0 人工验收未执行：知乎、小红书、抖音、微博在全新未登录状态下被平台阻断，无法完成真实功能验收。
