@@ -14,6 +14,8 @@ export const FEATURE_ORDER: readonly FeatureId[] = [
   'copy',
   'video',
   'recommend',
+  'live',
+  'player',
 ];
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<FeatureFlags> = Object.freeze({
@@ -23,6 +25,8 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<FeatureFlags> = Object.freeze({
   copy: true,
   video: true,
   recommend: false,
+  live: true,
+  player: true,
 });
 
 export const FEATURE_LABELS: Readonly<Record<FeatureId, { zh: string; en: string }>> =
@@ -33,6 +37,8 @@ export const FEATURE_LABELS: Readonly<Record<FeatureId, { zh: string; en: string
     copy: { zh: '文本选择与复制恢复', en: 'Restore text selection and copy' },
     video: { zh: '安全的媒体增强', en: 'Safe media enhancement' },
     recommend: { zh: '非商业普通推荐内容过滤', en: 'Non-commercial recommendation filtering' },
+    live: { zh: '直播推荐卡片过滤', en: 'Live recommendation filtering' },
+    player: { zh: '播放器偏好（弹幕与清屏）', en: 'Player preferences (danmaku and clear screen)' },
   });
 
 export const DEFAULT_SETTINGS: Readonly<WumenSettings> = Object.freeze({

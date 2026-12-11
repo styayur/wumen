@@ -94,9 +94,9 @@ const zh = {
   notRunning: '未运行',
   running: '运行中',
   releaseNotes:
-    'v0.4.0-rc.1：Gate Intelligence 访问判定、内容可用性探测、受限页面说明、软登录恢复与 RedNote 独立适配。',
+    'v0.4.0-rc.2：RedNote 本地化路由与可逆登录弹窗处理、Gate 证据先于规则采集、抖音精选播放器偏好、Bilibili 直播推荐过滤。',
   releaseNotesPrev:
-    'v0.3.0-rc.2：CSS 实例隔离与登录意图判定加固、站点权限按需收窄、升级与长期运行实测。',
+    'v0.4.0-rc.1：Gate Intelligence 访问判定、内容可用性探测、受限页面说明、软登录恢复与 RedNote 独立适配。',
 };
 
 type Dictionary = typeof zh;
@@ -196,9 +196,9 @@ const en: Dictionary = {
   notRunning: 'Not running',
   running: 'Running',
   releaseNotes:
-    'v0.4.0-rc.1: Gate Intelligence access judgement, content-availability probes, restricted-page explanations, soft-login recovery and an independent RedNote adapter.',
+    'v0.4.0-rc.2: localized RedNote routes with reversible login-modal handling, gate evidence captured before rules, Douyin picked-feed player preferences, and Bilibili live recommendation filtering.',
   releaseNotesPrev:
-    'v0.3.0-rc.2: CSS instance isolation and login-intent hardening, site permissions narrowed to supported pages, verified upgrade and long-run behavior.',
+    'v0.4.0-rc.1: Gate Intelligence access judgement, content-availability probes, restricted-page explanations, soft-login recovery and an independent RedNote adapter.',
 };
 
 const dictionaries: Record<Locale, Dictionary> = { zh, en };

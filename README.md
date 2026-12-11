@@ -5,7 +5,7 @@ Open the web. Close the noise.
 
 Wumen 是一个本地优先的 Chrome 扩展：在用户授予站点访问后，自动移除登录遮罩、广告和 App 引导，恢复正文复制与视频页体验。v0.4.0 引入 Gate Intelligence：先判断站点在阻止什么、内容是否真的可用，再决定自动恢复还是如实说明。所有修改可逆，暂停即恢复原页面。
 
-> 当前版本：`v0.4.0-rc.1`（Release Candidate）。manifest 版本为 `0.4.0`。本版聚焦访问判定、内容可用性探测、受限说明、软登录恢复与 RedNote 独立适配；六个平台的匿名人工验收尚未完成，因此不标记 Stable。
+> 当前版本：`v0.4.0-rc.2`（Release Candidate）。manifest 版本为 `0.4.0`。本版聚焦 RedNote 本地化路由与可逆登录弹窗、Gate 证据先于规则采集、抖音精选播放器偏好与 Bilibili 直播推荐过滤；六个平台的匿名人工验收尚未完成，因此不标记 Stable。
 
 ![Popup 主界面](docs/testing/screenshots/automated-popup-main.png)
 
@@ -57,9 +57,9 @@ Wumen 是一个本地优先的 Chrome 扩展：在用户授予站点访问后，
 | Bilibili | P1     | beta         | 访问判定、遮罩、广告、App 提示、复制、视频浮层 |
 | 微博     | P2     | experimental | 访问判定、遮罩、广告、App 提示、复制           |
 
-规则范围、选择器、上游来源与已知限制见 [站点支持](docs/SITE_SUPPORT.md)、[v0.4.0 上游审计](docs/research/UPSTREAM_AUDIT_V0.4.0.md) 与 [Gate Intelligence](docs/GATE_INTELLIGENCE.md)。
+规则范围、选择器、上游来源与已知限制见 [站点支持](docs/SITE_SUPPORT.md)、[v0.4.0 上游审计](docs/research/UPSTREAM_AUDIT_V0.4.0.md)、[rc.2 上游审计](docs/research/UPSTREAM_AUDIT_V0.4.0-RC.2.md) 与 [Gate Intelligence](docs/GATE_INTELLIGENCE.md)。
 
-验收状态分为 `implementation`、`automated`、`live`、`manual` 四层。fixture 测试通过只计入 `automated`。v0.3.0 的未登录公网观测中，仅 Bilibili 达成 `live: running`；知乎、小红书、抖音、微博分别被登录页、网络风险页、验证码与登录路由阻断。v0.4.0 本轮未重跑公网 smoke，RedNote 的 `live` 为未观测；所有平台的 `manual` 均为 `not_executed`。
+验收状态分为 `implementation`、`automated`、`live`、`manual` 四层。fixture 测试通过只计入 `automated`。v0.3.0 的未登录公网观测中，仅 Bilibili 达成 `live: running`；知乎、小红书、抖音、微博分别被登录页、网络风险页、验证码与登录路由阻断。rc.2 只做了 RedNote、抖音精选与 Bilibili 首页的局部匿名观察，RedNote 详情与抖音 `/video` 被服务端阻断；所有平台的 `manual` 均为 `not_executed`。
 
 ## 权限模型
 
@@ -85,7 +85,7 @@ Wumen 是一个本地优先的 Chrome 扩展：在用户授予站点访问后，
 
 ### 从发行包安装
 
-1. 从 [Releases](https://github.com/styayur/wumen/releases) 下载 `wumen-0.4.0-rc.1-chrome-mv3.zip` 与 `SHA256SUMS`。
+1. 从 [Releases](https://github.com/styayur/wumen/releases) 下载 `wumen-0.4.0-rc.2-chrome-mv3.zip` 与 `SHA256SUMS`。
 2. 校验：`sha256sum -c SHA256SUMS`（Windows 可用 `certutil -hashfile`）。
 3. 解压 ZIP。
 4. 打开 `chrome://extensions`，启用「开发者模式」，选择「加载已解压的扩展程序」，指向解压目录。
@@ -126,13 +126,13 @@ pnpm exec playwright install chromium
 | 项目                       | 状态                                                                                                                                |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | Typecheck / Lint / Format  | 通过                                                                                                                                |
-| 单元 + 集成测试            | 158 项通过                                                                                                                          |
-| Playwright E2E             | 24 项通过（含 RedNote 四类页面、Gate 判定、真实复制、暂停恢复）                                                                     |
+| 单元 + 集成测试            | 172 项通过                                                                                                                          |
+| Playwright E2E             | 28 项通过（含 RedNote `/zh` 首页/详情、抖音 `/jingxuan`、Bilibili 首页直播过滤、Gate 判定、真实复制、暂停恢复）                     |
 | 压力测试（15 分钟 soak）   | 449 轮、长任务 133 个（最大 116ms）、堆 +669,980 B；见 `docs/testing/perf-v0.4.0-rc.1.json` 与 `docs/testing/soak-v0.4.0-rc.1.json` |
 | 正式构建 manifest 权限门禁 | 通过（精确六个站点、十三条 origin；无 `all_urls`、无 E2E 消息）                                                                     |
-| 真实平台人工验收           | 未执行（v0.4.0 未重跑公网 smoke；RedNote `live` 未观测）                                                                            |
+| 真实平台人工验收           | 未执行；rc.2 仅做匿名局部观察，RedNote 详情与抖音 `/video` 被服务端阻断                                                             |
 
-v0.3.0 的真实平台自动观测记录：知乎跳转 `/signin` 并命中验证码；小红书跳转 `/website-login/error` 并提示网络风险；抖音命中验证码；微博跳转 `/newlogin`；四者均记录为 `restricted`，未伪装成成功。Bilibili 视频详情页在未登录状态可访问，Wumen 注入并隐藏 4 个已审查广告标记，记录为 `live: running`。这些是 v0.3.0 证据，不能写成 v0.4.0 的真实平台通过。v0.4.0 的自动化覆盖见 [Gate 测试矩阵](docs/testing/GATE_TEST_MATRIX.md)。
+v0.3.0 的真实平台自动观测记录：知乎跳转 `/signin` 并命中验证码；小红书跳转 `/website-login/error` 并提示网络风险；抖音命中验证码；微博跳转 `/newlogin`；四者均记录为 `restricted`，未伪装成成功。Bilibili 视频详情页在未登录状态可访问，Wumen 注入并隐藏 4 个已审查广告标记，记录为 `live: running`。这些是 v0.3.0 证据，不能写成 v0.4.0 的真实平台通过。rc.2 的公网观察与 blocked 项见 [rc.2 验收记录](docs/testing/acceptance-2026-12-11-v0.4.0-rc.2.md)。
 
 ## 文档
 
@@ -141,6 +141,7 @@ v0.3.0 的真实平台自动观测记录：知乎跳转 `/signin` 并命中验�
 - [Restricted View](docs/RESTRICTED_VIEW.md)
 - [架构说明](docs/ARCHITECTURE.md)
 - [站点支持](docs/SITE_SUPPORT.md)
+- [v0.4.0-rc.2 上游审计](docs/research/UPSTREAM_AUDIT_V0.4.0-RC.2.md)
 - [v0.4.0 上游审计](docs/research/UPSTREAM_AUDIT_V0.4.0.md)
 - [v0.3.0 上游审计](docs/research/UPSTREAM_AUDIT.md)
 - [Gate Intelligence 研究](docs/research/GATE_INTELLIGENCE_RESEARCH.md)

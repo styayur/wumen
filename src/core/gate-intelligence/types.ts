@@ -32,6 +32,8 @@ export interface GateObservation {
   confidence: Confidence;
   evidence: GateEvidence[];
   userInitiated: boolean;
+  /** A login page with its own usable sign-in form must not be covered. */
+  loginFormUsable?: boolean;
   observedAt: number;
 }
 
@@ -122,6 +124,10 @@ export interface GateProfile {
   restrictedRoutes: readonly RegExp[];
   /** Containers that hold a login dialog; used only for native-close recovery. */
   loginContainers: readonly string[];
+  /** Full-page login backdrops that must be hidden with the container when no native close exists. */
+  loginBackdrops?: readonly string[];
+  /** Site-owned classes that lock page scrolling while a login dialog is open. */
+  scrollLockClasses?: readonly string[];
   /** Selectors for the site's own close control, scoped inside a login container. */
   softGateCloseSelectors: readonly string[];
   /** Typical login triggers; user clicks here are treated as deliberate intent. */

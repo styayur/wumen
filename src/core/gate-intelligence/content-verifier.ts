@@ -37,28 +37,36 @@ export function nowStamp(): number {
   return Date.now();
 }
 
-/** Rendered check that also works in jsdom (no layout rect required). */
+/**
+ * Rendered check that also works in jsdom (no layout rect required). Ancestors
+ * are walked because a login container hidden by `display: none` on a wrapper
+ * is invisible even when its own computed style is normal.
+ */
 export function isElementRendered(element: Element): boolean {
-  if (element.hasAttribute('hidden')) {
-    return false;
-  }
-  if (element.getAttribute('aria-hidden') === 'true') {
-    return false;
-  }
   const view = element.ownerDocument.defaultView;
-  if (!view) {
-    return true;
+  for (let node: Element | null = element; node !== null; node = node.parentElement) {
+    if (node.hasAttribute('hidden') || node.getAttribute('aria-hidden') === 'true') {
+      return false;
+    }
+    if (!view) {
+      continue;
+    }
+    const style = view.getComputedStyle(node);
+    if (
+      style.display === 'none' ||
+      style.visibility === 'hidden' ||
+      style.visibility === 'collapse'
+    ) {
+      return false;
+    }
+    if (style.opacity !== '' && Number(style.opacity) === 0) {
+      return false;
+    }
+    if (node === node.ownerDocument.documentElement) {
+      break;
+    }
   }
-  const style = view.getComputedStyle(element);
-  if (
-    style.display === 'none' ||
-    style.visibility === 'hidden' ||
-    style.visibility === 'collapse'
-  ) {
-    return false;
-  }
-  const opacity = style.opacity;
-  return opacity === '' || Number(opacity) !== 0;
+  return true;
 }
 
 /** Whitespace-free text length: stable across jsdom and Chromium. */

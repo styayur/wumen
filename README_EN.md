@@ -5,7 +5,7 @@
 
 Wumen is a local-first Chrome extension that removes login walls, ads and app prompts on supported sites, restores text copying and improves video pages. v0.4.0 adds Gate Intelligence: it first determines what the site is blocking and whether content is actually available, then either recovers the page or explains the restriction truthfully. Once installed and site access is granted, all six supported sites enhance automatically. Every DOM change is reversible: pause Wumen and the original page returns.
 
-> Current release: `v0.4.0-rc.1` (Release Candidate). The manifest version is `0.4.0`. This release focuses on gate classification, content-availability probes, the restricted view, soft-login recovery and independent RedNote support. Anonymous manual acceptance on all six sites is not complete, so this is not marked Stable.
+> Current release: `v0.4.0-rc.2` (Release Candidate). The manifest version is `0.4.0`. This release focuses on localized RedNote routes with reversible login-modal handling, gate evidence captured before legacy rules, Douyin picked-feed player preferences and Bilibili live recommendation filtering. Anonymous manual acceptance on all six sites is not complete, so this is not marked Stable.
 
 ![Popup](docs/testing/screenshots/automated-popup-main.png)
 
@@ -57,9 +57,9 @@ All six supported sites are enabled by default. Pausing a site persists. Revokin
 | Bilibili    | P1       | beta         | Gate classification, overlays, ads, app prompts, copy, video |
 | Weibo       | P2       | experimental | Gate classification, overlays, ads, app prompts, copy        |
 
-Rule scope, selectors, upstream sources and limitations: [Site support](docs/SITE_SUPPORT.md), [v0.4.0 upstream audit](docs/research/UPSTREAM_AUDIT_V0.4.0.md) and [Gate Intelligence](docs/GATE_INTELLIGENCE.md).
+Rule scope, selectors, upstream sources and limitations: [Site support](docs/SITE_SUPPORT.md), [v0.4.0 upstream audit](docs/research/UPSTREAM_AUDIT_V0.4.0.md), [rc.2 upstream audit](docs/research/UPSTREAM_AUDIT_V0.4.0-RC.2.md) and [Gate Intelligence](docs/GATE_INTELLIGENCE.md).
 
-Acceptance uses four layers: `implementation`, `automated`, `live` and `manual`. Fixture tests count only as `automated`. In the v0.3.0 anonymous public-network run, only Bilibili reached `live: running`; Zhihu, Xiaohongshu, Douyin and Weibo were blocked by a login page, network-risk page, CAPTCHA and login route respectively. v0.4.0 did not rerun the public-network smoke; RedNote `live` is not observed. No platform has `manual` acceptance.
+Acceptance uses four layers: `implementation`, `automated`, `live` and `manual`. Fixture tests count only as `automated`. In the v0.3.0 anonymous public-network run, only Bilibili reached `live: running`; Zhihu, Xiaohongshu, Douyin and Weibo were blocked by a login page, network-risk page, CAPTCHA and login route respectively. rc.2 made only partial anonymous observations of RedNote, Douyin picked feed and the Bilibili home page; RedNote detail and Douyin `/video` were blocked server-side. No platform has `manual` acceptance.
 
 ## Permissions
 
@@ -86,7 +86,7 @@ See [Privacy](docs/PRIVACY.md).
 
 ### From a release
 
-1. Download `wumen-0.4.0-rc.1-chrome-mv3.zip` and `SHA256SUMS` from [Releases](https://github.com/styayur/wumen/releases).
+1. Download `wumen-0.4.0-rc.2-chrome-mv3.zip` and `SHA256SUMS` from [Releases](https://github.com/styayur/wumen/releases).
 2. Verify with `sha256sum -c SHA256SUMS`.
 3. Unzip the archive.
 4. Open `chrome://extensions`, enable Developer mode, choose "Load unpacked" and select the unzipped folder.
@@ -127,13 +127,13 @@ E2E uses a `WUMEN_E2E=1` build that pre-grants host permissions, because the nat
 | Item                                | Status                                                                                                                                     |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | Typecheck / lint / format           | Passing                                                                                                                                    |
-| Unit + integration                  | 158 passing                                                                                                                                |
-| Playwright E2E                      | 24 passing (RedNote x4, gate classification, real copy, pause/resume, ownership)                                                           |
+| Unit + integration                  | 172 passing                                                                                                                                |
+| Playwright E2E                      | 28 passing (RedNote `/zh` feed/detail, Douyin `/jingxuan`, Bilibili home live filter, gate classification, real copy, pause/resume)        |
 | Stress test (15-minute soak)        | 449 rounds, 133 long tasks (max 116ms), heap +669,980 B; see `docs/testing/perf-v0.4.0-rc.1.json` and `docs/testing/soak-v0.4.0-rc.1.json` |
 | Production manifest permission gate | Passing (exactly six sites, thirteen origins; no `all_urls`, unrelated or E2E messages)                                                    |
-| Real-platform manual acceptance     | Not executed (v0.4.0 did not rerun the public smoke; RedNote `live` not observed)                                                          |
+| Real-platform manual acceptance     | Not executed; rc.2 only made partial anonymous observations, and RedNote detail plus Douyin `/video` were blocked server-side              |
 
-v0.3.0 public-network observation: Zhihu redirected to `/signin` with a CAPTCHA; Xiaohongshu redirected to `/website-login/error` with a network-risk message; Douyin showed a CAPTCHA; Weibo redirected to `/newlogin`. All four are recorded as `restricted`, not as success. The Bilibili video page loaded anonymously with Wumen injected and four reviewed ad markers hidden, recorded as `live: running`. These are v0.3.0 results and must not be reported as v0.4.0 real-site success. Automated v0.4.0 coverage: [Gate test matrix](docs/testing/GATE_TEST_MATRIX.md).
+v0.3.0 public-network observation: Zhihu redirected to `/signin` with a CAPTCHA; Xiaohongshu redirected to `/website-login/error` with a network-risk message; Douyin showed a CAPTCHA; Weibo redirected to `/newlogin`. All four are recorded as `restricted`, not as success. The Bilibili video page loaded anonymously with Wumen injected and four reviewed ad markers hidden, recorded as `live: running`. These are v0.3.0 results and must not be reported as v0.4.0 real-site success. rc.2 public observations and blocked items: [rc.2 acceptance](docs/testing/acceptance-2026-12-11-v0.4.0-rc.2.md).
 
 ## Documentation
 
@@ -142,6 +142,7 @@ v0.3.0 public-network observation: Zhihu redirected to `/signin` with a CAPTCHA;
 - [Restricted view](docs/RESTRICTED_VIEW.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Site support](docs/SITE_SUPPORT.md)
+- [v0.4.0-rc.2 upstream audit](docs/research/UPSTREAM_AUDIT_V0.4.0-RC.2.md)
 - [v0.4.0 upstream audit](docs/research/UPSTREAM_AUDIT_V0.4.0.md)
 - [v0.3.0 upstream audit](docs/research/UPSTREAM_AUDIT.md)
 - [Gate Intelligence research](docs/research/GATE_INTELLIGENCE_RESEARCH.md)

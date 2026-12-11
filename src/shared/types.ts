@@ -2,7 +2,8 @@ import type { GateDiagnostics } from '@/core/gate-intelligence/types';
 
 export type SiteId = 'zhihu' | 'xiaohongshu' | 'douyin' | 'bilibili' | 'weibo' | 'rednote';
 
-export type FeatureId = 'login-wall' | 'ads' | 'app-prompt' | 'copy' | 'video' | 'recommend';
+export type FeatureId =
+  'login-wall' | 'ads' | 'app-prompt' | 'copy' | 'video' | 'recommend' | 'live' | 'player';
 
 export type Confidence = 'high' | 'medium' | 'low';
 
@@ -59,6 +60,8 @@ export interface FeatureFlags {
   copy: boolean;
   video: boolean;
   recommend: boolean;
+  live: boolean;
+  player: boolean;
 }
 
 export interface SiteSettings {

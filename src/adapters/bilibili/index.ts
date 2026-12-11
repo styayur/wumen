@@ -2,6 +2,7 @@ import { BaseAdapter, type AdapterEnvironment } from '@/core/adapter-manager';
 import { GATE_PROFILES } from '@/adapters/gates';
 import { requireSiteById } from '@/shared/sites';
 import type { Rule } from '@/shared/types';
+import { createBilibiliFeedFilter } from './feed-filter';
 
 const site = requireSiteById('bilibili');
 
@@ -73,15 +74,31 @@ export const BILIBILI_RULES: readonly Rule[] = Object.freeze([
     feature: 'ads',
     description: '隐藏动态、首页与视频页的广告卡片与推广楼层',
     selector:
-      '.ad-e1, .ad-f, .adcard-content, .bili-dyn-ads, .video-page-game-card-small, .eva-banner, .gg-floor-module, .index-promote',
+      '.ad-e1, .ad-f, .adcard, .adcard-content, .palette-button-adcard, .bili-dyn-ads, .video-ad-creative-card, .video-page-game-card-small, .video-page-operator-card-small, .eva-banner, .eva-extension-area, .gg-floor-module, .recommended-container .business-card, [data-be-promotion-mark], .index-promote',
     action: 'hide',
     confidence: 'high',
     priority: 72,
     enabledByDefault: true,
-    guard: { maxMatches: 15, protect: PLAYER_SAFE },
+    guard: { maxMatches: 20, protect: PLAYER_SAFE },
     source: `${EASYLIST} / ${BILIBILI_EVOLVED}`,
     version: '0.4.0',
     sideEffects: '播放器、弹幕与评论区始终受保护。',
+  },
+  {
+    id: 'bilibili-feed-ad-links',
+    platform: 'bilibili',
+    feature: 'ads',
+    description: '隐藏首页与推荐流中带 cm.bilibili.com 商业跳转的卡片',
+    selector:
+      '.feed-card:has(a[href*="cm.bilibili.com"]), .bili-video-card:has(a[href*="cm.bilibili.com"])',
+    action: 'hide',
+    confidence: 'high',
+    priority: 74,
+    enabledByDefault: true,
+    guard: { maxMatches: 10, protect: PLAYER_SAFE },
+    source: `${EASYLIST} / ${BILIBILI_EVOLVED}`,
+    version: '0.4.0',
+    sideEffects: '只处理带明确商业跳转的卡片，普通推荐视频不受影响。',
   },
   {
     id: 'bilibili-tracked-ad-links',
@@ -148,6 +165,6 @@ export const BILIBILI_RULES: readonly Rule[] = Object.freeze([
 
 export class BilibiliAdapter extends BaseAdapter {
   constructor(env: AdapterEnvironment) {
-    super(site, BILIBILI_RULES, env, GATE_PROFILES.bilibili);
+    super(site, BILIBILI_RULES, env, GATE_PROFILES.bilibili, createBilibiliFeedFilter);
   }
 }

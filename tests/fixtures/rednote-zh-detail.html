@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN" class="reds-lock-scroll">
+  <head>
+    <meta charset="utf-8" />
+    <title>小红书 - 笔记详情</title>
+    <style>
+      body {
+        margin: 0;
+        font: 14px/1.5 sans-serif;
+      }
+      .main-header {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 12px 24px;
+      }
+      .note-detail {
+        display: flex;
+        gap: 24px;
+        padding: 24px;
+      }
+      .note-slider {
+        width: 360px;
+        height: 240px;
+        background: #ddd;
+        border-radius: 8px;
+      }
+      .note-scroller {
+        flex: 1;
+      }
+      .note-content {
+        font-size: 16px;
+        line-height: 1.8;
+      }
+      .author-info {
+        display: flex;
+        gap: 8px;
+        padding: 12px 0;
+      }
+      .comments-container {
+        border-top: 1px solid #eee;
+        padding: 12px 0;
+      }
+      .reds-mask {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.45);
+      }
+      .xhs-login-modal {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .xhs-login-card {
+        width: 320px;
+        padding: 24px;
+        background: #fff;
+        border-radius: 12px;
+      }
+      .xhs-login-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.2);
+      }
+      html.reds-lock-scroll,
+      html.reds-lock-scroll body {
+        overflow: hidden;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="main-header">
+      <span class="logo">小红书</span>
+      <nav class="main-nav"><a href="/zh">发现</a><a href="/zh/follow">关注</a></nav>
+    </header>
+    <main class="note-detail" id="note-detail">
+      <div class="note-slider" id="note-media"><img alt="笔记配图" /></div>
+      <div class="note-scroller">
+        <div class="author-info" id="author">作者主页与关注按钮</div>
+        <article class="note-content" id="note-body">
+          这是一条本地化笔记详情的完整正文，用于验证正文、作者、评论与原生导航在登录弹窗被隐藏后仍然可用。
+        </article>
+        <section class="comments-container" id="comments">
+          <div class="comment-item">第一条评论</div>
+          <div class="comment-item">第二条评论</div>
+        </section>
+        <div class="note-desc" id="note-desc">补充说明文字，可以正常选中复制。</div>
+      </div>
+    </main>
+    <div class="reds-mask" id="login-mask"></div>
+    <div
+      class="reds-modal reds-modal-open xhs-third-party-modal xhs-login-modal xhs-login-full-page"
+      id="login-modal"
+    >
+      <section class="xhs-third-party-card xhs-login-card">
+        <div class="login-title">登录后查看完整笔记</div>
+        <label class="login-field">
+          手机号
+          <input class="phone-input" type="tel" placeholder="请输入手机号" />
+        </label>
+        <button class="login-submit" type="button">登录</button>
+      </section>
+    </div>
+    <div class="xhs-login-backdrop" id="login-backdrop"></div>
+  </body>
+</html>

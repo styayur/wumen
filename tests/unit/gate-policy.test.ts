@@ -42,6 +42,13 @@ describe('decidePolicy', () => {
     expect(decision.action).toBe('none');
   });
 
+  it('never covers a dedicated login page that has its own usable form', () => {
+    const loginPage = { ...observation('auth-required', 'empty'), pageType: 'login' };
+    expect(decidePolicy({ ...loginPage, loginFormUsable: true }, { features }).action).toBe('none');
+    const covered = decidePolicy({ ...loginPage, loginFormUsable: false }, { features });
+    expect(covered.action).toBe('show-restricted');
+  });
+
   it('closes a soft login over usable content', () => {
     expect(decidePolicy(observation('soft-login', 'ready'), { features }).action).toBe(
       'recover-soft-login',

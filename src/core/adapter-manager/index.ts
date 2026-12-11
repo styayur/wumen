@@ -1,4 +1,5 @@
 import { pushError, sanitizeError, sanitizeUrl } from '@/core/diagnostics';
+import type { EnhancementFactory, SiteEnhancement } from '@/core/enhancement';
 import { GateController } from '@/core/gate-intelligence';
 import type { GateProfile } from '@/core/gate-intelligence/types';
 import { RuleEngine } from '@/core/rule-engine';
@@ -67,6 +68,8 @@ export class BaseAdapter implements SiteAdapter {
   private readonly gateProfile: GateProfile | null;
   private engine: RuleEngine | null = null;
   private gate: GateController | null = null;
+  private enhancement: SiteEnhancement | null = null;
+  private readonly enhancementFactory: EnhancementFactory | null;
   private observer: MutationObserver | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private running = false;
@@ -81,6 +84,7 @@ export class BaseAdapter implements SiteAdapter {
     rules: readonly Rule[],
     env: AdapterEnvironment,
     gateProfile: GateProfile | null = null,
+    enhancementFactory: EnhancementFactory | null = null,
   ) {
     this.site = site;
     this.id = site.id;
@@ -91,6 +95,7 @@ export class BaseAdapter implements SiteAdapter {
     this.rules = rules;
     this.env = env;
     this.gateProfile = gateProfile;
+    this.enhancementFactory = enhancementFactory;
   }
 
   match(url: URL | string): boolean {
@@ -114,12 +119,6 @@ export class BaseAdapter implements SiteAdapter {
       features: this.env.features,
       site: this.site,
     });
-    try {
-      this.runRules();
-    } catch (error) {
-      this.fatalError = sanitizeError(error);
-      pushError(this.errors, error);
-    }
     if (this.gateProfile) {
       this.gate = new GateController({
         document: this.env.document,
@@ -128,7 +127,27 @@ export class BaseAdapter implements SiteAdapter {
         features: this.env.features,
         isUserInitiated: () => this.engine?.hasActiveLoginIntent() ?? false,
       });
-      this.gate.start();
+      // Evidence must be captured while the login dialog is still visible;
+      // legacy rules below may hide it in the same tick.
+      this.gate.captureBaseline();
+    }
+    try {
+      this.runRules();
+    } catch (error) {
+      this.fatalError = sanitizeError(error);
+      pushError(this.errors, error);
+    }
+    this.gate?.start();
+    if (this.enhancementFactory) {
+      try {
+        this.enhancement = this.enhancementFactory(
+          { document: this.env.document, getUrl: this.env.getUrl },
+          this.env.features,
+        );
+        this.enhancement.start();
+      } catch (error) {
+        pushError(this.errors, error);
+      }
     }
     this.observe();
   }
@@ -176,6 +195,12 @@ export class BaseAdapter implements SiteAdapter {
     }
     this.observer?.disconnect();
     this.observer = null;
+    try {
+      this.enhancement?.dispose();
+    } catch (error) {
+      pushError(this.errors, error);
+    }
+    this.enhancement = null;
     this.gate?.dispose();
     this.gate = null;
     this.engine?.restore();
@@ -268,6 +293,13 @@ export class BaseAdapter implements SiteAdapter {
   private runRules(): void {
     if (this.disposed || !this.engine) {
       return;
+    }
+    // Gate judgement runs before rules so a dialog inserted at runtime is
+    // evidenced before a rule hides it. Later evaluation stays debounced.
+    try {
+      this.gate?.evaluateNow(true);
+    } catch (error) {
+      pushError(this.errors, error);
     }
     try {
       this.engine.apply();

@@ -1,5 +1,5 @@
 import type { FeatureFlags } from '@/shared/types';
-import { nowStamp } from './content-verifier';
+import { isElementRendered, nowStamp } from './content-verifier';
 import { collectGateEvidence, type GateEvidenceCollection } from './evidence-collector';
 import { classifyGate } from './gate-classifier';
 import { decidePolicy } from './policy-engine';
@@ -35,14 +35,88 @@ export interface GateControllerOptions {
 
 let INSTANCE_SEQ = 0;
 
+const PROMO_CONTENT_GUARD = 'main, article, .note-item, .note-content, .note-detail';
+const LOGIN_FORM_FIELDS =
+  'input[type="password"], input[type="tel"], input[autocomplete="username"], input[autocomplete="current-password"], input[type="text"][name*="login" i], input[type="text"][name*="user" i]';
+
+function hasUsableLoginForm(doc: Document): boolean {
+  try {
+    return Array.from(doc.querySelectorAll(LOGIN_FORM_FIELDS)).some(isElementRendered);
+  } catch {
+    return false;
+  }
+}
+
 function isStructural(element: Element, doc: Document): boolean {
-  return (
+  if (
     element === doc.documentElement ||
     element === doc.body ||
     element.tagName === 'HTML' ||
-    element.tagName === 'BODY' ||
-    element.querySelector('main, article') !== null
-  );
+    element.tagName === 'BODY'
+  ) {
+    return true;
+  }
+  try {
+    return (
+      element.matches(PROMO_CONTENT_GUARD) || element.querySelector(PROMO_CONTENT_GUARD) !== null
+    );
+  } catch {
+    return element.querySelector('main, article') !== null;
+  }
+}
+
+function mergeBaseline(
+  live: GateEvidenceCollection,
+  baseline: GateEvidenceCollection,
+): GateEvidenceCollection {
+  const connected = new Set<Element>();
+  for (const elements of Object.values(baseline.hits)) {
+    for (const element of elements ?? []) {
+      if (element.isConnected) {
+        connected.add(element);
+      }
+    }
+  }
+  if (connected.size === 0) {
+    return live;
+  }
+
+  const matched = [...live.matched];
+  const seenSignals = new Set(matched.map((item) => `${item.group}:${item.id}`));
+  for (const signal of baseline.matched) {
+    if (!seenSignals.has(`${signal.group}:${signal.id}`)) {
+      matched.push(signal);
+    }
+  }
+  const evidence = [...live.evidence];
+  const seenTokens = new Set(evidence.map((item) => item.value));
+  for (const item of baseline.evidence) {
+    if (!seenTokens.has(item.value)) {
+      evidence.push(item);
+    }
+  }
+  const hits: GateEvidenceCollection['hits'] = { ...live.hits };
+  for (const [group, elements] of Object.entries(baseline.hits) as Array<
+    [keyof GateEvidenceCollection['hits'], Element[] | undefined]
+  >) {
+    if (!elements) {
+      continue;
+    }
+    const merged = [...(hits[group] ?? [])];
+    for (const element of elements) {
+      if (element.isConnected && !merged.includes(element)) {
+        merged.push(element);
+      }
+    }
+    hits[group] = merged;
+  }
+
+  return {
+    evidence,
+    matched,
+    routeMatched: live.routeMatched || baseline.routeMatched,
+    hits,
+  };
 }
 
 export class GateController {
@@ -73,6 +147,10 @@ export class GateController {
   private shownOnce = false;
   private promoStyle: HTMLStyleElement | null = null;
   private readonly markedPromos = new Set<Element>();
+  private loginStyle: HTMLStyleElement | null = null;
+  private readonly markedLogin = new Set<Element>();
+  private readonly releasedScrollClasses = new Set<string>();
+  private baseline: GateEvidenceCollection | null = null;
 
   constructor(options: GateControllerOptions) {
     this.doc = options.document;
@@ -93,6 +171,18 @@ export class GateController {
     this.state.move('observing');
     this.settleUntil = nowStamp() + INITIAL_SETTLE_MS;
     this.requestEvaluation(INITIAL_SETTLE_MS + 20);
+  }
+
+  /**
+   * Captures gate evidence synchronously, before legacy rules hide a login
+   * container. The snapshot is merged into the first evaluation so recovery can
+   * still see what the page looked like.
+   */
+  captureBaseline(): void {
+    if (this.disposed || !this.doc.body) {
+      return;
+    }
+    this.baseline = collectGateEvidence(this.doc, this.getUrl(), this.profile);
   }
 
   setFeatures(features: FeatureFlags): void {
@@ -159,7 +249,9 @@ export class GateController {
     this.state.move('deciding');
     const pageType = this.profile.contentProbe.detectPageType(this.doc, url);
     const probe = this.profile.contentProbe.inspect(this.doc, url, pageType);
-    const collected = collectGateEvidence(this.doc, url, this.profile);
+    const liveCollection = collectGateEvidence(this.doc, url, this.profile);
+    const collected = this.baseline ? mergeBaseline(liveCollection, this.baseline) : liveCollection;
+    this.baseline = null;
     const observation = classifyGate({
       siteId: this.profile.siteId,
       pageType,
@@ -169,6 +261,7 @@ export class GateController {
       routeMatched: collected.routeMatched,
       evidence: collected.evidence,
       userInitiated: this.isUserInitiated(),
+      loginFormUsable: pageType === 'login' ? hasUsableLoginForm(this.doc) : false,
     });
     const decision = decidePolicy(observation, { features: this.features });
 
@@ -219,6 +312,8 @@ export class GateController {
     }
     this.nextEvaluationAt = 0;
     this.clearPromos();
+    this.clearLoginSurfaces();
+    this.baseline = null;
     this.view.dispose();
     this.state.reset();
   }
@@ -264,12 +359,107 @@ export class GateController {
       return;
     }
     const outcome = attemptSoftClose(this.doc, this.profile);
-    if (!outcome.attempted) {
+    const dismissed = outcome.attempted ? false : this.hideLoginSurfaces();
+    if (!outcome.attempted && !dismissed) {
       return;
     }
     this.recoveryAttempts += 1;
     this.state.move('recovering');
     this.requestEvaluation(RECHECK_DELAY_MS);
+  }
+
+  /**
+   * Reversible fallback when the site ships no close control: hide the login
+   * container and its backdrop through an instance-owned marker and release the
+   * site's scroll-lock class. Everything is restored on pause or navigation.
+   */
+  private hideLoginSurfaces(): boolean {
+    if (!this.doc.body) {
+      return false;
+    }
+    const surfaces = new Set<Element>();
+    for (const selector of [
+      ...this.profile.loginContainers,
+      ...(this.profile.loginBackdrops ?? []),
+    ]) {
+      let found: Element[] = [];
+      try {
+        found = Array.from(this.doc.querySelectorAll(selector));
+      } catch {
+        continue;
+      }
+      for (const element of found) {
+        if (element !== this.doc.body && element !== this.doc.documentElement) {
+          surfaces.add(element);
+        }
+      }
+    }
+
+    let newlyHidden = false;
+    if (surfaces.size > 0) {
+      this.ensureLoginStyle();
+      for (const element of surfaces) {
+        const owner = element.getAttribute('data-wumen-gate-login');
+        if (owner !== null && owner !== this.instanceId) {
+          continue;
+        }
+        if (owner === null) {
+          element.setAttribute('data-wumen-gate-login', this.instanceId);
+          this.markedLogin.add(element);
+          newlyHidden = true;
+        }
+      }
+      for (const className of this.profile.scrollLockClasses ?? []) {
+        for (const target of [this.doc.documentElement, this.doc.body]) {
+          if (target?.classList.contains(className)) {
+            target.classList.remove(className);
+            this.releasedScrollClasses.add(className);
+          }
+        }
+      }
+    }
+    return newlyHidden;
+  }
+
+  private ensureLoginStyle(): void {
+    if (this.loginStyle?.isConnected) {
+      return;
+    }
+    const style = this.doc.createElement('style');
+    style.setAttribute('data-wumen-gate-login-style', this.instanceId);
+    style.textContent = `[data-wumen-gate-login="${this.instanceId}"]{display:none!important}`;
+    (this.doc.head ?? this.doc.documentElement).append(style);
+    this.loginStyle = style;
+  }
+
+  private clearLoginSurfaces(): void {
+    for (const element of this.markedLogin) {
+      if (element.getAttribute('data-wumen-gate-login') === this.instanceId) {
+        element.removeAttribute('data-wumen-gate-login');
+      }
+    }
+    this.markedLogin.clear();
+    this.loginStyle?.remove();
+    this.loginStyle = null;
+
+    if (this.releasedScrollClasses.size === 0) {
+      return;
+    }
+    // Only restore the lock while a login surface is still on the page;
+    // re-locking a page whose dialog already went away would freeze scrolling.
+    const loginStillPresent = this.profile.loginContainers.some((selector) => {
+      try {
+        return this.doc.querySelector(selector) !== null;
+      } catch {
+        return false;
+      }
+    });
+    if (loginStillPresent) {
+      for (const className of this.releasedScrollClasses) {
+        this.doc.documentElement.classList.add(className);
+      }
+    }
+    this.releasedScrollClasses.clear();
   }
 
   private maybeHideView(observation: GateObservation): void {
@@ -316,6 +506,7 @@ export class GateController {
 
   private resetEpisode(): void {
     this.view.hide();
+    this.clearLoginSurfaces();
     this.recoveryAttempts = 0;
     this.emptyUnknownStreak = 0;
     this.shownGateType = null;

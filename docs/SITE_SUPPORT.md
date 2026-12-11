@@ -12,18 +12,18 @@ Wumen 只对经过验证的站点启用规则。状态说明：
 
 平台状态分为四层：`implementation`（代码与规则存在）、`automated`（fixture/单元/集成通过）、`live`（真实公网自动观测）、`manual`（人工验收）。fixture 通过不计入 `live`，自动观测不计入 `manual`。
 
-下表 `live` 列是 v0.3.0 的观测结果。v0.4.0 本轮没有重跑公网 smoke，因此这些结果不能写成 v0.4.0 的真实平台通过；RedNote 为未观测。
+下表 `live` 列分别记录 v0.3.0 的公网观测与 rc.2 的局部匿名观察。两者都不能写成人工验收；fixture 通过只计入 `automated`。
 
-| 平台     | implementation | automated（v0.4.0）      | live（v0.3.0 观测）                | manual       |
-| -------- | -------------- | ------------------------ | ---------------------------------- | ------------ |
-| 知乎     | 已实现         | fixture E2E + 集成       | restricted（跳转 /signin，验证码） | not_executed |
-| 小红书   | 已实现         | fixture E2E + 集成       | restricted（website-login/error）  | not_executed |
-| RedNote  | 已实现         | fixture E2E + 集成       | 未观测                             | not_executed |
-| 抖音     | 已实现         | fixture E2E + 集成       | restricted（验证码）               | not_executed |
-| Bilibili | 已实现         | 适配器集成 + fixture E2E | running（隐藏 4 个审查广告标记）   | not_executed |
-| 微博     | 已实现         | fixture E2E + 集成       | restricted（/newlogin）            | not_executed |
+| 平台     | implementation | automated（rc.2）                        | live（v0.3.0）                     | live（rc.2 局部观察）                                         | manual       |
+| -------- | -------------- | ---------------------------------------- | ---------------------------------- | ------------------------------------------------------------- | ------------ |
+| 知乎     | 已实现         | fixture E2E + 集成                       | restricted（跳转 /signin，验证码） | 未重跑                                                        | not_executed |
+| 小红书   | 已实现         | fixture E2E + 集成                       | restricted（website-login/error）  | 未重跑                                                        | not_executed |
+| RedNote  | 已实现         | fixture E2E + 集成 + `/zh` 首页/详情 E2E | 未观测                             | 详情跳转 `/login`（blocked）；登录弹窗 DOM 已观察，无关闭控件 | not_executed |
+| 抖音     | 已实现         | fixture E2E + 集成 + 精选播放器 E2E      | restricted（验证码）               | `/jingxuan?modal_id=` 可达；`/video/<id>` 超时 blocked        | not_executed |
+| Bilibili | 已实现         | 适配器集成 + fixture E2E + 首页过滤 E2E  | running（隐藏 4 个审查广告标记）   | 首页可达；未登录未见直播卡片；广告为 cm 链接                  | not_executed |
+| 微博     | 已实现         | fixture E2E + 集成                       | restricted（/newlogin）            | 未重跑                                                        | not_executed |
 
-`restricted` 表示平台主动阻断（登录、验证码、网络风险或限制路由），`not_executed` 表示人工验收未执行，`未观测` 表示本轮没有执行真实公网访问，三者不混用。v0.4.0 的自动化覆盖与缺口见 [Gate 测试矩阵](testing/GATE_TEST_MATRIX.md)。
+`restricted` 表示平台主动阻断（登录、验证码、网络风险或限制路由），`not_executed` 表示人工验收未执行，`未观测` 表示本轮没有执行真实公网访问，`blocked` 表示访问被服务端阻断，四者不混用。rc.2 的完整记录见 [rc.2 验收记录](testing/acceptance-2026-12-11-v0.4.0-rc.2.md)。
 
 ## 权限范围
 
@@ -44,18 +44,20 @@ RedNote 的权限范围是 v0.4.0 新增，精确到两个 origin；它不继承
 
 ## 支持矩阵
 
-| 平台     | 优先级 | 状态         | 访问判定 | 免登录遮罩 | 广告/推广 | App 提示 | 复制恢复 | 视频增强 | 推荐过滤 |
-| -------- | ------ | ------------ | -------- | ---------- | --------- | -------- | -------- | -------- | -------- |
-| 知乎     | P0     | beta         | 是       | 是         | 是        | 是       | 是       | —        | 默认关闭 |
-| 小红书   | P0     | beta         | 是       | 是         | 是        | 是       | 是       | —        | 默认关闭 |
-| RedNote  | P0     | beta         | 是       | 是         | 是        | 是       | 是       | —        | 默认关闭 |
-| 抖音     | P1     | experimental | 是       | 是         | 是        | 是       | —        | 是       | 默认关闭 |
-| Bilibili | P1     | beta         | 是       | 是         | 是        | 是       | 是       | 是       | 默认关闭 |
-| 微博     | P2     | experimental | 是       | 是         | 是        | 是       | 是       | —        | 默认关闭 |
+| 平台     | 优先级 | 状态         | 访问判定 | 免登录遮罩 | 广告/推广 | App 提示 | 复制恢复 | 视频增强 | 推荐过滤 / 直播过滤 / 播放器偏好          |
+| -------- | ------ | ------------ | -------- | ---------- | --------- | -------- | -------- | -------- | ----------------------------------------- |
+| 知乎     | P0     | beta         | 是       | 是         | 是        | 是       | 是       | —        | 默认关闭 / — / —                          |
+| 小红书   | P0     | beta         | 是       | 是         | 是        | 是       | 是       | —        | 默认关闭 / — / —                          |
+| RedNote  | P0     | beta         | 是       | 是         | 是        | 是       | 是       | —        | 默认关闭 / — / —                          |
+| 抖音     | P1     | experimental | 是       | 是         | 是        | 是       | —        | 是       | 默认关闭 / — / 默认开启（弹幕关、清屏开） |
+| Bilibili | P1     | beta         | 是       | 是         | 是        | 是       | 是       | 是       | 默认关闭 / 默认开启 / —                   |
+| 微博     | P2     | experimental | 是       | 是         | 是        | 是       | 是       | —        | 默认关闭 / — / —                          |
+
+> `live` 与 `player` 是 rc.2 新增的独立开关，默认开启；`recommend`（非商业普通推荐过滤）仍默认关闭。直播过滤只作用于首页/推荐流与侧栏，不处理 `live.bilibili.com` 与播放器区域。
 
 ## 规则范围
 
-规则来源、上游固定提交与许可证见 [v0.3.0 上游审计](research/UPSTREAM_AUDIT.md) 与 [v0.4.0 增量审计](research/UPSTREAM_AUDIT_V0.4.0.md)。所有规则只处理自身写入，站点在增强期间改写元素时以站点为准。
+规则来源、上游固定提交与许可证见 [v0.3.0 上游审计](research/UPSTREAM_AUDIT.md)、[v0.4.0 增量审计](research/UPSTREAM_AUDIT_V0.4.0.md) 与 [rc.2 增量审计](research/UPSTREAM_AUDIT_V0.4.0-RC.2.md)。所有规则只处理自身写入，站点在增强期间改写元素时以站点为准。
 
 ### 知乎
 

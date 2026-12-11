@@ -10,10 +10,10 @@ export interface UpstreamReference {
 }
 
 /**
- * Pinned snapshots reviewed for v0.3.0 and reused by v0.4.0. Code was not
- * copied; behavior-only references are marked as such. RedNote rules are
- * independent observations and add no upstream source. See
- * docs/research/UPSTREAM_AUDIT.md and UPSTREAM_AUDIT_V0.4.0.md.
+ * Pinned snapshots reviewed through v0.4.0-rc.2. Code was not copied;
+ * behavior-only references are marked as such. RedNote rules are independent
+ * observations. See docs/research/UPSTREAM_AUDIT.md,
+ * UPSTREAM_AUDIT_V0.4.0.md and UPSTREAM_AUDIT_V0.4.0-RC.2.md.
  */
 export const UPSTREAM_REFERENCES: readonly UpstreamReference[] = Object.freeze([
   {
@@ -29,16 +29,35 @@ export const UPSTREAM_REFERENCES: readonly UpstreamReference[] = Object.freeze([
     url: 'https://github.com/WhiteSevs/TamperMonkeyScript',
     license: 'GPL-3.0',
     revision: 'd72ea4b6ad763137d5983f121de4301cd15e280a',
-    usageZh: '设计参考：脚本生命周期与组件拆分；固定快照不含知乎/小红书脚本',
-    usageEn: 'Design reference: script lifecycle and components; snapshot has no Zhihu/XHS scripts',
+    usageZh: '设计参考：脚本生命周期与抖音/小红书优化脚本的功能拆分；未复制代码',
+    usageEn: 'Design reference: script lifecycle and Douyin/XHS scripts; no code copied',
   },
   {
     name: 'the1812/Bilibili-Evolved',
     url: 'https://github.com/the1812/Bilibili-Evolved',
     license: 'MIT + 附加分发限制（未复制代码）',
     revision: '5015359f58a994d83083f80c6e5c9dab9c17bbfd',
-    usageZh: '行为参考：Bilibili 播放器与动态页组件结构',
-    usageEn: 'Behavior reference: Bilibili player and dynamic-page components',
+    usageZh: '行为参考：Bilibili 播放器、动态页结构、直播推荐与 removePromotions 组件；未复制代码',
+    usageEn:
+      'Behavior reference: Bilibili player, dynamic page, live recommendations and removePromotions; no code copied',
+  },
+  {
+    name: 'cavi-au/Consent-O-Matic',
+    url: 'https://github.com/cavi-au/Consent-O-Matic',
+    license: 'MIT（仅行为参考）',
+    revision: '1.1.5',
+    usageZh: '架构参考：Detector / Matcher / Action 分离与可撤消动作；未复制代码',
+    usageEn:
+      'Architecture reference: Detector/Matcher/Action split and reversible actions; no code copied',
+  },
+  {
+    name: 'WaterEast RedNote login remover (Greasy Fork 592542)',
+    url: 'https://greasyfork.org/zh-CN/scripts/592542',
+    license: 'MIT（仅行为参考）',
+    revision: '2.4.1',
+    usageZh: '行为参考：RedNote 登录弹窗识别、正文保护与登录让行；未复制代码',
+    usageEn:
+      'Behavior reference: RedNote login modal, content protection and login yielding; no code copied',
   },
   {
     name: 'tiansh/yawf',

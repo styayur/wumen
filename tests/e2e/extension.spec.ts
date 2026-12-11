@@ -30,17 +30,25 @@ const rednoteHtml = readFileSync(path.join(FIXTURES, 'rednote.html'), 'utf8');
 const rednoteRestrictedHtml = readFileSync(path.join(FIXTURES, 'rednote-restricted.html'), 'utf8');
 const rednoteRiskHtml = readFileSync(path.join(FIXTURES, 'rednote-risk.html'), 'utf8');
 const rednoteFeedHtml = readFileSync(path.join(FIXTURES, 'rednote-feed.html'), 'utf8');
+const rednoteZhFeedHtml = readFileSync(path.join(FIXTURES, 'rednote-zh-feed.html'), 'utf8');
+const rednoteZhDetailHtml = readFileSync(path.join(FIXTURES, 'rednote-zh-detail.html'), 'utf8');
 const douyinHtml = readFileSync(path.join(FIXTURES, 'douyin.html'), 'utf8');
+const douyinPlayerHtml = readFileSync(path.join(FIXTURES, 'douyin-player.html'), 'utf8');
+const bilibiliFeedHtml = readFileSync(path.join(FIXTURES, 'bilibili-feed.html'), 'utf8');
 const weiboHtml = readFileSync(path.join(FIXTURES, 'weibo.html'), 'utf8');
 
 const ZHIHU_URL = 'https://www.zhihu.com/question/1';
 const XIAOHONGSHU_URL = 'https://www.xiaohongshu.com/explore/abc123';
 const BILIBILI_URL = 'https://www.bilibili.com/video/BV1xx411c7mD';
+const BILIBILI_FEED_URL = 'https://www.bilibili.com/';
 const REDNOTE_URL = 'https://www.rednote.com/explore/abc123';
+const REDNOTE_ZH_URL = 'https://www.rednote.com/zh';
+const REDNOTE_ZH_DETAIL_URL = 'https://www.rednote.com/zh/discovery/item/6688aabbccdd';
 const REDNOTE_CAPTCHA_URL = 'https://www.rednote.com/website-login/captcha?redirectPath=%2Fexplore';
 const REDNOTE_RISK_URL = 'https://www.rednote.com/explore/limited';
 const REDNOTE_FEED_URL = 'https://www.rednote.com/explore';
 const DOUYIN_URL = 'https://www.douyin.com/video/1';
+const DOUYIN_PLAYER_URL = 'https://www.douyin.com/jingxuan?modal_id=7710845137894608147';
 const WEIBO_URL = 'https://weibo.com/u/1';
 
 interface ChromeLike {
@@ -104,6 +112,8 @@ const DEFAULT_FEATURES = {
   copy: true,
   video: true,
   recommend: false,
+  live: true,
+  player: true,
 };
 
 const RUNNING_DIAGNOSTICS = {
@@ -186,7 +196,7 @@ test.beforeAll(async () => {
       await route.fulfill({
         status: 200,
         contentType: 'text/html; charset=utf-8',
-        body: bilibiliHtml,
+        body: url.pathname === '/' ? bilibiliFeedHtml : bilibiliHtml,
       });
       return;
     }
@@ -196,6 +206,10 @@ test.beforeAll(async () => {
         body = rednoteRestrictedHtml;
       } else if (url.pathname === '/explore/limited') {
         body = rednoteRiskHtml;
+      } else if (url.pathname.startsWith('/zh/discovery/item/')) {
+        body = rednoteZhDetailHtml;
+      } else if (url.pathname === '/zh') {
+        body = rednoteZhFeedHtml;
       } else if (url.pathname === '/explore' || url.pathname === '/') {
         body = rednoteFeedHtml;
       }
@@ -206,7 +220,7 @@ test.beforeAll(async () => {
       await route.fulfill({
         status: 200,
         contentType: 'text/html; charset=utf-8',
-        body: douyinHtml,
+        body: url.pathname.startsWith('/jingxuan') ? douyinPlayerHtml : douyinHtml,
       });
       return;
     }
@@ -922,6 +936,137 @@ test('rednote feed: app promo hidden while every note stays usable', async () =>
       timeout: 10_000,
     })
     .toBe('ready');
+  await page.close();
+});
+
+test('rednote zh feed: closeless login modal is hidden, scroll released, notes usable', async () => {
+  const page = await context.newPage();
+  await page.goto(REDNOTE_ZH_URL);
+
+  await expect(page.locator('#login-modal')).toHaveAttribute('data-wumen-hidden');
+  await expect(page.locator('#login-backdrop')).toHaveAttribute('data-wumen-hidden');
+  await expect(page.locator('#login-mask')).toHaveAttribute('data-wumen-hidden');
+  await expect(page.locator('#open-app')).toHaveAttribute('data-wumen-hidden');
+  await expect(page.locator('html')).not.toHaveClass(/reds-lock-scroll/);
+  await expect(page.locator('.note-item')).toHaveCount(3);
+  for (const item of await page.locator('.note-item').all()) {
+    await expect(item).toBeVisible();
+  }
+  await expect(page.locator('[data-wumen-restricted]')).toHaveCount(0);
+
+  await expect
+    .poll(async () => (await readDiagnosticsFor(REDNOTE_ZH_URL))?.diagnostics?.gate?.content, {
+      timeout: 10_000,
+    })
+    .toBe('ready');
+  const diagnostics = await readDiagnosticsFor(REDNOTE_ZH_URL);
+  expect(diagnostics?.diagnostics?.status).toBe('running');
+  expect(diagnostics?.diagnostics?.gate?.restrictedViewShown).toBe(false);
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY)).not.toBe(
+    'hidden',
+  );
+
+  await page.screenshot({
+    path: path.join(SCREENSHOTS, 'automated-rednote-zh.png'),
+    fullPage: true,
+  });
+  await page.close();
+});
+
+test('rednote zh note detail: body, author, comments and native nav survive the login modal', async () => {
+  const page = await context.newPage();
+  await page.goto(REDNOTE_ZH_DETAIL_URL);
+
+  await expect(page.locator('#login-modal')).toHaveAttribute('data-wumen-hidden');
+  await expect(page.locator('#login-backdrop')).toHaveAttribute('data-wumen-hidden');
+  await expect(page.locator('#note-body')).toBeVisible();
+  await expect(page.locator('#note-body')).toHaveAttribute('data-wumen-copy', ENGINE_COPY_VALUE);
+  await expect(page.locator('#note-body')).toContainText('本地化笔记详情的完整正文');
+  await expect(page.locator('#author')).toBeVisible();
+  await expect(page.locator('#comments .comment-item')).toHaveCount(2);
+  await expect(page.locator('#note-media')).toBeVisible();
+  await expect(page.locator('.main-nav')).toBeVisible();
+  await expect(page.locator('html')).not.toHaveClass(/reds-lock-scroll/);
+  await expect(page.locator('[data-wumen-restricted]')).toHaveCount(0);
+
+  await expect
+    .poll(
+      async () => (await readDiagnosticsFor(REDNOTE_ZH_DETAIL_URL))?.diagnostics?.gate?.content,
+      {
+        timeout: 10_000,
+      },
+    )
+    .toBe('ready');
+
+  await page.screenshot({
+    path: path.join(SCREENSHOTS, 'automated-rednote-zh-detail.png'),
+    fullPage: true,
+  });
+  await page.close();
+});
+
+test('douyin jingxuan: clear screen on, danmaku off, logged-out input hidden, user choice kept', async () => {
+  const page = await context.newPage();
+  await page.goto(DOUYIN_PLAYER_URL);
+
+  await expect(page.locator('#immersive')).toHaveAttribute('aria-checked', 'true', {
+    timeout: 10_000,
+  });
+  await expect(page.locator('#danmaku')).toHaveAttribute('aria-checked', 'false');
+  await expect(page.locator('#danmaku-input')).toHaveAttribute('data-wumen-player-hidden');
+  await expect(page.locator('#video')).toBeVisible();
+  for (const control of ['#volume', '#progress', '#subtitle', '#speed', '#fullscreen']) {
+    await expect(page.locator(control)).toBeVisible();
+  }
+  await expect(page.locator('[data-wumen-restricted]')).toHaveCount(0);
+
+  // A newly opened video gets the same defaults.
+  await page.evaluate(() => {
+    (window as unknown as { __loadNextVideo(id: string): void }).__loadNextVideo(
+      '7710845137894609999',
+    );
+  });
+  await expect(page.locator('#immersive')).toHaveAttribute('aria-checked', 'true', {
+    timeout: 10_000,
+  });
+  await expect(page.locator('#danmaku')).toHaveAttribute('aria-checked', 'false');
+
+  // A deliberate user change is not fought by the enhancement.
+  await page.locator('#danmaku').click();
+  await expect(page.locator('#danmaku')).toHaveAttribute('aria-checked', 'true');
+  await page.waitForTimeout(900);
+  await expect(page.locator('#danmaku')).toHaveAttribute('aria-checked', 'true');
+
+  await page.screenshot({ path: path.join(SCREENSHOTS, 'automated-douyin-player.png') });
+  await page.close();
+});
+
+test('bilibili home: live cards filtered, ads filtered independently, layout keeps normal cards', async () => {
+  const page = await context.newPage();
+  await page.goto(BILIBILI_FEED_URL);
+
+  await expect(page.locator('#live-card')).toHaveAttribute('data-wumen-live-hidden', 'live');
+  await expect(page.locator('#live_recommend_report')).toHaveAttribute(
+    'data-wumen-live-hidden',
+    'live',
+  );
+  for (const id of ['#normal-1', '#normal-2', '#normal-3']) {
+    await expect(page.locator(id)).not.toHaveAttribute('data-wumen-live-hidden');
+    await expect(page.locator(id)).toBeVisible();
+  }
+  await expect(page.locator('#ad-card')).toHaveAttribute('data-wumen-hidden');
+  await expect(page.locator('[data-wumen-restricted]')).toHaveCount(0);
+  expect(
+    await page.evaluate(() => getComputedStyle(document.querySelector('#live-card')!).display),
+  ).toBe('none');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    await page.evaluate(() => document.documentElement.clientWidth),
+  );
+
+  await page.screenshot({
+    path: path.join(SCREENSHOTS, 'automated-bilibili-feed.png'),
+    fullPage: true,
+  });
   await page.close();
 });
 

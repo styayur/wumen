@@ -2,6 +2,7 @@ import { BaseAdapter, type AdapterEnvironment } from '@/core/adapter-manager';
 import { GATE_PROFILES } from '@/adapters/gates';
 import { requireSiteById } from '@/shared/sites';
 import type { Rule } from '@/shared/types';
+import { createDouyinPlayerPreferences } from './player-preferences';
 
 const site = requireSiteById('douyin');
 
@@ -112,6 +113,6 @@ export const DOUYIN_RULES: readonly Rule[] = Object.freeze([
 
 export class DouyinAdapter extends BaseAdapter {
   constructor(env: AdapterEnvironment) {
-    super(site, DOUYIN_RULES, env, GATE_PROFILES.douyin);
+    super(site, DOUYIN_RULES, env, GATE_PROFILES.douyin, createDouyinPlayerPreferences);
   }
 }

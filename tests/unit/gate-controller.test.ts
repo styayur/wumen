@@ -233,6 +233,78 @@ describe('GateController', () => {
     gate.dispose();
   });
 
+  it('keeps evidence captured before legacy rules hide the login container', () => {
+    document.body.innerHTML =
+      '<div class="note-content">正文</div>' +
+      '<div class="login-container" id="login"><button class="close-button">×</button></div>';
+    const gate = new GateController({
+      document,
+      profile: profile(
+        {
+          loginSignals: [selector('login', ['.login-container'])],
+          loginContainers: ['.login-container'],
+          softGateCloseSelectors: ['.close-button'],
+        },
+        { availability: 'ready' },
+      ),
+      getUrl: () => URL,
+      features: allFeatures(),
+    });
+    gate.captureBaseline();
+
+    // Legacy rule hides the container in the same tick as initialization.
+    const login = document.getElementById('login')!;
+    login.setAttribute('data-wumen-hidden', 'old:login');
+    login.style.display = 'none';
+
+    gate.start();
+    gate.evaluateNow(true);
+    gate.evaluateNow(true);
+
+    const diagnostics = gate.getDiagnostics();
+    expect(diagnostics.gateType).toBe('soft-login');
+    expect(diagnostics.content).toBe('ready');
+    expect(diagnostics.restrictedViewShown).toBe(false);
+    gate.dispose();
+  });
+
+  it('hides a closeless login modal reversibly and releases the scroll lock', () => {
+    document.documentElement.className = 'reds-lock-scroll';
+    document.body.innerHTML =
+      '<main id="main">正文</main>' +
+      '<div class="xhs-login-modal" id="modal"><section class="xhs-login-card">登录</section></div>' +
+      '<div class="xhs-login-backdrop" id="backdrop"></div>';
+    const gate = controller(
+      profile(
+        {
+          loginSignals: [selector('modal', ['.xhs-login-modal'])],
+          loginContainers: ['.xhs-login-modal'],
+          loginBackdrops: ['.xhs-login-backdrop'],
+          scrollLockClasses: ['reds-lock-scroll'],
+        },
+        { availability: 'ready' },
+      ),
+    );
+
+    expect(document.getElementById('modal')?.getAttribute('data-wumen-gate-login')).toBe(
+      gate.instanceId,
+    );
+    expect(document.getElementById('backdrop')?.getAttribute('data-wumen-gate-login')).toBe(
+      gate.instanceId,
+    );
+    expect(document.querySelector('[data-wumen-gate-login-style]')).not.toBeNull();
+    expect(document.documentElement.classList.contains('reds-lock-scroll')).toBe(false);
+    expect(gate.getDiagnostics().restrictedViewShown).toBe(false);
+    expect(document.getElementById('main')).not.toBeNull();
+
+    gate.dispose();
+    expect(document.querySelector('[data-wumen-gate-login]')).toBeNull();
+    expect(document.querySelector('[data-wumen-gate-login-style]')).toBeNull();
+    // The surface itself stays in the DOM, so the site lock is restored.
+    expect(document.documentElement.classList.contains('reds-lock-scroll')).toBe(true);
+    document.documentElement.className = '';
+  });
+
   it('evaluates even when mutations keep requesting a debounced pass', () => {
     let inspections = 0;
     const counting: ContentProbe = {

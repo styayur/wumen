@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>抖音 - 精选</title>
+    <style>
+      body {
+        margin: 0;
+        font: 14px/1.5 sans-serif;
+        background: #111;
+        color: #eee;
+      }
+      .header-ui {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 12px 24px;
+      }
+      .basePlayerContainer {
+        padding: 16px 24px;
+      }
+      .xgplayer {
+        position: relative;
+        max-width: 720px;
+        background: #000;
+        border-radius: 8px;
+      }
+      .xgplayer video {
+        width: 100%;
+        display: block;
+      }
+      .xgplayer-controls {
+        display: flex;
+        gap: 12px;
+        padding: 8px 12px;
+      }
+      .xgplayer-immersive-switch-setting {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+      }
+      .danmaku-switch {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+      }
+      .xg-switch {
+        width: 44px;
+        height: 24px;
+        border-radius: 12px;
+        background: #555;
+        color: #fff;
+      }
+      .xg-switch[aria-checked='true'] {
+        background: #fe2c55;
+      }
+      .danmakuInputContainer {
+        display: flex;
+        gap: 8px;
+        padding: 8px 24px;
+      }
+      .discover-video-card-item {
+        padding: 16px 24px;
+        border-top: 1px solid #333;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="header-ui">
+      <span class="logo">抖音</span>
+      <button class="login-btn" id="login-entry" type="button">登录</button>
+    </header>
+    <main class="basePlayerContainer" id="player-container">
+      <div class="xgplayer" id="xgplayer">
+        <video id="video" controls></video>
+        <div class="xgplayer-immersive-switch-setting immersive-switch" id="immersive-setting">
+          <button class="xg-switch" id="immersive" aria-checked="false" type="button">清屏</button>
+        </div>
+        <div class="danmaku-switch" id="danmaku-setting">
+          <button role="switch" id="danmaku" aria-checked="true" type="button">弹幕</button>
+        </div>
+        <div class="xgplayer-controls">
+          <button id="volume" type="button">音量</button>
+          <button id="progress" type="button">进度</button>
+          <button id="subtitle" type="button">字幕</button>
+          <button id="speed" type="button">倍速</button>
+          <button id="fullscreen" type="button">全屏</button>
+        </div>
+      </div>
+    </main>
+    <div data-e2e="video-desc" id="video-desc">用于验收的精选视频描述内容</div>
+    <div class="danmakuInputContainer" id="danmaku-input">
+      <input id="danmaku-text" placeholder="发一条弹幕" />
+      <button data-e2e="danmaku-send" id="danmaku-send" type="button">发送</button>
+    </div>
+    <section class="discover-video-card-item" data-aweme-id="7710845137894608147">
+      <span>当前精选视频卡片</span>
+    </section>
+    <script>
+      function bindSwitch(id) {
+        var button = document.getElementById(id);
+        button.addEventListener('click', function () {
+          button.setAttribute(
+            'aria-checked',
+            button.getAttribute('aria-checked') === 'true' ? 'false' : 'true',
+          );
+        });
+      }
+      bindSwitch('immersive');
+      bindSwitch('danmaku');
+
+      window.__loadNextVideo = function (awemeId) {
+        document.getElementById('xgplayer').outerHTML =
+          '<div class="xgplayer" id="xgplayer">' +
+          '<video id="video" controls></video>' +
+          '<div class="xgplayer-immersive-switch-setting immersive-switch" id="immersive-setting">' +
+          '<button class="xg-switch" id="immersive" aria-checked="false" type="button">清屏</button>' +
+          '</div>' +
+          '<div class="danmaku-switch" id="danmaku-setting">' +
+          '<button role="switch" id="danmaku" aria-checked="true" type="button">弹幕</button>' +
+          '</div>' +
+          '<div class="xgplayer-controls">' +
+          '<button id="volume" type="button">音量</button>' +
+          '<button id="fullscreen" type="button">全屏</button>' +
+          '</div>' +
+          '</div>';
+        bindSwitch('immersive');
+        bindSwitch('danmaku');
+        document.querySelector('.discover-video-card-item').setAttribute('data-aweme-id', awemeId);
+        history.replaceState({}, '', '/jingxuan?modal_id=' + awemeId);
+      };
+    </script>
+  </body>
+</html>

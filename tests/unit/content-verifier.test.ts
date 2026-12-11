@@ -50,6 +50,14 @@ describe('content verifier', () => {
     expect(isElementRendered(transparent)).toBe(false);
   });
 
+  it('treats an element inside a hidden ancestor as not rendered', () => {
+    document.body.innerHTML =
+      '<div class="sheet" style="display:none"><div class="inner" id="nested">正文</div></div>' +
+      '<div aria-hidden="true"><div class="inner" id="aria-nested">正文</div></div>';
+    expect(isElementRendered(document.getElementById('nested')!)).toBe(false);
+    expect(isElementRendered(document.getElementById('aria-nested')!)).toBe(false);
+  });
+
   it('grades article text as ready, partial or empty', () => {
     document.body.innerHTML = `<div class="article">${'字'.repeat(80)}</div>`;
     expect(

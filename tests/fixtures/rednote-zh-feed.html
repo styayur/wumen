@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN" class="reds-lock-scroll">
+  <head>
+    <meta charset="utf-8" />
+    <title>小红书 - 发现</title>
+    <style>
+      body {
+        margin: 0;
+        font: 14px/1.5 sans-serif;
+      }
+      .main-header {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 12px 24px;
+      }
+      .feeds-page {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        padding: 16px 24px;
+      }
+      .note-item {
+        background: #f6f6f6;
+        border-radius: 8px;
+        padding: 12px;
+      }
+      .note-cover {
+        height: 120px;
+        background: #e5e5e5;
+        border-radius: 6px;
+      }
+      .reds-mask {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.45);
+      }
+      .xhs-login-modal {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .xhs-login-card {
+        width: 320px;
+        padding: 24px;
+        background: #fff;
+        border-radius: 12px;
+      }
+      .xhs-login-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.2);
+      }
+      html.reds-lock-scroll,
+      html.reds-lock-scroll body {
+        overflow: hidden;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="main-header">
+      <span class="logo">小红书</span>
+      <nav class="main-nav"><a href="/zh">发现</a><a href="/zh/follow">关注</a></nav>
+      <a class="xhs-sidebar-login-link" id="header-login" href="/login">登录</a>
+    </header>
+    <main class="feeds-page" id="feeds">
+      <section class="note-item" id="note-1">
+        <div class="note-cover"></div>
+        <div class="note-content">第一条笔记的完整内容，用于验收首页信息流。</div>
+      </section>
+      <section class="note-item" id="note-2">
+        <div class="note-cover"></div>
+        <div class="note-content">第二条笔记的完整内容，保持原生布局与滚动。</div>
+      </section>
+      <section class="note-item" id="note-3">
+        <div class="note-cover"></div>
+        <div class="note-content">第三条笔记的完整内容，登录后仍然可以浏览。</div>
+      </section>
+    </main>
+    <div class="reds-mask" id="login-mask"></div>
+    <div
+      class="reds-modal reds-modal-open xhs-third-party-modal xhs-login-modal xhs-login-full-page"
+      id="login-modal"
+    >
+      <section class="xhs-third-party-card xhs-login-card">
+        <div class="login-title">登录后查看更多内容</div>
+        <label class="login-field">
+          手机号
+          <input class="phone-input" type="tel" placeholder="请输入手机号" />
+        </label>
+        <label class="login-field">
+          密码
+          <input type="password" placeholder="请输入密码" />
+        </label>
+        <button class="login-submit" type="button">登录</button>
+      </section>
+    </div>
+    <div class="xhs-login-backdrop" id="login-backdrop"></div>
+    <button class="open-app-btn" id="open-app" type="button">打开 App</button>
+  </body>
+</html>

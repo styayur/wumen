@@ -8,6 +8,8 @@ export function allFeatures(overrides: Partial<FeatureFlags> = {}): FeatureFlags
     copy: true,
     video: true,
     recommend: false,
+    live: true,
+    player: true,
     ...overrides,
   };
 }

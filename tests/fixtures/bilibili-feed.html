@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>哔哩哔哩 - 首页</title>
+    <style>
+      body {
+        margin: 0;
+        font: 14px/1.5 sans-serif;
+      }
+      .bili-header {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 12px 24px;
+      }
+      .recommended-container {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        padding: 16px 24px;
+      }
+      .feed-card {
+        background: #f7f7f7;
+        border-radius: 8px;
+        padding: 12px;
+      }
+      .bili-video-card {
+        display: block;
+      }
+      .bili-live-card {
+        border: 1px solid #f25d8e;
+      }
+      .video-card__cover {
+        height: 100px;
+        background: #e3e3e3;
+        border-radius: 6px;
+      }
+      .video-container-v1 {
+        padding: 16px 24px;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="bili-header">
+      <span class="logo">哔哩哔哩</span>
+      <nav class="bili-nav">
+        <a href="/">首页</a><a href="/anime">番剧</a><a href="/live">直播</a>
+      </nav>
+    </header>
+    <main class="recommended-container" id="recommend">
+      <div class="feed-card" id="live-card">
+        <div class="bili-video-card bili-live-card">
+          <a href="https://live.bilibili.com/123">正在直播的推荐内容</a>
+          <div class="video-card__cover"></div>
+        </div>
+      </div>
+      <div class="feed-card" id="normal-1">
+        <div class="bili-video-card">
+          <a href="https://www.bilibili.com/video/BV1aa411c7m1">普通推荐视频一</a>
+          <div class="video-card__cover"></div>
+        </div>
+      </div>
+      <div class="feed-card" id="normal-2">
+        <div class="bili-video-card">
+          <a href="https://www.bilibili.com/video/BV1aa411c7m2">普通推荐视频二</a>
+          <div class="video-card__cover"></div>
+        </div>
+      </div>
+      <div class="feed-card" id="normal-3">
+        <div class="bili-video-card is-rcmd">
+          <a href="https://www.bilibili.com/video/BV1aa411c7m3">普通推荐视频三</a>
+          <div class="video-card__cover"></div>
+        </div>
+      </div>
+      <div class="feed-card" id="ad-card">
+        <div class="bili-video-card">
+          <a href="https://cm.bilibili.com/track?id=1">商业推广卡片</a>
+          <div class="video-card__cover"></div>
+        </div>
+      </div>
+    </main>
+    <aside class="video-container-v1">
+      <div id="live_recommend_report">侧栏直播推荐</div>
+    </aside>
+    <footer>哔哩哔哩原生页脚</footer>
+  </body>
+</html>

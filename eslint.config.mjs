@@ -14,6 +14,7 @@ export default tseslint.config(
       'playwright-report/**',
       '.cache/**',
       'release/**',
+      'docs/research/raw/**',
     ],
   },
   js.configs.recommended,

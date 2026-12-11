@@ -2,6 +2,41 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 的结构，版本号遵循 SemVer。
 
+## [0.4.0-rc.2] - 2026-12-11
+
+Practical Integrity：RedNote 本地化路由与可逆登录弹窗、Gate 证据先于规则采集、抖音精选播放器偏好、Bilibili 直播推荐过滤。`manifest.version` 仍为 `0.4.0`，GitHub Release 标记为 `v0.4.0-rc.2`。
+
+### Added
+
+- 抖音精选播放器偏好（`player`，默认开启）：默认开启清屏、关闭弹幕；先读 `aria-checked` / `data-state`，仅在状态不符时点击一次；记住用户操作，避免反复回点；未登录时隐藏弹幕输入与发送控件，但不伪造登录态；支持 `/jingxuan?modal_id=*` 与普通视频页，`/live` 不处理。
+- Bilibili 直播推荐过滤（`live`，默认开启）：过滤首页/推荐信息流中的直播卡片与侧栏 `#live_recommend_report` 等容器；商业广告继续由 `ads` 独立处理；`live.bilibili.com` 与播放器区域不处理；使用 `data-wumen-live-hidden` 标记，避免空白卡和网格错位。
+- RedNote 本地化路由：`/zh`、`/zh/discovery/item/*` 等语言前缀统一归一化后再分类。
+- Gate 证据先于规则：`BaseAdapter` 在运行旧规则前同步采集一次基线，首次求值合并，避免登录容器先被规则隐藏导致误判。
+- `loginFormUsable` 观察：带可用登录表单的专用登录页不会被 Restricted View 覆盖。
+- 新增单元测试：抖音播放器偏好 6 项、Bilibili 信息流过滤 4 项、RedNote 闭包式登录弹窗与 dispose 还原、登录表单策略例外。
+- 新增 E2E fixture 与用例：RedNote `/zh` 首页与本地化详情、抖音 `/jingxuan` 播放器、Bilibili 首页直播与广告独立过滤。
+- 新增上游审计：Consent-O-Matic 1.1.5、WaterEast RedNote 2.4.1、Bilibili-Evolved 固定提交与 WhiteSevs 抖音/小红书脚本研究。
+
+### Changed
+
+- RedNote Gate 信号补充 `.xhs-login-modal`、`.xhs-login-backdrop`、`.reds-lock-scroll` 等真实容器；登录弹窗优先点击站点原生关闭控件，否则使用可撤消隐藏，并在 dispose 时还原滚动锁。
+- 功能开关扩展为八项，`FEATURE_ORDER` 与 Popup 初始状态同步加入 `live`、`player`。
+- 站点识别、manifest 匹配范围与路由分类完成一致性审查；host 权限仍为六个平台的十三条精确 origin，未新增权限。
+- 上游参考表更新 WhiteSevs 描述并加入 Consent-O-Matic 与 WaterEast 条目。
+
+### Fixed
+
+- 真实 RedNote 未登录页面为无关闭控件的全屏登录弹窗：规则隐藏后 Gate 误判为受限；现由基线证据与策略修复，正文、图片、作者、评论与原生导航保留。
+- RedNote 登录弹窗遮罩导致的页面滚动锁未释放；隐藏后移除 `reds-lock-scroll`，恢复时还原。
+- 内容探针未考虑祖先 `display:none` 与 `aria-hidden`；现按祖先可见性判断。
+- 抖音精选播放器不响应视频切换；路由键变化后重新应用偏好，且不覆盖用户手动修改。
+
+### Testing
+
+- 单元 + 集成：15 个文件、172 项通过。
+- Playwright E2E：28 项通过（含 RedNote `/zh` 首页/详情、抖音 `/jingxuan`、Bilibili 首页）。
+- 类型检查、lint、格式检查、正式构建、`audit:manifest` 与依赖审计通过。
+
 ## [0.4.0-rc.1] - 2026-12-11
 
 Gate Intelligence：访问判定、内容可用性探测、受限说明、软登录恢复与 RedNote 独立适配。`manifest.version` 为 `0.4.0`，GitHub Release 标记为 `v0.4.0-rc.1`，因为六个平台的匿名人工验收仍未完成。

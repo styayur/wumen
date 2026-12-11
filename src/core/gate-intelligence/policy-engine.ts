@@ -68,6 +68,11 @@ export function decidePolicy(
       return decision(observation, 'none', 'soft-login:content-unknown');
 
     case 'auth-required':
+      if (observation.pageType === 'login' && observation.loginFormUsable === true) {
+        // A login page with its own usable form is the site's remedy. Covering
+        // it with the restricted view would prevent the user from signing in.
+        return decision(observation, 'none', 'dedicated-login-route');
+      }
       if (content !== 'empty') {
         return decision(observation, 'none', 'content-available');
       }

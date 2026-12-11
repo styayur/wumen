@@ -20,6 +20,7 @@ export interface ClassifyGateInput {
   routeMatched: boolean;
   evidence: readonly GateEvidence[];
   userInitiated: boolean;
+  loginFormUsable?: boolean;
 }
 
 function groupConfidence(
@@ -73,6 +74,7 @@ export function classifyGate(input: ClassifyGateInput): GateObservation {
     confidence,
     evidence,
     userInitiated: input.userInitiated,
+    loginFormUsable: input.loginFormUsable,
     observedAt: nowStamp(),
   });
 

@@ -34,7 +34,7 @@ export const SITE_DEFINITIONS: readonly SiteDefinition[] = Object.freeze([
     matchPatterns: ['*://www.douyin.com/*'],
     adapterVersion: '0.4.0',
     status: 'experimental',
-    capabilities: ['login-wall', 'ads', 'app-prompt', 'video'],
+    capabilities: ['login-wall', 'ads', 'app-prompt', 'video', 'player'],
     homepage: 'https://www.douyin.com/',
     contentSelectors: [
       '[data-e2e="feed-active-video"]',
@@ -59,7 +59,7 @@ export const SITE_DEFINITIONS: readonly SiteDefinition[] = Object.freeze([
     ],
     adapterVersion: '0.4.0',
     status: 'beta',
-    capabilities: ['login-wall', 'ads', 'app-prompt', 'copy', 'video'],
+    capabilities: ['login-wall', 'ads', 'app-prompt', 'copy', 'video', 'live'],
     homepage: 'https://www.bilibili.com/',
     contentSelectors: [
       '#bilibili-player',
@@ -95,7 +95,13 @@ export const SITE_DEFINITIONS: readonly SiteDefinition[] = Object.freeze([
     capabilities: ['login-wall', 'ads', 'app-prompt', 'copy'],
     homepage: 'https://www.rednote.com/',
     contentSelectors: ['.note-content', '.note-item', '.feeds-page', '.explore-page'],
-    loginSelectors: ['.login-modal', '.login-container', '.login-mask'],
+    loginSelectors: [
+      '.xhs-login-modal',
+      '.xhs-login-backdrop',
+      '.login-modal',
+      '.login-container',
+      '.login-mask',
+    ],
   },
 ]);
 

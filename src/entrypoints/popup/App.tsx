@@ -63,6 +63,8 @@ const INITIAL_STATE: ViewState = {
     copy: true,
     video: true,
     recommend: false,
+    live: true,
+    player: true,
   },
   tabId: null,
   diagnostics: null,

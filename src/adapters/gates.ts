@@ -278,13 +278,24 @@ const XIAOHONGSHU_GATE: GateProfile = {
   ),
 };
 
+const LOCALE_PREFIX =
+  /^\/(?:zh|en|ja|ko|th|vi|es|fr|de|pt|ru|id|ms|ar|it|tr|nl|pl)(?:-[a-z]{2})?(?=\/|$)/i;
+
+/** RedNote serves localized routes such as `/zh` and `/zh/discovery/item/<id>`. */
+function stripLocalePrefix(path: string): string {
+  const stripped = path.replace(LOCALE_PREFIX, '');
+  return stripped.startsWith('/') ? stripped : `/${stripped}`;
+}
+
 /* RedNote mirrors the note UI but owns its container, route and promo signals. */
 const REDNOTE_GATE: GateProfile = {
   siteId: 'rednote',
   loginSignals: [
-    signal('login-container', 'high', '.login-container'),
+    signal('xhs-login-modal', 'high', '.xhs-login-modal'),
     signal('login-modal', 'high', '.login-modal'),
-    signal('login-mask', 'low', '.login-mask', '.reds-mask'),
+    signal('login-container', 'high', '.login-container'),
+    signal('xhs-login-card', 'high', '.xhs-login-card'),
+    signal('login-mask', 'low', '.xhs-login-backdrop', '.login-mask', '.reds-mask'),
   ],
   captchaSignals: [
     signal('redcaptcha', 'high', '#redcaptcha', '.redcaptcha'),
@@ -307,17 +318,26 @@ const REDNOTE_GATE: GateProfile = {
     ),
   ],
   restrictedRoutes: [/^\/login(\/|$)/i, /^\/website-login/i],
-  loginContainers: ['.login-container', '.login-modal'],
+  loginContainers: ['.xhs-login-modal', '.login-container', '.login-modal'],
+  loginBackdrops: ['.xhs-login-backdrop', '.login-mask'],
+  scrollLockClasses: ['reds-lock-scroll'],
   softGateCloseSelectors: [
     '.close-button',
     '.button.close',
     '.icon-btn-wrapper',
     '.reds-popup-close',
+    '.xhs-login-close',
   ],
-  loginTriggerSelectors: ['#login-btn', '.login-btn', '.to-login', '.comments-login'],
+  loginTriggerSelectors: [
+    '#login-btn',
+    '.login-btn',
+    '.to-login',
+    '.comments-login',
+    '.xhs-sidebar-login-link',
+  ],
   contentProbe: probeFor(
     (url) => {
-      const path = url.pathname;
+      const path = stripLocalePrefix(url.pathname);
       if (/^\/(login|website-login)/i.test(path)) {
         return 'login';
       }
@@ -402,6 +422,10 @@ const DOUYIN_GATE: GateProfile = {
       }
       if (/^\/video\//.test(path)) {
         return 'video';
+      }
+      if (/^\/jingxuan/.test(path)) {
+        // Picked feed opens a modal player over the feed route.
+        return 'feed';
       }
       if (/^\/user\//.test(path)) {
         return 'profile';

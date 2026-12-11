@@ -9,3 +9,4 @@ playwright-report
 pnpm-lock.yaml
 public/icon
 docs/testing/screenshots
+docs/research/raw
