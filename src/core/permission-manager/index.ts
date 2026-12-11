@@ -19,10 +19,83 @@ export interface TabsApiLike {
   sendMessage(tabId: number, message: unknown): Promise<unknown>;
 }
 
+export interface ScriptingApiLike {
+  getRegisteredContentScripts(): Promise<Array<{ id: string }>>;
+  unregisterContentScripts(options: { ids: string[] }): Promise<void>;
+}
+
 export interface PermissionLifecycleDeps {
   permissions: PermissionsApiLike;
   storage: StorageAreaLike;
   tabs: TabsApiLike;
+}
+
+/**
+ * Match patterns shipped by v0.1.0-rc.1 through v0.3.0-rc.1. A user who
+ * granted these keeps working access after the scope narrowing: the browser
+ * itself treats a broader granted pattern as covering narrower ones, and the
+ * helpers below apply the same semantics to string-based mapping.
+ */
+export const LEGACY_WILDCARD_PATTERNS: readonly string[] = Object.freeze([
+  '*://*.zhihu.com/*',
+  '*://*.xiaohongshu.com/*',
+  '*://*.douyin.com/*',
+  '*://*.bilibili.com/*',
+  '*://*.weibo.com/*',
+]);
+
+/** Dynamic content-script ids registered by pre-v0.3.0 releases. */
+export const LEGACY_SCRIPT_PREFIX = 'wumen-';
+
+interface ParsedPattern {
+  scheme: string;
+  host: string;
+  path: string;
+}
+
+function parseMatchPattern(pattern: string): ParsedPattern | null {
+  const match = /^(\*|https?):\/\/([^/]+)(\/.*)$/.exec(pattern.trim());
+  if (!match) {
+    return null;
+  }
+  const scheme = match[1];
+  const host = match[2];
+  const path = match[3];
+  if (!scheme || !host || !path) {
+    return null;
+  }
+  return { scheme, host: host.toLowerCase(), path };
+}
+
+function hostCovers(outer: string, inner: string): boolean {
+  if (outer === '*') {
+    return true;
+  }
+  if (outer.startsWith('*.')) {
+    const base = outer.slice(2);
+    return inner === base || inner.endsWith(`.${base}`);
+  }
+  return outer === inner;
+}
+
+/**
+ * True when `candidate` grants at least everything `pattern` asks for. Covers
+ * the wildcard-to-explicit narrowing: a granted `*://*.zhihu.com/*` covers the
+ * current `*://www.zhihu.com/*`.
+ */
+export function patternCovers(candidate: string, pattern: string): boolean {
+  const left = parseMatchPattern(candidate);
+  const right = parseMatchPattern(pattern);
+  if (!left || !right) {
+    return false;
+  }
+  if (left.scheme !== '*' && left.scheme !== right.scheme) {
+    return false;
+  }
+  if (left.path !== '/*' && left.path !== right.path) {
+    return false;
+  }
+  return hostCovers(left.host, right.host);
 }
 
 function patternsFor(site: SiteDefinition): string[] {
@@ -70,18 +143,55 @@ export async function getGrantedSiteIds(api: PermissionsApiLike): Promise<SiteId
   } catch {
     return [];
   }
+  return siteIdsForGrantedOrigins(origins);
+}
 
-  const granted = new Set(origins);
+/** A site counts as granted when every current pattern is covered by the grant. */
+export function siteIdsForGrantedOrigins(origins: readonly string[]): SiteId[] {
   return SITE_DEFINITIONS.filter((site) =>
-    site.matchPatterns.some((pattern) => granted.has(pattern)),
+    site.matchPatterns.every((pattern) =>
+      origins.some((candidate) => patternCovers(candidate, pattern)),
+    ),
   ).map((site) => site.id);
 }
 
-export function siteIdsForOrigins(origins: string[]): SiteId[] {
-  const granted = new Set(origins);
+/**
+ * Sites whose access is affected by the given removed origins, including the
+ * legacy wildcard patterns: revoking a pre-narrowing wildcard affects the
+ * narrowed site even though the exact strings no longer match.
+ */
+export function siteIdsForOrigins(origins: readonly string[]): SiteId[] {
   return SITE_DEFINITIONS.filter((site) =>
-    site.matchPatterns.some((pattern) => granted.has(pattern)),
+    site.matchPatterns.some((pattern) =>
+      origins.some((removed) => patternCovers(removed, pattern)),
+    ),
   ).map((site) => site.id);
+}
+
+/**
+ * Removes dynamic content scripts registered by pre-v0.3.0 releases. Their
+ * match patterns are broader than the reviewed manifest scope, so they must
+ * not keep injecting after an upgrade to the static, narrowed content script.
+ */
+export async function cleanupLegacyRegisteredScripts(api: ScriptingApiLike): Promise<number> {
+  let registered: Array<{ id: string }>;
+  try {
+    registered = await api.getRegisteredContentScripts();
+  } catch {
+    return 0;
+  }
+  const ids = registered
+    .map((script) => script.id)
+    .filter((id) => typeof id === 'string' && id.startsWith(LEGACY_SCRIPT_PREFIX));
+  if (ids.length === 0) {
+    return 0;
+  }
+  try {
+    await api.unregisterContentScripts({ ids });
+    return ids.length;
+  } catch {
+    return 0;
+  }
 }
 
 async function notifyTabsSiteDisabled(siteId: SiteId, tabs: TabsApiLike): Promise<void> {

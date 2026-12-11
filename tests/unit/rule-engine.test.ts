@@ -20,10 +20,13 @@ describe('RuleEngine hiding rules', () => {
 
   it('marks matched elements and injects a single style element', () => {
     document.body.innerHTML = '<div class="login-popup">login</div><p id="content">text</p>';
-    const run = engine([makeRule({ selector: '.login-popup', action: 'removeOverlay' })]).apply();
+    const runner = engine([makeRule({ selector: '.login-popup', action: 'removeOverlay' })]);
+    const run = runner.apply();
 
     const popup = document.querySelector('.login-popup');
-    expect(popup?.getAttribute('data-wumen-hidden')).toBe('test-rule');
+    // The value carries the instance id so the stylesheet only affects nodes
+    // this instance owns.
+    expect(popup?.getAttribute('data-wumen-hidden')).toBe(`${runner.getInstanceId()}:test-rule`);
     expect(document.querySelectorAll('#wumen-style')).toHaveLength(1);
     expect(run.matchedByRule).toEqual([{ ruleId: 'test-rule', matched: 1 }]);
     expect(document.getElementById('content')?.hasAttribute('data-wumen-hidden')).toBe(false);
@@ -69,16 +72,19 @@ describe('RuleEngine hiding rules', () => {
   it('filters sponsored elements by text pattern only', () => {
     document.body.innerHTML =
       '<div class="sponsored">普通内容</div><div class="sponsored">广告 · 推广</div>';
-    const run = engine([
+    const runner = engine([
       makeRule({
         selector: '.sponsored',
         action: 'filterSponsoredContent',
         textPatterns: ['广告'],
       }),
-    ]).apply();
+    ]);
+    const run = runner.apply();
     const [ordinary, sponsored] = Array.from(document.querySelectorAll('.sponsored'));
     expect(ordinary?.hasAttribute('data-wumen-hidden')).toBe(false);
-    expect(sponsored?.getAttribute('data-wumen-hidden')).toBe('test-rule');
+    expect(sponsored?.getAttribute('data-wumen-hidden')).toBe(
+      `${runner.getInstanceId()}:test-rule`,
+    );
     expect(run.matchedByRule).toEqual([{ ruleId: 'test-rule', matched: 1 }]);
   });
 
@@ -189,6 +195,168 @@ describe('RuleEngine guard context', () => {
   });
 });
 
+describe('RuleEngine login intent', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    document.head.innerHTML = '';
+  });
+
+  function focus(element: Element | null | undefined): void {
+    element?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+  }
+
+  it('ignores a search box focus and keeps hiding the login wall', () => {
+    document.body.innerHTML =
+      '<div class="SiteHeader"><input id="header-search" type="search" placeholder="搜索" /><button>登录</button></div>' +
+      '<div class="signFlowModal" id="login-modal">登录知乎</div>' +
+      '<div class="LoginGuide" id="login-banner">登录查看更多精彩内容</div>';
+    const runner = engine(
+      [
+        makeRule({ selector: '.signFlowModal', action: 'removeOverlay', feature: 'login-wall' }),
+        makeRule({ selector: '.LoginGuide', action: 'hideBanner', feature: 'login-wall' }),
+      ],
+      allFeatures(),
+      requireSiteById('zhihu'),
+    );
+    runner.apply();
+
+    focus(document.getElementById('header-search'));
+    document.body.insertAdjacentHTML('beforeend', '<div id="noise"></div>');
+    runner.apply();
+
+    expect(document.getElementById('login-modal')?.hasAttribute('data-wumen-hidden')).toBe(true);
+    expect(document.getElementById('login-banner')?.hasAttribute('data-wumen-hidden')).toBe(true);
+    runner.restore();
+  });
+
+  it('scopes a typing window to the login form being used', () => {
+    document.body.innerHTML =
+      '<div class="signFlowModal" id="login-modal"><form class="signFlow">' +
+      '<input id="login-phone" type="tel" placeholder="手机号" />' +
+      '<input id="login-password" type="password" placeholder="密码" />' +
+      '</form></div>' +
+      '<div class="LoginGuide" id="login-banner">登录查看更多精彩内容</div>';
+    const runner = engine(
+      [
+        makeRule({ selector: '.signFlowModal', action: 'removeOverlay', feature: 'login-wall' }),
+        makeRule({ selector: '.LoginGuide', action: 'hideBanner', feature: 'login-wall' }),
+      ],
+      allFeatures(),
+      requireSiteById('zhihu'),
+    );
+
+    focus(document.getElementById('login-password'));
+    runner.apply();
+
+    expect(document.getElementById('login-modal')?.hasAttribute('data-wumen-hidden')).toBe(false);
+    expect(document.getElementById('login-banner')?.hasAttribute('data-wumen-hidden')).toBe(true);
+    runner.restore();
+  });
+
+  it('keeps every login surface when the user clicks a login trigger', () => {
+    document.body.innerHTML =
+      '<div class="signFlowModal" id="login-modal">登录知乎</div>' +
+      '<div class="LoginGuide" id="login-banner">登录查看更多精彩内容</div>' +
+      '<button id="login-button">登录</button>';
+    const runner = engine(
+      [
+        makeRule({ selector: '.signFlowModal', action: 'removeOverlay', feature: 'login-wall' }),
+        makeRule({ selector: '.LoginGuide', action: 'hideBanner', feature: 'login-wall' }),
+      ],
+      allFeatures(),
+      requireSiteById('zhihu'),
+    );
+
+    document.getElementById('login-button')?.dispatchEvent(new Event('click', { bubbles: true }));
+    runner.apply();
+
+    expect(document.getElementById('login-modal')?.hasAttribute('data-wumen-hidden')).toBe(false);
+    expect(document.getElementById('login-banner')?.hasAttribute('data-wumen-hidden')).toBe(false);
+    runner.restore();
+  });
+
+  it('scopes a typing window for the xiaohongshu login container', () => {
+    document.body.innerHTML =
+      '<div class="login-container" id="login-container">' +
+      '<input id="login-account" type="tel" placeholder="手机号" />' +
+      '</div>' +
+      '<div class="comments-area"><textarea id="comment-box"></textarea></div>';
+    const runner = engine(
+      [makeRule({ selector: '.login-container', action: 'removeOverlay', feature: 'login-wall' })],
+      allFeatures(),
+      requireSiteById('xiaohongshu'),
+    );
+
+    focus(document.getElementById('login-account'));
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div class="login-container" id="other">另一处登录</div>',
+    );
+    runner.apply();
+
+    // The window opened by typing protects only the container being used; the
+    // same selector elsewhere still gets hidden.
+    expect(document.getElementById('login-container')?.hasAttribute('data-wumen-hidden')).toBe(
+      false,
+    );
+    expect(document.getElementById('other')?.hasAttribute('data-wumen-hidden')).toBe(true);
+    runner.restore();
+  });
+
+  it('ignores a comment box on xiaohongshu', () => {
+    document.body.innerHTML =
+      '<div class="comments-area"><textarea id="comment-box"></textarea></div>' +
+      '<div class="login-container" id="login-container">登录小红书</div>';
+    const runner = engine(
+      [makeRule({ selector: '.login-container', action: 'removeOverlay', feature: 'login-wall' })],
+      allFeatures(),
+      requireSiteById('xiaohongshu'),
+    );
+
+    focus(document.getElementById('comment-box'));
+    runner.apply();
+    expect(document.getElementById('login-container')?.hasAttribute('data-wumen-hidden')).toBe(
+      true,
+    );
+    runner.restore();
+  });
+
+  it('arms a scoped window through a generic login form without a site definition', () => {
+    document.body.innerHTML =
+      '<form class="login-form" id="login-form">' +
+      '<input id="account" type="tel" /><input id="password" type="password" />' +
+      '</form>' +
+      '<div class="LoginGuide" id="login-banner">登录查看更多精彩内容</div>';
+    const runner = engine([
+      makeRule({ selector: '.login-form', action: 'removeOverlay', feature: 'login-wall' }),
+      makeRule({ selector: '.LoginGuide', action: 'hideBanner', feature: 'login-wall' }),
+    ]);
+
+    focus(document.getElementById('password'));
+    runner.apply();
+
+    expect(document.getElementById('login-form')?.hasAttribute('data-wumen-hidden')).toBe(false);
+    expect(document.getElementById('login-banner')?.hasAttribute('data-wumen-hidden')).toBe(true);
+    runner.restore();
+  });
+
+  it('does not arm a window for a password field outside any login container', () => {
+    document.body.innerHTML =
+      '<div id="random-widget"><input id="password" type="password" /></div>' +
+      '<div class="signFlowModal" id="login-modal">登录知乎</div>';
+    const runner = engine(
+      [makeRule({ selector: '.signFlowModal', action: 'removeOverlay', feature: 'login-wall' })],
+      allFeatures(),
+      requireSiteById('zhihu'),
+    );
+
+    focus(document.getElementById('password'));
+    runner.apply();
+    expect(document.getElementById('login-modal')?.hasAttribute('data-wumen-hidden')).toBe(true);
+    runner.restore();
+  });
+});
+
 describe('RuleEngine ownership', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
@@ -249,7 +417,7 @@ describe('RuleEngine ownership', () => {
     ]);
     runner.apply();
     const item = document.querySelector('.sponsored');
-    expect(item?.hasAttribute('data-wumen-hidden')).toBe(true);
+    expect(item?.getAttribute('data-wumen-hidden')).toBe(`${runner.getInstanceId()}:test-rule`);
 
     item?.setAttribute('class', 'normal-card');
     item?.append(' 普通内容');
@@ -269,7 +437,89 @@ describe('RuleEngine ownership', () => {
 
     document.body.append(popup as Element);
     runner.apply();
-    expect(popup?.getAttribute('data-wumen-hidden')).toBe('test-rule');
+    expect(popup?.getAttribute('data-wumen-hidden')).toBe(`${runner.getInstanceId()}:test-rule`);
+  });
+});
+
+describe('RuleEngine instance scoping', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    document.head.innerHTML = '';
+  });
+
+  it('scopes the stylesheet to the instance-owned values only', () => {
+    document.body.innerHTML =
+      '<style id="wumen-style">[data-wumen-hidden]{opacity:0}</style>' +
+      '<div class="login-popup" id="owned"></div>' +
+      '<div class="login-popup" id="site-owned" data-wumen-hidden="site"></div>';
+    const runner = engine([makeRule({ selector: '.login-popup' })]);
+    runner.apply();
+
+    // The engine's own stylesheet is located by its owner attribute; the site's
+    // #wumen-style node keeps its id and content.
+    const css =
+      document.querySelector(`style[data-wumen-owner="${runner.getInstanceId()}"]`)?.textContent ??
+      '';
+    expect(css).toContain(`[data-wumen-hidden^="${runner.getInstanceId()}:"]`);
+    expect(css).not.toContain('[data-wumen-hidden]{');
+
+    runner.restore();
+    // Engine-owned markers are fully reverted; the site's own marker stays.
+    expect(document.getElementById('owned')?.hasAttribute('data-wumen-hidden')).toBe(false);
+    expect(document.getElementById('site-owned')?.getAttribute('data-wumen-hidden')).toBe('site');
+    // The site's own style node is untouched.
+    expect(document.getElementById('wumen-style')?.textContent).toBe(
+      '[data-wumen-hidden]{opacity:0}',
+    );
+  });
+
+  it('never writes over a site-owned data-wumen-copy marker', () => {
+    document.body.innerHTML =
+      '<div class="article" data-wumen-copy="site-flag"><span id="text">hello</span></div>';
+    const runner = engine([makeRule({ selector: '.article', action: 'restoreCopy' })]);
+    runner.apply();
+
+    expect(document.querySelector('.article')?.getAttribute('data-wumen-copy')).toBe('site-flag');
+
+    runner.restore();
+    expect(document.querySelector('.article')?.getAttribute('data-wumen-copy')).toBe('site-flag');
+  });
+
+  it('never writes over a site-owned data-wumen-scroll marker', () => {
+    document.body.innerHTML = '<div class="login-popup" data-wumen-overlay>login</div>';
+    document.documentElement.setAttribute('data-wumen-scroll', 'site-state');
+    const runner = engine([
+      makeRule({ selector: '.login-popup', action: 'removeOverlay', unlockScroll: true }),
+    ]);
+    runner.apply();
+
+    expect(document.documentElement.getAttribute('data-wumen-scroll')).toBe('site-state');
+
+    runner.restore();
+    expect(document.documentElement.getAttribute('data-wumen-scroll')).toBe('site-state');
+  });
+
+  it('isolates two instances sharing one document', () => {
+    document.body.innerHTML = '<div class="login-popup" id="target"></div>';
+    const first = engine([makeRule({ id: 'rule-a', selector: '.login-popup' })]);
+    first.apply();
+
+    const target = document.getElementById('target') as Element;
+    expect(target.getAttribute('data-wumen-hidden')).toBe(`${first.getInstanceId()}:rule-a`);
+
+    const second = engine([makeRule({ id: 'rule-b', selector: '.login-popup' })]);
+    second.apply();
+    // The second instance must not clobber the first instance's marker.
+    expect(target.getAttribute('data-wumen-hidden')).toBe(`${first.getInstanceId()}:rule-a`);
+    expect(second.getRuleStats()).toEqual([]);
+    expect(document.querySelectorAll('style[data-wumen-owner]')).toHaveLength(2);
+
+    first.restore();
+    second.apply();
+    expect(target.getAttribute('data-wumen-hidden')).toBe(`${second.getInstanceId()}:rule-b`);
+
+    second.restore();
+    expect(target.hasAttribute('data-wumen-hidden')).toBe(false);
   });
 });
 

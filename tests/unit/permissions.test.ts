@@ -1,15 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  cleanupLegacyRegisteredScripts,
   disableSites,
   disableSitesForRemovedOrigins,
   getGrantedSiteIds,
   hasSitePermission,
+  patternCovers,
   reconcileSettingsWithPermissions,
   removeSitePermission,
   requestSitePermission,
+  siteIdsForGrantedOrigins,
   siteIdsForOrigins,
   type PermissionLifecycleDeps,
   type PermissionsApiLike,
+  type ScriptingApiLike,
   type TabsApiLike,
 } from '@/core/permission-manager';
 import {
@@ -38,7 +42,9 @@ describe('permission manager', () => {
   it('requests only the origins of the given site', async () => {
     const permissions = api();
     await expect(requestSitePermission(permissions, zhihu)).resolves.toBe(true);
-    expect(permissions.request).toHaveBeenCalledWith({ origins: ['*://*.zhihu.com/*'] });
+    expect(permissions.request).toHaveBeenCalledWith({
+      origins: ['*://www.zhihu.com/*', '*://zhuanlan.zhihu.com/*'],
+    });
   });
 
   it('reports missing permission on API errors', async () => {
@@ -55,14 +61,47 @@ describe('permission manager', () => {
   it('removes only the origins of the given site', async () => {
     const permissions = api();
     await removeSitePermission(permissions, zhihu);
-    expect(permissions.remove).toHaveBeenCalledWith({ origins: ['*://*.zhihu.com/*'] });
+    expect(permissions.remove).toHaveBeenCalledWith({
+      origins: ['*://www.zhihu.com/*', '*://zhuanlan.zhihu.com/*'],
+    });
   });
 
   it('maps granted origins to site ids', async () => {
     const permissions = api({
-      getAll: vi.fn().mockResolvedValue({ origins: ['*://*.zhihu.com/*', '*://*.bilibili.com/*'] }),
+      getAll: vi.fn().mockResolvedValue({
+        origins: [
+          '*://www.zhihu.com/*',
+          '*://zhuanlan.zhihu.com/*',
+          '*://www.bilibili.com/*',
+          '*://space.bilibili.com/*',
+          '*://live.bilibili.com/*',
+          '*://t.bilibili.com/*',
+          '*://search.bilibili.com/*',
+        ],
+      }),
     });
     await expect(getGrantedSiteIds(permissions)).resolves.toEqual(['zhihu', 'bilibili']);
+  });
+
+  it('accepts legacy wildcard grants as covering the narrowed patterns', async () => {
+    const permissions = api({
+      getAll: vi.fn().mockResolvedValue({
+        origins: [
+          '*://*.zhihu.com/*',
+          '*://*.xiaohongshu.com/*',
+          '*://*.douyin.com/*',
+          '*://*.bilibili.com/*',
+          '*://*.weibo.com/*',
+        ],
+      }),
+    });
+    await expect(getGrantedSiteIds(permissions)).resolves.toEqual([
+      'zhihu',
+      'xiaohongshu',
+      'douyin',
+      'bilibili',
+      'weibo',
+    ]);
   });
 
   it('returns an empty list when getAll fails', async () => {
@@ -74,6 +113,77 @@ describe('permission manager', () => {
     expect(
       siteIdsForOrigins(['*://*.example.com/*', '*://zhihu.com/*', 'https://www.zhihu.com/*']),
     ).toEqual([]);
+  });
+
+  it('maps a legacy wildcard revocation to the narrowed site', () => {
+    expect(siteIdsForOrigins(['*://*.zhihu.com/*'])).toEqual(['zhihu']);
+    expect(siteIdsForGrantedOrigins(['*://*.bilibili.com/*'])).toEqual(['bilibili']);
+  });
+});
+
+describe('pattern covering', () => {
+  it('treats a wildcard host as covering exact hosts', () => {
+    expect(patternCovers('*://*.zhihu.com/*', '*://www.zhihu.com/*')).toBe(true);
+    expect(patternCovers('*://*.zhihu.com/*', '*://zhuanlan.zhihu.com/*')).toBe(true);
+    expect(patternCovers('*://*.weibo.com/*', '*://weibo.com/*')).toBe(true);
+  });
+
+  it('rejects narrower or unrelated grants', () => {
+    expect(patternCovers('*://www.zhihu.com/*', '*://*.zhihu.com/*')).toBe(false);
+    expect(patternCovers('*://*.xiaohongshu.com/*', '*://www.zhihu.com/*')).toBe(false);
+    expect(patternCovers('*://zhihu.com/*', '*://www.zhihu.com/*')).toBe(false);
+    expect(patternCovers('https://www.zhihu.com/*', '*://www.zhihu.com/*')).toBe(false);
+    expect(patternCovers('*://www.zhihu.com/question/*', '*://www.zhihu.com/*')).toBe(false);
+    expect(patternCovers('not-a-pattern', '*://www.zhihu.com/*')).toBe(false);
+  });
+
+  it('treats identical patterns as covered', () => {
+    expect(patternCovers('*://www.zhihu.com/*', '*://www.zhihu.com/*')).toBe(true);
+  });
+});
+
+function scriptingApi(overrides: Partial<ScriptingApiLike> = {}): ScriptingApiLike {
+  return {
+    getRegisteredContentScripts: vi.fn().mockResolvedValue([]),
+    unregisterContentScripts: vi.fn().mockResolvedValue(undefined),
+    ...overrides,
+  };
+}
+
+describe('legacy dynamic content script cleanup', () => {
+  it('unregisters only the wumen-prefixed registrations', async () => {
+    const api = scriptingApi({
+      getRegisteredContentScripts: vi
+        .fn()
+        .mockResolvedValue([{ id: 'wumen-zhihu' }, { id: 'wumen-bilibili' }, { id: 'other-ext' }]),
+    });
+
+    await expect(cleanupLegacyRegisteredScripts(api)).resolves.toBe(2);
+    expect(api.unregisterContentScripts).toHaveBeenCalledWith({
+      ids: ['wumen-zhihu', 'wumen-bilibili'],
+    });
+  });
+
+  it('does nothing when no legacy registration exists', async () => {
+    const api = scriptingApi({
+      getRegisteredContentScripts: vi.fn().mockResolvedValue([{ id: 'other-ext' }]),
+    });
+
+    await expect(cleanupLegacyRegisteredScripts(api)).resolves.toBe(0);
+    expect(api.unregisterContentScripts).not.toHaveBeenCalled();
+  });
+
+  it('survives scripting API failures', async () => {
+    const api = scriptingApi({
+      getRegisteredContentScripts: vi.fn().mockRejectedValue(new Error('unsupported')),
+    });
+    const failing = scriptingApi({
+      getRegisteredContentScripts: vi.fn().mockResolvedValue([{ id: 'wumen-zhihu' }]),
+      unregisterContentScripts: vi.fn().mockRejectedValue(new Error('busy')),
+    });
+
+    await expect(cleanupLegacyRegisteredScripts(api)).resolves.toBe(0);
+    await expect(cleanupLegacyRegisteredScripts(failing)).resolves.toBe(0);
   });
 });
 
@@ -142,7 +252,7 @@ describe('permission lifecycle', () => {
       },
     });
     const permissions = api({
-      contains: vi.fn(async ({ origins }) => !origins.includes('*://*.zhihu.com/*')),
+      contains: vi.fn(async ({ origins }) => !origins.includes('*://www.zhihu.com/*')),
     });
     const tabs = tabsApi([1, 2, 3]);
     const deps = lifecycle(permissions, storage, tabs);
@@ -198,7 +308,7 @@ describe('permission lifecycle', () => {
       },
     });
     const permissions = api({
-      contains: vi.fn(async ({ origins }) => !origins.includes('*://*.zhihu.com/*')),
+      contains: vi.fn(async ({ origins }) => !origins.includes('*://www.zhihu.com/*')),
     });
     const tabs = tabsApi([4, 5]);
     const deps = lifecycle(permissions, storage, tabs);

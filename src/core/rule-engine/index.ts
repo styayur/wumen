@@ -16,11 +16,19 @@ const SCROLL_RULE_ID = 'wumen-scroll-lock';
 const LOGIN_INTENT_MS = 15_000;
 const MAX_DEGRADATIONS = 8;
 
-const BASE_CSS = [
-  '[data-wumen-hidden]{display:none !important}',
-  '[data-wumen-copy]{-webkit-user-select:text !important;user-select:text !important}',
-  'html[data-wumen-scroll],body[data-wumen-scroll]{overflow-y:auto !important}',
-].join('\n');
+/**
+ * Styles are scoped to one engine instance through the attribute VALUES it
+ * writes: the instance id lives inside `data-wumen-hidden`/`data-wumen-copy`/
+ * `data-wumen-scroll` values, so a site (or another Wumen instance) using the
+ * same attribute names is never affected by this stylesheet.
+ */
+function scopedBaseCss(instanceId: string): string {
+  return [
+    `[data-wumen-hidden^="${instanceId}:"]{display:none !important}`,
+    `[data-wumen-copy="${instanceId}"]{-webkit-user-select:text !important;user-select:text !important}`,
+    `html[data-wumen-scroll="${instanceId}"],body[data-wumen-scroll="${instanceId}"]{overflow-y:auto !important}`,
+  ].join('\n');
+}
 
 const COPY_EVENTS = ['copy', 'cut', 'selectstart', 'dragstart'] as const;
 
@@ -36,7 +44,22 @@ const LOGIN_TEXT = /登录|登入|注册|扫码|密码|手机号|sign\s?in|log\s
 const MASK_CLASS = /mask|backdrop|overlay|shade|cover|layer/i;
 const LOGIN_TRIGGER_TEXT = /登录|登入|注册|扫码|log\s?in|sign\s?in/i;
 const LOGIN_TRIGGER_SELECTOR = 'button, a, [role="button"], [class*="login"], [class*="signin"]';
+/**
+ * Ancestor containers that mark a focused input as part of a login interface.
+ * Deliberately excludes generic text matching: a header that merely contains a
+ * 登录 button must not turn its search box into a login context. `auth` alone
+ * is excluded too, or `.AuthorInfo` would qualify.
+ */
+const LOGIN_CONTAINER_CLASS = /login|sign[-_]?in|signflow|passport/i;
+/** How many ancestors above a focused input the class heuristic inspects. */
+const LOGIN_CONTEXT_DEPTH = 4;
 const EPHEMERAL_ATTRS = new Set(['class', 'id', 'hidden', 'aria-hidden']);
+
+interface LoginIntent {
+  until: number;
+  /** null = the user deliberately opened login, protect every login surface. */
+  root: Element | null;
+}
 
 let instanceCounter = 0;
 
@@ -86,10 +109,11 @@ export class RuleEngine {
   private copySelector = '';
   private applying = false;
   private disposed = false;
-  private loginIntentUntil = 0;
+  private loginIntent: LoginIntent | null = null;
   private loginModalPresent: boolean | null = null;
   private unlockRequested = false;
   private forceUnlock = false;
+  private readonly baseCss: string;
 
   constructor(options: RuleEngineOptions) {
     this.doc = options.document;
@@ -98,6 +122,11 @@ export class RuleEngine {
     this.site = options.site ?? null;
     instanceCounter += 1;
     this.instanceId = `w${instanceCounter.toString(36)}-${Date.now().toString(36)}`;
+    this.baseCss = scopedBaseCss(this.instanceId);
+    // Intent listeners attach at construction: a user can start typing into a
+    // login form, or click a login trigger, before the first apply() runs, and
+    // that signal must still protect the surface.
+    this.ensureIntentListeners();
   }
 
   isApplying(): boolean {
@@ -110,6 +139,11 @@ export class RuleEngine {
 
   getOwnedAttributeCount(): number {
     return this.ledger.ownedAttributes;
+  }
+
+  /** Registered event listeners (copy guard + login intent), for diagnostics. */
+  getListenerCount(): number {
+    return (this.copyCleanup ? COPY_EVENTS.length : 0) + (this.intentCleanup ? 3 : 0);
   }
 
   apply(): ApplyReport {
@@ -175,6 +209,7 @@ export class RuleEngine {
     this.copySelector = '';
     this.intentCleanup?.();
     this.intentCleanup = null;
+    this.loginIntent = null;
 
     if (this.styleEl && this.styleEl.getAttribute(OWNER_ATTR) === this.instanceId) {
       this.styleEl.remove();
@@ -294,7 +329,10 @@ export class RuleEngine {
       return true;
     }
 
-    if (rule.feature === 'login-wall' && (this.hasLoginIntent() || this.hasFocusedInput(element))) {
+    if (
+      rule.feature === 'login-wall' &&
+      (this.hasLoginIntentFor(element) || this.hasFocusedInput(element))
+    ) {
       return true;
     }
 
@@ -308,9 +346,17 @@ export class RuleEngine {
     }
 
     if (HIDE_ACTIONS.has(rule.action)) {
-      // Never touch a hidden marker we do not own; it may belong to the site.
+      // Never touch a hidden marker we do not own; it may belong to the site
+      // or to another Wumen instance.
       const owned = this.ledger.owns(element, 'data-wumen-hidden', rule.id);
       if (element.hasAttribute('data-wumen-hidden') && !owned) {
+        return true;
+      }
+    }
+
+    if (rule.action === 'restoreCopy' || rule.action === 'restoreSelection') {
+      const owned = this.ledger.owns(element, 'data-wumen-copy', rule.id);
+      if (element.hasAttribute('data-wumen-copy') && !owned) {
         return true;
       }
     }
@@ -386,9 +432,16 @@ export class RuleEngine {
     if (this.loginModalPresent !== null) {
       return this.loginModalPresent;
     }
-    this.loginModalPresent = (this.site?.loginSelectors ?? []).some((selector) => {
+    // Only a login surface handled by a removeOverlay rule proves a modal is
+    // present. Banners (.LoginGuide) also appear in loginSelectors because the
+    // intent window must protect them, but a banner alone must not keep a
+    // page-wide mask hidden.
+    this.loginModalPresent = this.activeRules().some((rule) => {
+      if (rule.feature !== 'login-wall' || rule.action !== 'removeOverlay') {
+        return false;
+      }
       try {
-        return Array.from(this.doc.querySelectorAll(selector)).some((candidate) =>
+        return Array.from(this.doc.querySelectorAll(rule.selector)).some((candidate) =>
           this.looksLikeLogin(candidate),
         );
       } catch {
@@ -403,15 +456,82 @@ export class RuleEngine {
     if (!active || active === this.doc.body || !element.contains(active)) {
       return false;
     }
+    return this.isLoginInputElement(active);
+  }
+
+  private isLoginInputElement(node: Node): boolean {
+    if (node.nodeType !== 1) {
+      return false;
+    }
+    const element = node as Element;
     return (
-      active.tagName === 'INPUT' ||
-      active.tagName === 'TEXTAREA' ||
-      (active as HTMLElement).isContentEditable === true
+      element.tagName === 'INPUT' ||
+      element.tagName === 'TEXTAREA' ||
+      (element as HTMLElement).isContentEditable === true
     );
   }
 
-  private hasLoginIntent(): boolean {
-    return this.now() < this.loginIntentUntil;
+  /**
+   * Typing only arms the login window when the input belongs to a login
+   * interface (site-declared container, login-looking form, or a password
+   * field). Search boxes and comment fields never arm it.
+   */
+  private loginContextAncestor(input: Element): Element | null {
+    for (const selector of this.site?.loginSelectors ?? []) {
+      try {
+        const hit = input.closest(selector);
+        if (hit) {
+          return hit;
+        }
+      } catch {
+        // Invalid selectors are reported when rules run.
+      }
+    }
+
+    const form = input.closest('form');
+    if (form && this.looksLikeLogin(form)) {
+      return form;
+    }
+
+    let node: Element | null = input.parentElement;
+    for (
+      let depth = 0;
+      node && depth < LOGIN_CONTEXT_DEPTH;
+      node = node.parentElement, depth += 1
+    ) {
+      const identity = `${node.id} ${node.getAttribute('class') ?? ''}`;
+      if (LOGIN_CONTAINER_CLASS.test(identity)) {
+        return node;
+      }
+    }
+    return null;
+  }
+
+  private extendPageLevelIntent(): boolean {
+    const intent = this.loginIntent;
+    if (intent && intent.root === null && this.now() < intent.until) {
+      intent.until = this.now() + LOGIN_INTENT_MS;
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * True when an active login window covers this element: a deliberate click
+   * protects every login surface, while a typing window only protects the
+   * login interface the user is actually interacting with.
+   */
+  private hasLoginIntentFor(element: Element): boolean {
+    const intent = this.loginIntent;
+    if (!intent || this.now() >= intent.until) {
+      return false;
+    }
+    if (intent.root === null) {
+      return true;
+    }
+    return (
+      intent.root.isConnected && (intent.root.contains(element) || element.contains(intent.root))
+    );
   }
 
   private applyToElement(element: Element, rule: Rule): boolean {
@@ -435,7 +555,12 @@ export class RuleEngine {
     }
 
     if (HIDE_ACTIONS.has(rule.action)) {
-      const ledgerEntry = this.ledger.write(element, 'data-wumen-hidden', rule.id, rule.id);
+      const ledgerEntry = this.ledger.write(
+        element,
+        'data-wumen-hidden',
+        `${this.instanceId}:${rule.id}`,
+        rule.id,
+      );
       if (!ledgerEntry) {
         return false;
       }
@@ -443,7 +568,7 @@ export class RuleEngine {
         this.unlockRequested = true;
       }
     } else if (rule.action === 'restoreCopy' || rule.action === 'restoreSelection') {
-      const ledgerEntry = this.ledger.write(element, 'data-wumen-copy', '', rule.id);
+      const ledgerEntry = this.ledger.write(element, 'data-wumen-copy', this.instanceId, rule.id);
       if (!ledgerEntry) {
         return false;
       }
@@ -494,7 +619,10 @@ export class RuleEngine {
       return false;
     }
 
-    if (rule.feature === 'login-wall' && this.hasLoginIntent()) {
+    if (
+      rule.feature === 'login-wall' &&
+      (this.hasLoginIntentFor(element) || this.hasFocusedInput(element))
+    ) {
       return false;
     }
 
@@ -525,7 +653,13 @@ export class RuleEngine {
 
     for (const element of targets) {
       if (shouldUnlock) {
-        this.ledger.write(element, 'data-wumen-scroll', '', SCROLL_RULE_ID);
+        // A pre-existing site-owned marker is never overwritten; the unlock
+        // simply does not apply to that element.
+        const owned = this.ledger.owns(element, 'data-wumen-scroll', SCROLL_RULE_ID);
+        if (element.hasAttribute('data-wumen-scroll') && !owned) {
+          continue;
+        }
+        this.ledger.write(element, 'data-wumen-scroll', this.instanceId, SCROLL_RULE_ID);
       } else {
         this.ledger.release(element, 'data-wumen-scroll', SCROLL_RULE_ID);
       }
@@ -565,8 +699,8 @@ export class RuleEngine {
 
   private ensureStyle(): void {
     if (this.styleEl && this.styleEl.isConnected) {
-      if (this.styleEl.textContent !== BASE_CSS) {
-        this.styleEl.textContent = BASE_CSS;
+      if (this.styleEl.textContent !== this.baseCss) {
+        this.styleEl.textContent = this.baseCss;
       }
       return;
     }
@@ -575,8 +709,8 @@ export class RuleEngine {
     const existing = this.doc.getElementById(STYLE_ID);
     if (existing && existing.getAttribute(OWNER_ATTR) === this.instanceId) {
       this.styleEl = existing as HTMLStyleElement;
-      if (this.styleEl.textContent !== BASE_CSS) {
-        this.styleEl.textContent = BASE_CSS;
+      if (this.styleEl.textContent !== this.baseCss) {
+        this.styleEl.textContent = this.baseCss;
       }
       return;
     }
@@ -586,7 +720,7 @@ export class RuleEngine {
     // A foreign node already owns the canonical id: leave it alone and use a
     // private id so both stylesheets can coexist.
     style.id = existing ? `${STYLE_ID}-${this.instanceId}` : STYLE_ID;
-    style.textContent = BASE_CSS;
+    style.textContent = this.baseCss;
     const parent = this.doc.head ?? this.doc.documentElement;
     parent.appendChild(style);
     this.styleEl = style;
@@ -665,18 +799,26 @@ export class RuleEngine {
       }
       const text = (trigger.textContent ?? '').replace(/\s+/g, ' ').slice(0, 40);
       if (LOGIN_TRIGGER_TEXT.test(text)) {
-        this.loginIntentUntil = this.now() + LOGIN_INTENT_MS;
+        // The user deliberately opened login: keep every login surface intact
+        // for the window, including the one that is about to appear.
+        this.loginIntent = { until: this.now() + LOGIN_INTENT_MS, root: null };
       }
     };
 
     const markTyping = (event: Event): void => {
       const target = event.target;
-      if (!isElement(target)) {
+      if (!isElement(target) || !this.isLoginInputElement(target)) {
         return;
       }
-      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') {
-        this.loginIntentUntil = this.now() + LOGIN_INTENT_MS;
+      if (this.extendPageLevelIntent()) {
+        return;
       }
+      const root = this.loginContextAncestor(target);
+      if (!root) {
+        // Ordinary inputs (search boxes, comment fields) never arm the window.
+        return;
+      }
+      this.loginIntent = { until: this.now() + LOGIN_INTENT_MS, root };
     };
 
     view.addEventListener('pointerdown', markIntent, true);

@@ -17,6 +17,11 @@ const SCREENSHOTS = fileURLToPath(new URL('../../docs/testing/screenshots', impo
 const STORAGE_KEY = 'wumen.settings.v2';
 const LEGACY_STORAGE_KEY = 'wumen.settings.v1';
 
+// Engine-written attribute values carry the runtime instance id
+// (`w<counter>-<time>:<ruleId>` for hidden, bare `w<counter>-<time>` for copy).
+const ENGINE_HIDDEN_VALUE = /^w[0-9a-z]+-[0-9a-z]+:/;
+const ENGINE_COPY_VALUE = /^w[0-9a-z]+-[0-9a-z]+$/;
+
 const zhihuHtml = readFileSync(path.join(FIXTURES, 'zhihu.html'), 'utf8');
 const zhihuRestrictedHtml = readFileSync(path.join(FIXTURES, 'zhihu-restricted.html'), 'utf8');
 const xiaohongshuHtml = readFileSync(path.join(FIXTURES, 'xiaohongshu.html'), 'utf8');
@@ -312,7 +317,7 @@ test('fresh install: supported site auto-enhances without popup or welcome UI', 
 
   await expect(page.locator('#login-modal')).toHaveAttribute(
     'data-wumen-hidden',
-    'zhihu-login-modal',
+    ENGINE_HIDDEN_VALUE,
   );
   await expect(page.locator('.Modal-backdrop')).toHaveAttribute('data-wumen-hidden');
   await expect(page.locator('#app-download')).toHaveAttribute('data-wumen-hidden');
@@ -326,7 +331,7 @@ test('fresh install: supported site auto-enhances without popup or welcome UI', 
 
   const article = page.locator('#answer-body');
   await expect(article).toBeVisible();
-  await expect(article).toHaveAttribute('data-wumen-copy', '');
+  await expect(article).toHaveAttribute('data-wumen-copy', ENGINE_COPY_VALUE);
   await expect(article).toContainText('登录弹窗不应遮挡这段内容');
 
   // The site already uses the canonical style id and its own hidden marker.
@@ -369,8 +374,150 @@ test('xiaohongshu enhances by default and hides only its login overlay', async (
   await expect(page.locator('.login-container')).toHaveAttribute('data-wumen-hidden');
   await expect(page.locator('.reds-mask')).toHaveAttribute('data-wumen-hidden');
   await expect(page.locator('.download-app')).toHaveAttribute('data-wumen-hidden');
-  await expect(page.locator('#note-body')).toHaveAttribute('data-wumen-copy', '');
+  await expect(page.locator('#note-body')).toHaveAttribute('data-wumen-copy', ENGINE_COPY_VALUE);
   await expect(page.locator('#note-body')).toContainText('用于自动化验收的笔记正文');
+  await page.close();
+});
+
+test('computed styles: engine CSS only affects instance-owned values and reverts fully', async () => {
+  const page = await context.newPage();
+  await page.goto(ZHIHU_URL);
+  await expect(page.locator('#login-modal')).toHaveAttribute(
+    'data-wumen-hidden',
+    ENGINE_HIDDEN_VALUE,
+  );
+
+  const read = (): Promise<Record<string, string>> =>
+    page.evaluate(() => {
+      const pick = (selector: string): string | undefined => {
+        const element = document.querySelector(selector);
+        return element ? getComputedStyle(element).display : undefined;
+      };
+      return {
+        engineHidden: pick('#login-modal') ?? '',
+        siteOwned: pick('#site-owned') ?? '',
+        sitePrehidden: pick('#site-prehidden') ?? '',
+        copy: getComputedStyle(document.querySelector('#answer-body')!).webkitUserSelect,
+        htmlOverflowY: getComputedStyle(document.documentElement).overflowY,
+      };
+    });
+
+  const before = await read();
+  expect(before.engineHidden).toBe('none');
+  // Site-owned markers must never be affected by the engine stylesheet; the
+  // pre-scoping global selector hid #site-owned even though the site never
+  // asked for it (the bug this guards against).
+  expect(before.siteOwned).not.toBe('none');
+  // #site-prehidden is hidden by the site's own stylesheet, not by Wumen.
+  expect(before.sitePrehidden).toBe('none');
+  expect(before.copy).toBe('text');
+  expect(before.htmlOverflowY).toBe('auto');
+
+  await setSiteEnabled('zhihu', false);
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(() => getComputedStyle(document.querySelector('#login-modal')!).display),
+      { timeout: 5_000 },
+    )
+    .not.toBe('none');
+
+  const paused = await read();
+  expect(paused.engineHidden).not.toBe('none');
+  expect(paused.siteOwned).not.toBe('none');
+  // The site's own hiding survives the pause untouched.
+  expect(paused.sitePrehidden).toBe('none');
+  expect(paused.copy).toBe('auto');
+  expect(paused.htmlOverflowY).toBe('visible');
+
+  await page.close();
+});
+
+test('login intent: a search box focus never releases the login wall', async () => {
+  const page = await context.newPage();
+  await page.goto(ZHIHU_URL);
+  await expect(page.locator('#login-modal')).toHaveAttribute(
+    'data-wumen-hidden',
+    ENGINE_HIDDEN_VALUE,
+  );
+
+  await page.locator('#header-search').focus();
+  // A later mutation forces a re-apply; the late banner must still be hidden,
+  // which fails whenever any input focus arms the page-level login window.
+  await page.evaluate(() => {
+    const banner = document.createElement('div');
+    banner.className = 'LoginGuide';
+    banner.id = 'late-banner';
+    banner.textContent = '登录查看更多精彩内容';
+    document.body.append(banner);
+  });
+
+  await expect(page.locator('#late-banner')).toHaveAttribute(
+    'data-wumen-hidden',
+    ENGINE_HIDDEN_VALUE,
+    { timeout: 10_000 },
+  );
+  await expect(page.locator('#login-modal')).toHaveAttribute(
+    'data-wumen-hidden',
+    ENGINE_HIDDEN_VALUE,
+  );
+  await page.close();
+});
+
+test('login intent: clicking a login trigger yields to every login surface', async () => {
+  const page = await context.newPage();
+  await page.goto(ZHIHU_URL);
+  await expect(page.locator('#login-modal')).toHaveAttribute(
+    'data-wumen-hidden',
+    ENGINE_HIDDEN_VALUE,
+  );
+
+  await page.locator('#header-login').click();
+  // The click alone does not mutate the DOM; a probe node forces the
+  // debounced re-apply that must now respect the page-level login window.
+  await page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.id = 'intent-probe';
+    document.body.append(probe);
+  });
+
+  await expect(page.locator('#login-modal')).not.toHaveAttribute('data-wumen-hidden', {
+    timeout: 10_000,
+  });
+  await expect(page.locator('#login-banner')).not.toHaveAttribute('data-wumen-hidden');
+
+  // Typing into the now-visible form keeps it open for the rest of the window.
+  await page.locator('#login-password').focus();
+  await expect(page.locator('#login-password')).toBeFocused();
+  await page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.id = 'intent-probe-2';
+    document.body.append(probe);
+  });
+  await expect(page.locator('#login-modal')).toBeVisible();
+  await page.close();
+});
+
+test('login intent: a comment box never releases the login overlay', async () => {
+  const page = await context.newPage();
+  await page.goto(XIAOHONGSHU_URL);
+  await expect(page.locator('.login-container')).toHaveAttribute('data-wumen-hidden');
+
+  await page.locator('#comment-box').focus();
+  await page.evaluate(() => {
+    const download = document.createElement('div');
+    download.className = 'download-app';
+    download.id = 'late-download';
+    download.textContent = '下载小红书 App';
+    document.body.append(download);
+  });
+
+  await expect(page.locator('#late-download')).toHaveAttribute(
+    'data-wumen-hidden',
+    ENGINE_HIDDEN_VALUE,
+    { timeout: 10_000 },
+  );
+  await expect(page.locator('.login-container')).toHaveAttribute('data-wumen-hidden');
   await page.close();
 });
 
@@ -396,7 +543,7 @@ test('paused state survives a reload and never silently re-enables', async () =>
   await setSiteEnabled('zhihu', true);
   await expect(page.locator('#login-modal')).toHaveAttribute(
     'data-wumen-hidden',
-    'zhihu-login-modal',
+    ENGINE_HIDDEN_VALUE,
   );
   await expect(ownedStyles(page)).toHaveCount(1);
 
@@ -448,7 +595,7 @@ test('site-owned attributes and later site changes are never overwritten', async
   await page.goto(ZHIHU_URL);
   await expect(page.locator('#login-modal')).toHaveAttribute(
     'data-wumen-hidden',
-    'zhihu-login-modal',
+    ENGINE_HIDDEN_VALUE,
   );
 
   await page.locator('#login-modal').evaluate((element) => {
@@ -470,7 +617,7 @@ test('a hidden node that becomes normal content is restored', async () => {
   await page.goto(ZHIHU_URL);
   await expect(page.locator('#login-modal')).toHaveAttribute(
     'data-wumen-hidden',
-    'zhihu-login-modal',
+    ENGINE_HIDDEN_VALUE,
   );
   await expect(page.locator('.Modal-backdrop')).toHaveAttribute('data-wumen-hidden');
 
@@ -504,11 +651,11 @@ test('permission revocation disposes every zhihu tab and leaves xiaohongshu runn
 
   await expect(first.locator('#login-modal')).toHaveAttribute(
     'data-wumen-hidden',
-    'zhihu-login-modal',
+    ENGINE_HIDDEN_VALUE,
   );
   await expect(second.locator('#login-modal')).toHaveAttribute(
     'data-wumen-hidden',
-    'zhihu-login-modal',
+    ENGINE_HIDDEN_VALUE,
   );
   await expect(other.locator('.login-container')).toHaveAttribute('data-wumen-hidden');
 
@@ -535,7 +682,7 @@ test('permission revocation disposes every zhihu tab and leaves xiaohongshu runn
   await setSiteEnabled('zhihu', true);
   await expect(reloaded.locator('#login-modal')).toHaveAttribute(
     'data-wumen-hidden',
-    'zhihu-login-modal',
+    ENGINE_HIDDEN_VALUE,
   );
 
   await Promise.all([first.close(), second.close(), other.close(), reloaded.close()]);
@@ -546,7 +693,7 @@ test('zhihu survives 20 consecutive pause and resume cycles', async () => {
   await page.goto(ZHIHU_URL);
   await expect(page.locator('#login-modal')).toHaveAttribute(
     'data-wumen-hidden',
-    'zhihu-login-modal',
+    ENGINE_HIDDEN_VALUE,
   );
 
   for (let cycle = 0; cycle < 20; cycle += 1) {
@@ -559,7 +706,7 @@ test('zhihu survives 20 consecutive pause and resume cycles', async () => {
   await expect(ownedStyles(page)).toHaveCount(1);
   await expect(page.locator('#login-modal')).toHaveAttribute(
     'data-wumen-hidden',
-    'zhihu-login-modal',
+    ENGINE_HIDDEN_VALUE,
   );
 
   await setSiteEnabled('zhihu', false);
@@ -569,7 +716,7 @@ test('zhihu survives 20 consecutive pause and resume cycles', async () => {
   await setSiteEnabled('zhihu', true);
   await expect(page.locator('#login-modal')).toHaveAttribute(
     'data-wumen-hidden',
-    'zhihu-login-modal',
+    ENGINE_HIDDEN_VALUE,
   );
   await expect(ownedStyles(page)).toHaveCount(1);
 
@@ -593,7 +740,7 @@ test('bilibili keeps the player, danmaku and body while hiding reviewed ad slots
   await expect(page.locator('#video')).not.toHaveAttribute('data-wumen-hidden');
   await expect(page.locator('#danmaku')).not.toHaveAttribute('data-wumen-hidden');
   await expect(page.locator('body')).not.toHaveAttribute('data-wumen-hidden');
-  await expect(page.locator('#article')).toHaveAttribute('data-wumen-copy', '');
+  await expect(page.locator('#article')).toHaveAttribute('data-wumen-copy', ENGINE_COPY_VALUE);
 
   await page.screenshot({ path: path.join(SCREENSHOTS, 'automated-bilibili.png'), fullPage: true });
   await page.close();
@@ -700,7 +847,7 @@ test('popup: minimal UI without footer, real status, and a nine-section info cen
   });
   await expect(info.getByText('AGPL-3.0-only', { exact: true })).toBeVisible();
   await expect(info.locator('.row-value').filter({ hasText: '0.3.0' }).first()).toBeVisible();
-  await expect(info).toContainText('v0.3.0-rc.1');
+  await expect(info).toContainText('v0.3.0-rc.2');
   await expect(info).toContainText('网站访问权限');
   await expect(page.getByRole('button', { name: '撤销当前网站权限' })).toHaveCount(0);
 

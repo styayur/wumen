@@ -83,8 +83,9 @@ const zh = {
   statusLabel: '状态',
   notRunning: '未运行',
   running: '运行中',
-  releaseNotes: 'v0.3.0-rc.1：安装即增强、静态站点权限、DOM 修改台账、规则安全降级与性能诊断。',
-  releaseNotesPrev: 'v0.2.0-rc.1：权限撤销生命周期、跨标签页停用与监听器加固。',
+  releaseNotes:
+    'v0.3.0-rc.2：CSS 实例隔离与登录意图判定加固、站点权限按需收窄、升级与长期运行实测。',
+  releaseNotesPrev: 'v0.3.0-rc.1：安装即增强、静态站点权限、DOM 修改台账、规则安全降级与性能诊断。',
 };
 
 type Dictionary = typeof zh;
@@ -174,9 +175,9 @@ const en: Dictionary = {
   notRunning: 'Not running',
   running: 'Running',
   releaseNotes:
-    'v0.3.0-rc.1: install-and-enhance, static site permissions, DOM mutation ledger, rule safety downgrade and performance diagnostics.',
+    'v0.3.0-rc.2: CSS instance isolation and login-intent hardening, site permissions narrowed to supported pages, verified upgrade and long-run behavior.',
   releaseNotesPrev:
-    'v0.2.0-rc.1: permission revocation lifecycle, cross-tab shutdown and listener hardening.',
+    'v0.3.0-rc.1: install-and-enhance, static site permissions, DOM mutation ledger, rule safety downgrade and performance diagnostics.',
 };
 
 const dictionaries: Record<Locale, Dictionary> = { zh, en };

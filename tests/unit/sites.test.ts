@@ -44,8 +44,21 @@ describe('site registry', () => {
     expect(matchSiteUrl('not a url')).toBeNull();
   });
 
-  it('exposes match patterns without <all_urls>', () => {
-    expect(SITE_MATCH_PATTERNS).toHaveLength(5);
+  it('exposes the reviewed origin set without <all_urls>', () => {
+    expect(SITE_MATCH_PATTERNS).toHaveLength(11);
+    expect(SITE_MATCH_PATTERNS).toEqual([
+      '*://www.zhihu.com/*',
+      '*://zhuanlan.zhihu.com/*',
+      '*://www.xiaohongshu.com/*',
+      '*://www.douyin.com/*',
+      '*://www.bilibili.com/*',
+      '*://space.bilibili.com/*',
+      '*://live.bilibili.com/*',
+      '*://t.bilibili.com/*',
+      '*://search.bilibili.com/*',
+      '*://weibo.com/*',
+      '*://s.weibo.com/*',
+    ]);
     expect(SITE_MATCH_PATTERNS).not.toContain('<all_urls>');
     for (const pattern of SITE_MATCH_PATTERNS) {
       expect(pattern).toMatch(/^\*:\/\//);

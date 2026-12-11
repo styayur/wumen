@@ -116,6 +116,16 @@ export interface RuleDegradation {
 
 export type AdapterStatus = 'running' | 'restricted' | 'error';
 
+/** Live resource usage of one content runtime, for long-run observation. */
+export interface ResourceCounters {
+  /** Attributes currently owned by the DOM ledger. */
+  ledgerEntries: number;
+  /** Event listener registrations held by the engine and the runtime. */
+  eventListeners: number;
+  /** MutationObservers held by the adapter. */
+  mutationObservers: number;
+}
+
 export interface PageReport {
   contentDetected: boolean;
   loginWallVisible: boolean;
@@ -138,6 +148,7 @@ export interface AdapterDiagnostics {
   page: PageReport;
   degradations: RuleDegradation[];
   performance: EnginePerformance;
+  resourceCounters?: ResourceCounters;
 }
 
 export interface PopupSiteState {

@@ -1,0 +1,365 @@
+{
+  "generatedAt": "2026-12-11T05:16:53.668Z",
+  "build": {
+    "path": ".output/chrome-mv3",
+    "manifestVersion": "0.3.0"
+  },
+  "sources": {
+    "v020": "release\\download-verify\\wumen-0.2.0-rc.1-chrome-mv3.zip",
+    "v030rc1": "release\\wumen-0.3.0-rc.1-chrome-mv3.zip"
+  },
+  "scenarios": {
+    "fresh-install-rc2": {
+      "extensionId": "lfpkepceodoffbcgcppbpgojceffjjkh"
+    },
+    "upgrade-v0.2.0-rc.1": {
+      "oldVersion": "0.2.0",
+      "newVersion": "0.3.0",
+      "preUpgrade": {
+        "version": "0.2.0",
+        "scripts": ["wumen-zhihu", "wumen-bilibili"],
+        "permissions": {
+          "origins": [],
+          "contains": {
+            "*://www.zhihu.com/*": false,
+            "*://zhuanlan.zhihu.com/*": false,
+            "*://www.xiaohongshu.com/*": false,
+            "*://www.douyin.com/*": false,
+            "*://www.bilibili.com/*": false,
+            "*://space.bilibili.com/*": false,
+            "*://live.bilibili.com/*": false,
+            "*://t.bilibili.com/*": false,
+            "*://search.bilibili.com/*": false,
+            "*://weibo.com/*": false,
+            "*://s.weibo.com/*": false
+          }
+        }
+      }
+    },
+    "upgrade-v0.3.0-rc.1": {
+      "oldVersion": "0.3.0",
+      "newVersion": "0.3.0",
+      "preUpgrade": {
+        "version": "0.3.0",
+        "scripts": [],
+        "permissions": {
+          "origins": [
+            "*://*.bilibili.com/*",
+            "*://*.douyin.com/*",
+            "*://*.weibo.com/*",
+            "*://*.xiaohongshu.com/*",
+            "*://*.zhihu.com/*"
+          ],
+          "contains": {
+            "*://www.zhihu.com/*": true,
+            "*://zhuanlan.zhihu.com/*": true,
+            "*://www.xiaohongshu.com/*": true,
+            "*://www.douyin.com/*": true,
+            "*://www.bilibili.com/*": true,
+            "*://space.bilibili.com/*": true,
+            "*://live.bilibili.com/*": true,
+            "*://t.bilibili.com/*": true,
+            "*://search.bilibili.com/*": true,
+            "*://weibo.com/*": true,
+            "*://s.weibo.com/*": true
+          }
+        }
+      }
+    }
+  },
+  "summary": {
+    "total": 51,
+    "passed": 51,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "scenario": "fresh-install-rc2",
+      "id": "fresh-install-no-settings",
+      "passed": true
+    },
+    {
+      "scenario": "fresh-install-rc2",
+      "id": "host-permissions-granted-on-install",
+      "passed": true,
+      "detail": "{\"*://www.zhihu.com/*\":true,\"*://zhuanlan.zhihu.com/*\":true,\"*://www.xiaohongshu.com/*\":true,\"*://www.douyin.com/*\":true,\"*://www.bilibili.com/*\":true,\"*://space.bilibili.com/*\":true,\"*://live.bilibili.com/*\":true,\"*://t.bilibili.com/*\":true,\"*://search.bilibili.com/*\":true,\"*://weibo.com/*\":true,\"*://s.weibo.com/*\":true}"
+    },
+    {
+      "scenario": "fresh-install-rc2",
+      "id": "auto-enhance-without-onboarding",
+      "passed": true
+    },
+    {
+      "scenario": "fresh-install-rc2",
+      "id": "auto-enhance-hides-ads",
+      "passed": true
+    },
+    {
+      "scenario": "fresh-install-rc2",
+      "id": "single-owned-stylesheet",
+      "passed": true
+    },
+    {
+      "scenario": "fresh-install-rc2",
+      "id": "fresh-install-writes-no-settings",
+      "passed": true
+    },
+    {
+      "scenario": "upgrade-v0.2.0-rc.1",
+      "id": "seed-written-before-upgrade",
+      "passed": true,
+      "detail": "{\"schemaVersion\":1,\"sites\":{\"bilibili\":{\"enabled\":true,\"features\":{\"ads\":false,\"app-prompt\":true,\"copy\":true,\"login-wall\":true,\"recommend\":true,\"video\":true}},\"zhihu\":{\"enabled\":false,\"features\":{\"ads\":true,\"app-prompt\":true,\"copy\":true,\"login-wall\":false,\"recommend\":false,\"video\":true}}}}"
+    },
+    {
+      "scenario": "upgrade-v0.2.0-rc.1",
+      "id": "legacy-script-registered-zhihu",
+      "passed": true,
+      "detail": "[\"wumen-zhihu\",\"wumen-bilibili\"]"
+    },
+    {
+      "scenario": "upgrade-v0.2.0-rc.1",
+      "id": "legacy-script-registered-bilibili",
+      "passed": true,
+      "detail": "[\"wumen-zhihu\",\"wumen-bilibili\"]"
+    },
+    {
+      "scenario": "upgrade-v0.2.0-rc.1",
+      "id": "old-version-leaves-paused-site-alone",
+      "passed": true,
+      "detail": "data-wumen-hidden count=2 (expect 2 site-owned)"
+    },
+    {
+      "scenario": "upgrade-v0.2.0-rc.1",
+      "id": "settings-migrated-to-v2",
+      "passed": true,
+      "detail": "schemaVersion=2"
+    },
+    {
+      "scenario": "upgrade-v0.2.0-rc.1",
+      "id": "paused-site-stays-paused",
+      "passed": true,
+      "detail": "zhihu.enabled=false"
+    },
+    {
+      "scenario": "upgrade-v0.2.0-rc.1",
+      "id": "custom-feature-preserved-zhihu-login-wall",
+      "passed": true
+    },
+    {
+      "scenario": "upgrade-v0.2.0-rc.1",
+      "id": "enabled-site-stays-enabled",
+      "passed": true
+    },
+    {
+      "scenario": "upgrade-v0.2.0-rc.1",
+      "id": "custom-feature-preserved-bilibili-ads",
+      "passed": true
+    },
+    {
+      "scenario": "upgrade-v0.2.0-rc.1",
+      "id": "custom-feature-preserved-bilibili-recommend",
+      "passed": true
+    },
+    {
+      "scenario": "upgrade-v0.2.0-rc.1",
+      "id": "legacy-grant-covers-narrowed-origins",
+      "passed": true,
+      "detail": "{\"*://www.zhihu.com/*\":true,\"*://zhuanlan.zhihu.com/*\":true,\"*://www.xiaohongshu.com/*\":true,\"*://www.douyin.com/*\":true,\"*://www.bilibili.com/*\":true,\"*://space.bilibili.com/*\":true,\"*://live.bilibili.com/*\":true,\"*://t.bilibili.com/*\":true,\"*://search.bilibili.com/*\":true,\"*://weibo.com/*\":true,\"*://s.weibo.com/*\":true}"
+    },
+    {
+      "scenario": "upgrade-v0.2.0-rc.1",
+      "id": "permission-origins-after-upgrade",
+      "passed": true,
+      "detail": "[\"*://live.bilibili.com/*\",\"*://s.weibo.com/*\",\"*://search.bilibili.com/*\",\"*://space.bilibili.com/*\",\"*://t.bilibili.com/*\",\"*://weibo.com/*\",\"*://www.bilibili.com/*\",\"*://www.douyin.com/*\",\"*://www.xiaohongshu.com/*\",\"*://www.zhihu.com/*\",\"*://zhuanlan.zhihu.com/*\"]"
+    },
+    {
+      "scenario": "upgrade-v0.2.0-rc.1",
+      "id": "paused-page-not-enhanced",
+      "passed": true,
+      "detail": "data-wumen-hidden count=2 (expect 2 site-owned)"
+    },
+    {
+      "scenario": "upgrade-v0.2.0-rc.1",
+      "id": "paused-page-no-owned-styles",
+      "passed": true
+    },
+    {
+      "scenario": "upgrade-v0.2.0-rc.1",
+      "id": "enabled-page-enhanced",
+      "passed": true
+    },
+    {
+      "scenario": "upgrade-v0.2.0-rc.1",
+      "id": "enabled-page-single-owned-stylesheet",
+      "passed": true,
+      "detail": "styles=1"
+    },
+    {
+      "scenario": "upgrade-v0.2.0-rc.1",
+      "id": "legacy-dynamic-scripts-removed",
+      "passed": true,
+      "detail": "registered ids=[]"
+    },
+    {
+      "scenario": "upgrade-v0.2.0-rc.1",
+      "id": "removal-disables-site",
+      "passed": true,
+      "detail": "bilibili.enabled=false"
+    },
+    {
+      "scenario": "upgrade-v0.2.0-rc.1",
+      "id": "removed-site-not-injected",
+      "passed": true
+    },
+    {
+      "scenario": "upgrade-v0.2.0-rc.1",
+      "id": "popup-reports-missing-permission",
+      "passed": true,
+      "detail": "status=\"缺少浏览器访问权限\""
+    },
+    {
+      "scenario": "upgrade-v0.2.0-rc.1",
+      "id": "regrant-restores-host-access",
+      "passed": true,
+      "detail": "{\"*://www.zhihu.com/*\":true,\"*://zhuanlan.zhihu.com/*\":true,\"*://www.xiaohongshu.com/*\":true,\"*://www.douyin.com/*\":true,\"*://www.bilibili.com/*\":true,\"*://space.bilibili.com/*\":true,\"*://live.bilibili.com/*\":true,\"*://t.bilibili.com/*\":true,\"*://search.bilibili.com/*\":true,\"*://weibo.com/*\":true,\"*://s.weibo.com/*\":true}"
+    },
+    {
+      "scenario": "upgrade-v0.2.0-rc.1",
+      "id": "regrant-does-not-resume-paused-site",
+      "passed": true,
+      "detail": "bilibili.enabled=false"
+    },
+    {
+      "scenario": "upgrade-v0.2.0-rc.1",
+      "id": "regrant-does-not-resume-zhihu",
+      "passed": true
+    },
+    {
+      "scenario": "upgrade-v0.2.0-rc.1",
+      "id": "regrant-still-not-enhancing",
+      "passed": true
+    },
+    {
+      "scenario": "upgrade-v0.3.0-rc.1",
+      "id": "seed-written-before-upgrade",
+      "passed": true,
+      "detail": "{\"schemaVersion\":2,\"sites\":{\"bilibili\":{\"enabled\":true,\"features\":{\"ads\":false,\"app-prompt\":true,\"copy\":true,\"login-wall\":true,\"recommend\":true,\"video\":true}},\"zhihu\":{\"enabled\":false,\"features\":{\"ads\":true,\"app-prompt\":true,\"copy\":true,\"login-wall\":false,\"recommend\":false,\"video\":true}}}}"
+    },
+    {
+      "scenario": "upgrade-v0.3.0-rc.1",
+      "id": "settings-migrated-to-v2",
+      "passed": true,
+      "detail": "schemaVersion=2"
+    },
+    {
+      "scenario": "upgrade-v0.3.0-rc.1",
+      "id": "paused-site-stays-paused",
+      "passed": true,
+      "detail": "zhihu.enabled=false"
+    },
+    {
+      "scenario": "upgrade-v0.3.0-rc.1",
+      "id": "custom-feature-preserved-zhihu-login-wall",
+      "passed": true
+    },
+    {
+      "scenario": "upgrade-v0.3.0-rc.1",
+      "id": "enabled-site-stays-enabled",
+      "passed": true
+    },
+    {
+      "scenario": "upgrade-v0.3.0-rc.1",
+      "id": "custom-feature-preserved-bilibili-ads",
+      "passed": true
+    },
+    {
+      "scenario": "upgrade-v0.3.0-rc.1",
+      "id": "custom-feature-preserved-bilibili-recommend",
+      "passed": true
+    },
+    {
+      "scenario": "upgrade-v0.3.0-rc.1",
+      "id": "legacy-grant-covers-narrowed-origins",
+      "passed": true,
+      "detail": "{\"*://www.zhihu.com/*\":true,\"*://zhuanlan.zhihu.com/*\":true,\"*://www.xiaohongshu.com/*\":true,\"*://www.douyin.com/*\":true,\"*://www.bilibili.com/*\":true,\"*://space.bilibili.com/*\":true,\"*://live.bilibili.com/*\":true,\"*://t.bilibili.com/*\":true,\"*://search.bilibili.com/*\":true,\"*://weibo.com/*\":true,\"*://s.weibo.com/*\":true}"
+    },
+    {
+      "scenario": "upgrade-v0.3.0-rc.1",
+      "id": "permission-origins-after-upgrade",
+      "passed": true,
+      "detail": "[\"*://live.bilibili.com/*\",\"*://s.weibo.com/*\",\"*://search.bilibili.com/*\",\"*://space.bilibili.com/*\",\"*://t.bilibili.com/*\",\"*://weibo.com/*\",\"*://www.bilibili.com/*\",\"*://www.douyin.com/*\",\"*://www.xiaohongshu.com/*\",\"*://www.zhihu.com/*\",\"*://zhuanlan.zhihu.com/*\"]"
+    },
+    {
+      "scenario": "upgrade-v0.3.0-rc.1",
+      "id": "paused-page-not-enhanced",
+      "passed": true,
+      "detail": "data-wumen-hidden count=2 (expect 2 site-owned)"
+    },
+    {
+      "scenario": "upgrade-v0.3.0-rc.1",
+      "id": "paused-page-no-owned-styles",
+      "passed": true
+    },
+    {
+      "scenario": "upgrade-v0.3.0-rc.1",
+      "id": "enabled-page-enhanced",
+      "passed": true
+    },
+    {
+      "scenario": "upgrade-v0.3.0-rc.1",
+      "id": "enabled-page-single-owned-stylesheet",
+      "passed": true,
+      "detail": "styles=1"
+    },
+    {
+      "scenario": "upgrade-v0.3.0-rc.1",
+      "id": "legacy-dynamic-scripts-removed",
+      "passed": true,
+      "detail": "registered ids=[]"
+    },
+    {
+      "scenario": "upgrade-v0.3.0-rc.1",
+      "id": "removal-disables-site",
+      "passed": true,
+      "detail": "bilibili.enabled=false"
+    },
+    {
+      "scenario": "upgrade-v0.3.0-rc.1",
+      "id": "removed-site-not-injected",
+      "passed": true
+    },
+    {
+      "scenario": "upgrade-v0.3.0-rc.1",
+      "id": "popup-reports-missing-permission",
+      "passed": true,
+      "detail": "status=\"缺少浏览器访问权限\""
+    },
+    {
+      "scenario": "upgrade-v0.3.0-rc.1",
+      "id": "regrant-restores-host-access",
+      "passed": true,
+      "detail": "{\"*://www.zhihu.com/*\":true,\"*://zhuanlan.zhihu.com/*\":true,\"*://www.xiaohongshu.com/*\":true,\"*://www.douyin.com/*\":true,\"*://www.bilibili.com/*\":true,\"*://space.bilibili.com/*\":true,\"*://live.bilibili.com/*\":true,\"*://t.bilibili.com/*\":true,\"*://search.bilibili.com/*\":true,\"*://weibo.com/*\":true,\"*://s.weibo.com/*\":true}"
+    },
+    {
+      "scenario": "upgrade-v0.3.0-rc.1",
+      "id": "regrant-does-not-resume-paused-site",
+      "passed": true,
+      "detail": "bilibili.enabled=false"
+    },
+    {
+      "scenario": "upgrade-v0.3.0-rc.1",
+      "id": "regrant-does-not-resume-zhihu",
+      "passed": true
+    },
+    {
+      "scenario": "upgrade-v0.3.0-rc.1",
+      "id": "regrant-still-not-enhancing",
+      "passed": true
+    }
+  ],
+  "manualOnly": [
+    "原生 permissions.request 授权弹窗无法自动化；真实首次授权交互需人工执行并记录。",
+    "真实发行更新流程中新增必需 host 权限的浏览器审批页（扩展暂停等待用户批准）无法用 --load-extension 复现，需人工在正式安装链路上验证一次。",
+    "真实公网平台（知乎/小红书/抖音/微博）的升级后行为按验收记录的人工清单执行。"
+  ]
+}

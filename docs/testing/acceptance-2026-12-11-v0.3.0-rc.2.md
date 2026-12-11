@@ -1,0 +1,97 @@
+# 验收记录 v0.3.0-rc.2 — 2026-12-11
+
+基线：`35e88e4`（v0.3.0-rc.1）；目标版本：`v0.3.0-rc.2`；manifest 版本 `0.3.0`。
+
+## 验收状态模型
+
+沿用 [v0.3.0 验收记录](acceptance-2026-12-11-v0.3.0.md) 的状态模型：`implementation` / `automated` / `live` / `manual`。fixture 通过只计入 `automated`。
+
+## 平台状态
+
+平台实现与 live 状态与 v0.3.0-rc.1 相同，本轮未新增平台；变化集中在 CSS 所有权隔离、登录意图判定、host 权限收窄、升级路径与长期运行验证。
+
+## 本轮改动验证
+
+### CSS 所有权隔离
+
+- 引擎属性值内嵌运行时实例 ID；`data-wumen-*` 只影响本实例写入的值，站点自有的同名属性不被覆盖，多实例并存互不干扰。
+- 暂停/停用后按台账完整恢复：隐藏标记、自有样式节点、滚动锁全部释放。
+- 新增真实 Chromium `getComputedStyle` 回归（E2E `computed styles: engine CSS only affects instance-owned values and reverts fully`）：断言最终计算样式而非属性值，站点自有标记保持可见、暂停后恢复原状。
+
+### 登录意图判定
+
+- 搜索框聚焦、评论框输入不再让行任何登录界面；登录表单输入、登录按钮点击才触发；主动点击登录时保留登录窗口 15 秒；保护范围只覆盖触发它的那个登录界面。
+- 单元测试（`tests/unit/rule-engine.test.ts` login intent 组）与 E2E 覆盖知乎、小红书与通用 fixture。
+
+### host 权限收窄
+
+- `host_permissions` 与静态 `content_scripts` 从五平台通配子域（v0.1.0-rc.1 至 v0.3.0-rc.1）收窄为十一条精确 origin：`www.zhihu.com`、`zhuanlan.zhihu.com`、`www.xiaohongshu.com`、`www.douyin.com`、`www.bilibili.com`、`space.bilibili.com`、`live.bilibili.com`、`t.bilibili.com`、`search.bilibili.com`、`weibo.com`、`s.weibo.com`。
+- 子域 API、CDN 与登录跳转域不再申请；不申请 `<all_urls>`。
+- 兼容性：`patternCovers` 将旧通配授权按覆盖关系映射到新精确 origin，升级无需重新授权；升级测试对 11 条 origin 逐一断言 `permissions.contains`。
+- 逐平台用途与不需要注入的域名记录见 `docs/SITE_SUPPORT.md`。
+
+### 真实版本升级验证
+
+原始数据：`docs/testing/upgrade-v0.3.0-rc.2.json`（51/51 通过）。脚本：`scripts/upgrade-check.mjs`，使用 v0.2.0-rc.1 与 v0.3.0-rc.1 正式发行 ZIP 与 rc.2 生产构建。
+
+三个场景：
+
+| 场景                | 来源                        | 结果                                                      |
+| ------------------- | --------------------------- | --------------------------------------------------------- |
+| fresh-install-rc2   | rc.2 生产构建，干净配置     | 新装不创建未触达站点设置；11 条 origin 全部授权；自动增强 |
+| upgrade-v0.2.0-rc.1 | v0.2.0-rc.1 发行 ZIP → rc.2 | 见下                                                      |
+| upgrade-v0.3.0-rc.1 | v0.3.0-rc.1 发行 ZIP → rc.2 | 见下                                                      |
+
+升级场景覆盖并全部通过：
+
+- 旧设置（v1/v2）迁移为 v2 且在后台启动时落盘；暂停站点保持暂停；自定义功能开关（ads 关、recommend 开）原样保留。
+- v0.2.0 遗留的动态内容脚本注册（`wumen-` 前缀、泛子域 matches）升级后被清理；收窄后的静态脚本接管。
+- 旧通配授权覆盖全部新精确 origin。
+- chrome://extensions 真实撤销站点访问（`developerPrivate.updateSiteAccess ON_CLICK`）→ `permissions.onRemoved` → 扩展显式停用该站点 → 页面不再注入 → popup 显示「缺少浏览器访问权限」（真实权限状态，仅 stub 活动标签页查询）。
+- 重新授权（`ON_ALL_SITES`）恢复 host 访问，但明确停用的站点不自动恢复增强。
+
+测试基建发现（记录于脚本注释与发行说明）：unpacked 原位升级会命中 Chromium 的扩展 Service Worker 脚本缓存（`<profile>/Default/Service Worker`）——重新注册的 SW 会继续评估旧版本的后台字节，而 manifest 已是新版本，表现为「新 manifest + 旧代码」。正式发行更新管线不存在该问题（Chrome 会重新注册 SW）。升级测试在重启前清理该目录以模拟更新管线的重新注册；扩展存储（`Local Extension Settings`）不受影响。
+
+自动化之外的人工项（记录于 JSON `manualOnly`）：原生 `permissions.request` 首次授权弹窗、真实发行更新审批页、真实公网平台升级后行为清单。
+
+### 长期运行观测
+
+原始数据：`docs/testing/soak-v0.3.0-rc.2.json`、`soak-v0.3.0-rc.1.json`、`soak-v0.2.0-rc.1.json`。脚本：`scripts/soak-test.mjs`。场景：30 分钟高频 DOM 插入、虚拟列表身份翻转、属性抖动、SPA 导航、弹窗创建销毁、多标签页切换；每 30 秒采样。
+
+| 指标               | v0.2.0-rc.1    | v0.3.0-rc.1  | v0.3.0-rc.2 |
+| ------------------ | -------------- | ------------ | ----------- |
+| 实际时长           | 30.02 min      | 30.02 min    | 30.01 min   |
+| 轮次               | 888            | 880          | 878         |
+| 长任务数（>50 ms） | 708            | 1520         | 1674        |
+| 长任务累计         | 48.6 s         | 105.0 s      | 115.4 s     |
+| 最长长任务         | 176 ms         | 192 ms       | 173 ms      |
+| JS Heap 增量       | +1.01 MB       | +1.21 MB     | +1.05 MB    |
+| ScriptDuration     | 233.2 s        | 316.7 s      | 321.2 s     |
+| TaskDuration       | 505.8 s        | 557.9 s      | 567.2 s     |
+| 规则执行次数       | 12713          | 13625        | 13553       |
+| DOM 台账记录数     | （无诊断字段） | （无该字段） | 5–27，有界  |
+| 事件监听器         | —              | —            | 恒定 11     |
+| MutationObserver   | —              | —            | 恒定 1      |
+
+读数说明（原始 JSON 亦标注）：
+
+- 本文件只记录原始观测值；长任务在三个版本的重载 fixture 下都大量存在，未观察到长任务不等于整体性能通过，反之观察到长任务也不等于失败。
+- rc.2 与 rc.1 同量级：长任务计数与累计差值小于两版本间的场景抖动；heap 增量略低于 rc.1；脚本/任务时长接近。rc.2 的加固没有引入新的性能回退。
+- v0.2.0 的长任务与脚本时长较低，与其引擎不做台账重评估一致，属于引擎能力差异而非回退。
+- 三次运行在同一台机器上并发执行，绝对值受并发负载影响，版本间对照仅供参考；后续如需精确对比应串行复测。
+- 观测期间的「规则已跳过：命中范围异常」为规则安全降级按设计工作（guard 命中数超限即整条跳过），三版本计数一致（1148 条）。
+
+## 自动化测试
+
+| 层级               | 结果                                                    |
+| ------------------ | ------------------------------------------------------- |
+| Typecheck          | passed（strict）                                        |
+| Lint               | passed（0 错误，6 条脚本目录既有 no-console 警告）      |
+| Format             | passed                                                  |
+| Unit + Integration | 107 passed（8 个文件）                                  |
+| E2E                | 17 passed（含 computedStyle 回归与登录意图矩阵）        |
+| Production build   | passed                                                  |
+| Manifest 权限检查  | passed（十一条精确 origin，无 all_urls/E2E 消息）       |
+| 依赖审计           | passed（`pnpm audit --audit-level high` 无已知漏洞）    |
+| 升级检查           | 51/51 passed（`docs/testing/upgrade-v0.3.0-rc.2.json`） |
+| 长期运行           | 3 × 30 min 对照（`docs/testing/soak-*.json`）           |

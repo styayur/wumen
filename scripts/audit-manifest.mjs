@@ -7,11 +7,17 @@ const outputDir = path.join(root, '.output', 'chrome-mv3');
 const manifestPath = path.join(outputDir, 'manifest.json');
 
 const SUPPORTED_ORIGINS = new Set([
-  '*://*.zhihu.com/*',
-  '*://*.xiaohongshu.com/*',
-  '*://*.douyin.com/*',
-  '*://*.bilibili.com/*',
-  '*://*.weibo.com/*',
+  '*://www.zhihu.com/*',
+  '*://zhuanlan.zhihu.com/*',
+  '*://www.xiaohongshu.com/*',
+  '*://www.douyin.com/*',
+  '*://www.bilibili.com/*',
+  '*://space.bilibili.com/*',
+  '*://live.bilibili.com/*',
+  '*://t.bilibili.com/*',
+  '*://search.bilibili.com/*',
+  '*://weibo.com/*',
+  '*://s.weibo.com/*',
 ]);
 const REQUIRED_PERMISSIONS = new Set(['storage', 'activeTab', 'scripting']);
 const CONTENT_SCRIPT_FILE = 'content-scripts/wumen.js';
@@ -54,7 +60,7 @@ if (manifest.externally_connectable) {
 
 function checkOrigins(entries, label) {
   if (!Array.isArray(entries) || entries.length !== SUPPORTED_ORIGINS.size) {
-    fail(`${label} must declare exactly the five supported origins`);
+    fail(`${label} must declare exactly the reviewed supported origins`);
   }
   const seen = new Set();
   for (const origin of entries) {

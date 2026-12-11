@@ -275,12 +275,33 @@ export class ContentRuntime {
   private getDiagnostics() {
     if (this.adapter) {
       const diagnostics = this.adapter.getDiagnostics();
-      return { ...diagnostics, errors: [...diagnostics.errors, ...this.errors].slice(0, 20) };
+      const counters = diagnostics.resourceCounters ?? {
+        ledgerEntries: 0,
+        eventListeners: 0,
+        mutationObservers: 0,
+      };
+      return {
+        ...diagnostics,
+        errors: [...diagnostics.errors, ...this.errors].slice(0, 20),
+        resourceCounters: {
+          ...counters,
+          eventListeners: counters.eventListeners + this.ownListenerCount(),
+        },
+      };
     }
     return {
       ...createEmptyDiagnostics(this.site.id, this.site.adapterVersion, this.getUrl()),
       errors: [...this.errors],
     };
+  }
+
+  /** Listener registrations this runtime holds outside the adapter. */
+  private ownListenerCount(): number {
+    if (this.disposed) {
+      return 0;
+    }
+    // storage.onChanged + runtime.onMessage + popstate (+ Navigation API).
+    return 3 + (this.navigation ? 1 : 0);
   }
 
   dispose(): void {

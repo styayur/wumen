@@ -164,6 +164,13 @@ export class BaseAdapter implements SiteAdapter {
     const engineErrors = this.engine?.getErrors() ?? [];
     const page = this.inspectPage();
     const status = this.status(page);
+    const counters = this.engine
+      ? {
+          ledgerEntries: this.engine.getOwnedAttributeCount(),
+          eventListeners: this.engine.getListenerCount(),
+          mutationObservers: this.observer ? 1 : 0,
+        }
+      : undefined;
     return {
       siteId: this.id,
       adapterVersion: this.version,
@@ -179,6 +186,7 @@ export class BaseAdapter implements SiteAdapter {
       page,
       degradations: this.engine?.getDegradations() ?? [],
       performance: this.engine?.getPerformance() ?? { ...EMPTY_PERFORMANCE },
+      resourceCounters: counters,
     };
   }
 

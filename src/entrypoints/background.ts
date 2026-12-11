@@ -1,6 +1,7 @@
 import { defineBackground } from 'wxt/utils/define-background';
 import { browser } from 'wxt/browser';
 import {
+  cleanupLegacyRegisteredScripts,
   disableSites,
   disableSitesForRemovedOrigins,
   reconcileSettingsWithPermissions,
@@ -24,6 +25,12 @@ const lifecycleDeps: PermissionLifecycleDeps = {
   permissions: browser.permissions,
   storage: browser.storage.local as unknown as StorageAreaLike,
   tabs: browser.tabs,
+};
+
+const scriptingApi = {
+  getRegisteredContentScripts: () => browser.scripting.getRegisteredContentScripts(),
+  unregisterContentScripts: (options: { ids: string[] }) =>
+    browser.scripting.unregisterContentScripts(options),
 };
 
 async function hasSiteAccess(siteId: string): Promise<boolean> {
@@ -93,6 +100,10 @@ async function handleMessage(message: RuntimeMessage): Promise<unknown> {
 }
 
 async function reconcileAll(): Promise<void> {
+  // Upgrades from pre-v0.3.0 builds leave dynamic content-script registrations
+  // with broader match patterns behind; remove them so only the static,
+  // narrowed scripts remain.
+  await cleanupLegacyRegisteredScripts(scriptingApi);
   await reconcileSettingsWithPermissions(lifecycleDeps);
 }
 

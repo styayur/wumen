@@ -5,7 +5,7 @@ Open the web. Close the noise.
 
 Wumen 是一个本地优先的 Chrome 扩展：在用户授予站点访问后，自动移除登录遮罩、广告和 App 引导，恢复正文复制与视频页体验。所有修改可逆，暂停即恢复原页面。
 
-> 当前版本：`v0.3.0-rc.1`（Release Candidate）。manifest 版本为 `0.3.0`。本版聚焦安装即增强、规则精度、DOM 所有权与性能；P0 平台的匿名人工验收尚未完成，因此不标记 Stable。
+> 当前版本：`v0.3.0-rc.2`（Release Candidate）。manifest 版本为 `0.3.0`。本版聚焦 CSS 所有权隔离、登录意图判断、host 权限收窄、真实升级测试与长期运行验证；P0 平台的匿名人工验收尚未完成，因此不标记 Stable。
 
 ![Popup 主界面](docs/testing/screenshots/automated-popup-main.png)
 
@@ -64,9 +64,9 @@ Wumen 是一个本地优先的 Chrome 扩展：在用户授予站点访问后，
 - `storage`：保存本地设置。
 - `scripting`：在已授权站点按需补注入。
 - `activeTab`：用户点击扩展时访问当前标签页。
-- 五个受支持站点的 host 访问：`zhihu.com`、`xiaohongshu.com`、`douyin.com`、`bilibili.com`、`weibo.com`。
+- 十一条精确 host origin：`www.zhihu.com`、`zhuanlan.zhihu.com`、`www.xiaohongshu.com`、`www.douyin.com`、`www.bilibili.com`、`space.bilibili.com`、`live.bilibili.com`、`t.bilibili.com`、`search.bilibili.com`、`weibo.com`、`s.weibo.com`。
 
-不申请 `<all_urls>`、`cookies`、`history`、`tabs` 或其他无关权限。内容脚本通过静态 `content_scripts` 在五个站点以 `document_start` 运行，因此安装并允许访问后无需逐站点点击「开启增强」。
+不申请 `<all_urls>`、`cookies`、`history`、`tabs` 或其他无关权限；host 权限逐平台列出实际存在用户网页的 origin，子域接口与 CDN 不在授权范围内。内容脚本通过静态 `content_scripts` 在这些站点以 `document_start` 运行，因此安装并允许访问后无需逐站点点击「开启增强」。从 v0.3.0-rc.1 及更早版本升级时，旧的通配授权自动覆盖新的精确 origin，无需重新授权。
 
 用户仍可在 Chrome 扩展管理页按站点撤销访问，或使用 Popup 右上角开关暂停。撤销某个平台的权限会同时停用该平台的全局增强，并让所有已打开的该平台标签页恢复原状；其他平台不受影响。重新授权后需要再次主动开启。
 

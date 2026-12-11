@@ -1,0 +1,394 @@
+#!/usr/bin/env node
+/**
+ * Long-running soak test for Wumen.
+ *
+ * Drives a dynamic page for a sustained period (default 30 minutes) with
+ * continuous DOM insertion, virtual-list reuse, attribute churn, repeated SPA
+ * navigation, modal create/destroy rounds and multi-tab switching. Every 30
+ * seconds it samples CDP Performance.getMetrics (JS Heap, ScriptDuration,
+ * TaskDuration), the page's longtask observer, and the content script's
+ * resourceCounters (DOM ledger entries, event listeners, observers) plus rule
+ * engine throughput.
+ *
+ * The JSON output records raw observations only. It deliberately does not
+ * emit a pass/fail verdict: an absence of long tasks is not evidence of
+ * overall performance health. Compare labels side by side
+ * (e.g. v0.2.0-rc.1 vs v0.3.0-rc.1 vs v0.3.0-rc.2).
+ *
+ * usage: node scripts/soak-test.mjs --extension=DIR --label=NAME --out=FILE [--minutes=30]
+ */
+
+import { chromium } from '@playwright/test';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+function readArg(name, fallback) {
+  const prefix = `--${name}=`;
+  const value = process.argv.find((argument) => argument.startsWith(prefix));
+  return value ? value.slice(prefix.length) : fallback;
+}
+
+const extensionArg = readArg('extension');
+const extensionPath = extensionArg ? path.resolve(extensionArg) : '';
+const label = readArg('label');
+const outputPath = readArg('out');
+const minutes = Number(readArg('minutes', '30'));
+const legacy = process.argv.includes('--legacy');
+const SAMPLE_INTERVAL_MS = 30_000;
+
+if (!extensionArg || !label || !outputPath || !Number.isFinite(minutes) || minutes <= 0) {
+  console.error(
+    'usage: node scripts/soak-test.mjs --extension=DIR --label=NAME --out=FILE [--minutes=30] [--legacy]',
+  );
+  process.exit(1);
+}
+
+const FIXTURE = `<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>Wumen soak fixture</title></head>
+<body>
+  <div class="Modal-backdrop"></div>
+  <div class="signFlowModal" id="login-modal"><div class="signFlow">登录知乎</div></div>
+  <div class="AppDownloadButton" id="app-download">打开知乎 App</div>
+  <div data-ad="true" id="ad-base">广告位</div>
+  <article class="RichText" id="answer"><h2>长期运行正文</h2><p>用于长时观测的正文内容。</p></article>
+  <div id="feed"></div>
+</body></html>`;
+
+// Pre-0.3.0 releases only inject after the user grants optional host
+// permissions, which cannot be granted headlessly. `--legacy` reproduces the
+// granted state on an extracted copy BEFORE launch: the manifest's optional
+// host permissions become required (auto-granted by --load-extension; engine
+// code untouched). v1 settings and the dynamic content-script registration the
+// old release created after a grant are reproduced after the worker starts.
+if (legacy) {
+  const manifestPath = path.join(extensionPath, 'manifest.json');
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  if (manifest.optional_host_permissions?.length) {
+    manifest.host_permissions = manifest.optional_host_permissions;
+    delete manifest.optional_host_permissions;
+    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    console.info('[soak] legacy manifest patched: optional host permissions promoted to required');
+  }
+}
+
+const context = await chromium.launchPersistentContext('', {
+  channel: 'chromium',
+  headless: true,
+  locale: 'zh-CN',
+  args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
+});
+
+const worker =
+  context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker', { timeout: 30_000 }));
+
+await context.route('**/*', async (route) => {
+  const url = new URL(route.request().url());
+  if (url.hostname.endsWith('zhihu.com')) {
+    await route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: FIXTURE });
+    return;
+  }
+  await route.abort();
+});
+
+if (legacy) {
+  await worker.evaluate(async () => {
+    await globalThis.chrome.storage.local.set({
+      'wumen.settings.v1': { schemaVersion: 1, sites: { zhihu: { enabled: true, features: {} } } },
+    });
+    await globalThis.chrome.scripting.registerContentScripts([
+      {
+        id: 'wumen-zhihu',
+        matches: ['*://*.zhihu.com/*'],
+        js: ['content-scripts/wumen.js'],
+        runAt: 'document_start',
+        persistAcrossSessions: true,
+      },
+    ]);
+  });
+}
+
+const page = await context.newPage();
+await page.addInitScript(() => {
+  window.__longTasks = [];
+  try {
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        window.__longTasks.push({ start: entry.startTime, duration: entry.duration });
+      }
+    }).observe({ type: 'longtask', buffered: true });
+  } catch {
+    // Long-task observation is not available in every Chromium build.
+  }
+});
+
+const cdp = await context.newCDPSession(page);
+await cdp.send('Performance.enable');
+
+function metricsOf(result) {
+  return Object.fromEntries((result.metrics ?? []).map((metric) => [metric.name, metric.value]));
+}
+
+async function snapshot() {
+  return metricsOf(await cdp.send('Performance.getMetrics'));
+}
+
+async function longTaskCount() {
+  return page.evaluate(() => (window.__longTasks ?? []).length);
+}
+
+async function contentDiagnostics() {
+  try {
+    const response = await worker.evaluate(async () => {
+      const tabs = await globalThis.chrome.tabs.query({});
+      const tab = tabs.find((candidate) => (candidate.url ?? '').includes('zhihu.com'));
+      if (typeof tab?.id !== 'number') {
+        return null;
+      }
+      return globalThis.chrome.tabs.sendMessage(tab.id, { type: 'wumen:get-diagnostics' });
+    });
+    const diagnostics = response?.diagnostics ?? null;
+    if (!diagnostics) {
+      return null;
+    }
+    return {
+      applyCount: diagnostics.applyCount,
+      totalRuns: diagnostics.performance?.totalRuns ?? null,
+      selectorScans: diagnostics.performance?.selectorScans ?? null,
+      ledgerEntries: diagnostics.resourceCounters?.ledgerEntries ?? null,
+      eventListeners: diagnostics.resourceCounters?.eventListeners ?? null,
+      mutationObservers: diagnostics.resourceCounters?.mutationObservers ?? null,
+      errors: diagnostics.errors ?? [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+// Fixture: a permanently growing feed plus rotating churn sources.
+await page.goto('https://www.zhihu.com/question/1', { waitUntil: 'domcontentloaded' });
+const injected = await page
+  .waitForFunction(
+    () =>
+      document.querySelector('[data-wumen-hidden]') !== null ||
+      document.querySelector('style[data-wumen-owner]') !== null,
+    { timeout: 20_000 },
+  )
+  .then(() => true)
+  .catch(() => false);
+if (!injected) {
+  console.error('soak-test failed: Wumen did not inject on the fixture');
+  await context.close();
+  process.exit(1);
+}
+console.info(`[soak] injected; running for ${minutes} minutes`);
+
+const samples = [];
+const startedAt = Date.now();
+const deadline = startedAt + minutes * 60_000;
+let round = 0;
+let nextSampleAt = 0;
+
+async function takeSample(phase) {
+  const metrics = await snapshot();
+  samples.push({
+    at: new Date().toISOString(),
+    elapsedMinutes: Number(((Date.now() - startedAt) / 60_000).toFixed(2)),
+    phase,
+    longTasks: await longTaskCount(),
+    heap: metrics.JSHeapUsedSize,
+    scriptDuration: metrics.ScriptDuration,
+    taskDuration: metrics.TaskDuration,
+    layoutCount: metrics.LayoutCount,
+    nodes: metrics.Nodes,
+    jsObjects: metrics.JSObjects,
+    content: await contentDiagnostics(),
+  });
+}
+
+try {
+  while (Date.now() < deadline) {
+    round += 1;
+    const phase = round % 6;
+    const phaseStart = Date.now();
+
+    if (phase === 0) {
+      // Continuous high-frequency insertion.
+      await page.evaluate(async (cycles) => {
+        const feed = document.getElementById('feed');
+        for (let batch = 0; batch < cycles; batch += 1) {
+          const fragment = document.createDocumentFragment();
+          for (let index = 0; index < 20; index += 1) {
+            const node = document.createElement('div');
+            node.className = 'feed-item';
+            node.textContent = `soak ${Date.now()}-${batch}-${index}`;
+            fragment.appendChild(node);
+          }
+          const ad = document.createElement('div');
+          ad.dataset.ad = 'true';
+          ad.className = `soak-ad-${batch}`;
+          ad.textContent = '插入广告';
+          fragment.appendChild(ad);
+          feed.appendChild(fragment);
+          await new Promise((resolve) => setTimeout(resolve, 30));
+        }
+      }, 20);
+    } else if (phase === 1) {
+      // Virtual list: nodes flip between ad and normal identities forever.
+      await page.evaluate(
+        async ({ cycles, round }) => {
+          const feed = document.getElementById('feed');
+          for (let index = 0; index < 12; index += 1) {
+            const row = document.createElement('div');
+            row.className = 'TopstoryItem--advertCard';
+            row.id = `soak-reuse-${round}-${index}`;
+            row.textContent = '复用广告卡片';
+            feed.appendChild(row);
+          }
+          const rows = Array.from(feed.querySelectorAll(`[id^="soak-reuse-${round}-"]`));
+          for (let cycle = 0; cycle < cycles; cycle += 1) {
+            for (const row of rows) {
+              row.className = cycle % 2 === 0 ? 'normal-row' : 'TopstoryItem--advertCard';
+            }
+            await new Promise((resolve) => setTimeout(resolve, 40));
+          }
+          for (const row of rows) {
+            row.className = 'normal-row';
+          }
+        },
+        { cycles: 10, round },
+      );
+    } else if (phase === 2) {
+      // Attribute churn on a single reused node.
+      await page.evaluate(
+        async ({ cycles, round }) => {
+          const feed = document.getElementById('feed');
+          const card = document.createElement('div');
+          card.id = `soak-attr-${round}`;
+          card.className = 'TopstoryItem--advertCard';
+          card.textContent = '属性变化广告';
+          feed.appendChild(card);
+          for (let cycle = 0; cycle < cycles; cycle += 1) {
+            card.className = cycle % 2 === 0 ? 'normal-row' : 'TopstoryItem--advertCard';
+            await new Promise((resolve) => setTimeout(resolve, 60));
+          }
+          card.className = 'normal-row';
+        },
+        { cycles: 8, round },
+      );
+    } else if (phase === 3) {
+      // Multi-round SPA navigation.
+      await page.evaluate(
+        async ({ navigations, round }) => {
+          for (let index = 0; index < navigations; index += 1) {
+            history.pushState({ index }, '', `/question/1?soak=${round}-${index}`);
+            window.dispatchEvent(new PopStateEvent('popstate', { state: { index } }));
+            await new Promise((resolve) => setTimeout(resolve, 40));
+          }
+        },
+        { navigations: 12, round },
+      );
+    } else if (phase === 4) {
+      // Repeated modal create/destroy.
+      await page.evaluate(
+        async ({ rounds, round }) => {
+          for (let index = 0; index < rounds; index += 1) {
+            const layer = document.createElement('div');
+            for (let inner = 0; inner < 3; inner += 1) {
+              const modal = document.createElement('div');
+              modal.className = 'signFlowModal';
+              modal.textContent = `动态登录弹窗 ${round}-${index}-${inner}`;
+              layer.appendChild(modal);
+            }
+            document.body.appendChild(layer);
+            await new Promise((resolve) => setTimeout(resolve, 120));
+            layer.remove();
+            await new Promise((resolve) => setTimeout(resolve, 60));
+          }
+        },
+        { rounds: 6, round },
+      );
+    } else {
+      // Multi-tab switching: open extra tabs, churn each, close them again.
+      const extras = [];
+      try {
+        for (let index = 0; index < 2; index += 1) {
+          const extra = await context.newPage();
+          await extra.goto(`https://www.zhihu.com/question/1?tab=${round}-${index}`, {
+            waitUntil: 'domcontentloaded',
+          });
+          extras.push(extra);
+        }
+        for (const extra of extras) {
+          await extra.bringToFront();
+          await extra.evaluate(() => {
+            const feed = document.getElementById('feed');
+            if (feed) {
+              for (let index = 0; index < 10; index += 1) {
+                const node = document.createElement('div');
+                node.className = 'feed-item';
+                node.textContent = `tab churn ${Date.now()}-${index}`;
+                feed.appendChild(node);
+              }
+            }
+          });
+          await page.bringToFront();
+          await sleep(400);
+        }
+      } finally {
+        for (const extra of extras) {
+          await extra.close().catch(() => {});
+        }
+      }
+    }
+
+    if (Date.now() >= nextSampleAt) {
+      await takeSample(`round-${round}-phase-${phase}`);
+      nextSampleAt = Date.now() + SAMPLE_INTERVAL_MS;
+    }
+    // Keep phases short so sampling and the deadline stay responsive.
+    const remaining = 2_000 - (Date.now() - phaseStart);
+    if (remaining > 0) {
+      await sleep(remaining);
+    }
+  }
+
+  await takeSample('final');
+  const first = samples[0];
+  const last = samples[samples.length - 1];
+  const longTasks = await page.evaluate(() => window.__longTasks ?? []);
+
+  const result = {
+    label,
+    extensionPath,
+    legacySetup: legacy,
+    measuredAt: new Date().toISOString(),
+    plannedMinutes: minutes,
+    actualMinutes: Number(((Date.now() - startedAt) / 60_000).toFixed(2)),
+    rounds: round,
+    userAgent: await page.evaluate(() => navigator.userAgent),
+    samples,
+    longTasks: {
+      count: longTasks.length,
+      totalMs: longTasks.reduce((total, entry) => total + entry.duration, 0),
+      maxMs: longTasks.reduce((max, entry) => Math.max(max, entry.duration), 0),
+    },
+    heapDeltaBytes:
+      typeof first?.heap === 'number' && typeof last?.heap === 'number'
+        ? last.heap - first.heap
+        : null,
+    caveat:
+      '本文件只记录原始观测值。未观察到长任务不等于整体性能通过；结论以多版本对照与人工分析为准。',
+  };
+
+  mkdirSync(path.dirname(outputPath), { recursive: true });
+  writeFileSync(outputPath, `${JSON.stringify(result, null, 2)}\n`);
+  console.info(
+    `[soak] wrote ${outputPath}: rounds=${round} samples=${samples.length} longTasks=${result.longTasks.count} heapDelta=${result.heapDeltaBytes}`,
+  );
+} finally {
+  await context.close();
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}

@@ -2,6 +2,30 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 的结构，版本号遵循 SemVer。
 
+## [0.3.0-rc.2] - 2026-12-11
+
+完整性加固：CSS 所有权隔离、登录意图判断、host 权限收窄、真实升级测试与长期运行验证。`manifest.version` 为 `0.3.0`，GitHub Release 标记为 `v0.3.0-rc.2`，因为 P0 平台的匿名人工验收仍未完成。
+
+### Added
+
+- CSS 实例作用域：`data-wumen-*` 属性值内嵌运行时实例 ID，样式表只作用于本实例写入的值；站点自用的同名属性、样式与 `#wumen-style` 节点不再受全局选择器影响，支持多实例并存，暂停后完整恢复。
+- 登录意图双模式：用户主动点击「登录」等触发词时保留页面级让行窗口（15 秒）；输入只在输入框属于登录界面（站点声明容器、登录表单或密码框所在容器）时才让行对应的登录界面。搜索框与评论框不再触发登录保护。
+- host 权限收窄：五平台由通配子域改为十一条精确 origin；`patternCovers` 保持旧通配授权（v0.1.0-rc.1 至 v0.3.0-rc.1）的兼容映射，升级无需重新授权。
+- 升级清理：后台启动时移除 pre-v0.3.0 动态注册的内容脚本（`wumen-` 前缀），其匹配模式宽于已审查的静态范围。
+- 真实升级测试脚本：以 v0.2.0-rc.1 发行包建立新装与升级对照组，验证设置迁移、暂停保留、权限状态与重新授权不自动恢复。
+- 长期运行脚本：30 分钟动态页面模拟（连续插入、虚拟列表复用、SPA 导航、动态模态、多标签页），采样 JS Heap、ScriptDuration、TaskDuration、Observer/Listener 数量与长任务。
+- 新增 E2E：真实 Chromium computedStyle 回归（站点自有标记保持可见、暂停后完整恢复）与登录意图（搜索框、评论框、点击登录、登录表单输入）。
+
+### Changed
+
+- 诊断新增 `resourceCounters`（DOM ledger 记录数、事件监听器数量、Observer 数量）。
+- manifest 审计改为精确校验十一条 origin，与 `src/shared/sites.ts` 同步。
+
+### Testing
+
+- 单元 + 集成、Playwright E2E、生产构建、`audit:manifest`、依赖审计、CI 与 CodeQL 结果见发行验证记录。
+- 升级与长期运行数据见 `docs/testing/upgrade-v0.3.0-rc.2.json`、`docs/testing/soak-v0.3.0-rc.2.json` 与对照记录。
+
 ## [0.3.0-rc.1] - 2026-12-11
 
 安装即增强、规则精度与 DOM 所有权。`manifest.version` 为 `0.3.0`，GitHub Release 标记为 `v0.3.0-rc.1`，因为 P0 平台的匿名人工验收仍未完成。

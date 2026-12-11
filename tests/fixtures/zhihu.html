@@ -7,19 +7,29 @@
       body {
         --site-style: 1;
       }
+      /* 站点为自己的标记提供隐藏样式；引擎样式不得参与 */
+      #site-prehidden[data-wumen-hidden='site'] {
+        display: none;
+      }
     </style>
   </head>
   <body>
+    <header class="SiteHeader">
+      <input id="header-search" type="search" placeholder="搜索" />
+      <button id="header-login" type="button">登录</button>
+    </header>
     <div id="site-owned" data-wumen-hidden="">站点自己的标记</div>
     <div class="Modal-backdrop"></div>
     <div class="signFlowModal" id="login-modal">
       <div class="signFlow">
         <span>登录知乎</span>
-        <p>登录后继续浏览完整内容</p>
+        <input id="login-phone" type="tel" placeholder="手机号" />
+        <input id="login-password" type="password" placeholder="密码" />
       </div>
     </div>
     <div class="signFlowModal" id="site-prehidden" data-wumen-hidden="site">站点预置的隐藏节点</div>
     <div class="Modal-wrapper" id="plain-modal">普通图片或评论对话框</div>
+    <div class="LoginGuide" id="login-banner">登录查看更多精彩内容</div>
     <div class="AppDownloadButton" id="app-download">打开知乎 App</div>
     <div data-ad="true" id="ad-slot">广告位：品牌推广</div>
     <div class="TopstoryItem--advertCard" id="advert-card">广告卡片</div>
