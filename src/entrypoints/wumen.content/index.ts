@@ -9,7 +9,6 @@ import {
 
 export default defineContentScript({
   matches: [...SITE_MATCH_PATTERNS],
-  registration: 'runtime',
   runAt: 'document_start',
   allFrames: false,
   async main(ctx) {

@@ -54,7 +54,7 @@ describe('settings defaults and normalization', () => {
   });
 
   it('returns defaults for missing site entries', () => {
-    const settings: WumenSettings = { schemaVersion: 1, sites: {} };
+    const settings: WumenSettings = { schemaVersion: 2, sites: {} };
     expect(getSiteSettings(settings, 'zhihu')).toEqual(createDefaultSiteSettings());
   });
 });
@@ -63,7 +63,7 @@ describe('settings persistence', () => {
   it('round-trips through storage', async () => {
     const area = createFakeStorage();
     const settings: WumenSettings = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       sites: { zhihu: { enabled: false, features: { ...DEFAULT_FEATURE_FLAGS } } },
     };
     await saveSettings(area, settings);
@@ -97,6 +97,49 @@ describe('settings persistence', () => {
   it('clears stored settings', async () => {
     const area = createFakeStorage();
     await setSiteEnabled(area, 'weibo', true);
+    await clearSettings(area);
+    expect(area.data.size).toBe(0);
+  });
+});
+
+describe('settings migration', () => {
+  it('copies v1 settings forward, preserving opt-out and custom features', async () => {
+    const area = createFakeStorage();
+    area.data.set('wumen.settings.v1', {
+      schemaVersion: 1,
+      sites: {
+        zhihu: { enabled: false, features: { ads: false } },
+        bilibili: { enabled: true },
+      },
+    });
+
+    const settings = await loadSettings(area);
+
+    expect(settings.schemaVersion).toBe(2);
+    expect(settings.sites.zhihu?.enabled).toBe(false);
+    expect(settings.sites.zhihu?.features.ads).toBe(false);
+    expect(settings.sites.zhihu?.features.copy).toBe(true);
+    expect(settings.sites.bilibili?.enabled).toBe(true);
+    expect(area.data.get(STORAGE_KEY)).toEqual(settings);
+    expect(area.data.has('wumen.settings.v1')).toBe(true);
+  });
+
+  it('prefers the v2 key when both exist', async () => {
+    const area = createFakeStorage();
+    area.data.set('wumen.settings.v1', { schemaVersion: 1, sites: { zhihu: { enabled: false } } });
+    area.data.set(STORAGE_KEY, {
+      schemaVersion: 2,
+      sites: { zhihu: { ...createDefaultSiteSettings(), enabled: true } },
+    });
+
+    const settings = await loadSettings(area);
+
+    expect(settings.sites.zhihu?.enabled).toBe(true);
+  });
+
+  it('removes the legacy key too', async () => {
+    const area = createFakeStorage();
+    area.data.set('wumen.settings.v1', { schemaVersion: 1, sites: {} });
     await clearSettings(area);
     expect(area.data.size).toBe(0);
   });

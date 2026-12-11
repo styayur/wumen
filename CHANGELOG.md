@@ -2,6 +2,57 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 的结构，版本号遵循 SemVer。
 
+## [0.3.0-rc.1] - 2026-12-11
+
+安装即增强、规则精度与 DOM 所有权。`manifest.version` 为 `0.3.0`，GitHub Release 标记为 `v0.3.0-rc.1`，因为 P0 平台的匿名人工验收仍未完成。
+
+### Added
+
+- 安装并授权后五个受支持站点自动增强，无需逐站点击；无欢迎页、引导页或页面内浮层。
+- 正式构建改为精确五个站点的静态 `content_scripts` 与 `host_permissions`，并在 CI 中通过 `pnpm audit:manifest` 拒绝 `<all_urls>`、无关权限、测试消息与远程代码。
+- 设置 schema v2（`wumen.settings.v2`），自动迁移 v0.1/v0.2 的暂停状态与自定义功能开关。
+- DOM mutation ledger：记录每条规则写入的属性与样式，只撤销自己仍拥有的修改；站点重新赋值时以站点为准。
+- 规则守卫：`requireAny`、`requireLoginSignal`、`maxMatches`、`protect`、`textPatterns`、`exceptions`、`unlockScroll`。
+- 页面状态诊断：正文检测、登录墙可见性、限制路径与强限制文案；区分运行、暂停、缺权限、平台限制、适配器错误与不支持。
+- 性能诊断：执行次数、选择器扫描数、p50/p95/max 与逐规则耗时。
+- 上游审计：固定 8 个仓库提交，记录实际源文件、方法、许可证、已知问题、采用方式与测试，见 [UPSTREAM_AUDIT.md](docs/research/UPSTREAM_AUDIT.md)。
+- 压力测试脚本（连续插入、虚拟列表复用、属性变化、SPA、动态模态、长视频）与真实公网 smoke 脚本。
+- 新增 E2E：安装即增强、v1→v2 迁移、站点所有权、隐藏节点恢复、双标签页撤销、20 次暂停/恢复、限制页面、Popup 九分组与状态区分。
+
+### Changed
+
+- Popup 主界面只保留 Logo、Wumen、右上角 i、当前站点、真实状态与一个开关；移除大暂停按钮与底部标语。
+- 权限撤销、暂停与重新授权统一走显式停用路径；撤销后重新授权不会自动恢复。
+- 知乎、小红书、Bilibili 的登录遮罩规则增加登录证据与正文/播放器保护，普通图片查看器、评论框与用户主动登录不再被误伤。
+- 小红书复制规则只处理笔记容器内的 `.desc`。
+- 页面级登录模态不再使无关模态被判定为登录遮罩。
+- Bilibili 广告来源标注改为 EasyList China 与 Bilibili-Evolved 固定提交，不再错误归因给 AdGuard。
+- 单元与集成测试改为顺序文件执行，避免 Windows 上并发 jsdom worker 启动超时。
+- E2E `afterAll` 先关闭页面并延长超时，避免浏览器退出挂起导致假失败。
+
+### Fixed
+
+- 微博 `/newlogin` 被误报为 `running` 的假成功。
+- 小红书 `/website-login/error` 网络风险页被误报为 `running`。
+- 站点在增强期间修改类名或隐藏状态时，Wumen 覆盖站点修改的问题。
+- 站点预先使用同 ID 样式节点或同名 `data-wumen-*` 属性时被覆盖或误删的问题。
+- 已隐藏节点变为正常内容后未恢复的问题。
+- 全文档高频扫描与重复样式节点问题；Observer 只关注必要的属性与子节点变化。
+
+### Testing
+
+- 单元 + 集成：88 项通过。
+- Playwright E2E：13 项通过。
+- 生产构建、`audit:manifest`、依赖审计、CodeQL 通过。
+- 性能对比（同一 Windows 环境）：v0.3 连续插入 460ms、虚拟列表 1507ms、属性变化 2940ms、SPA 2143ms、动态模态 3299ms、长视频 406ms；v0.2 对应为 468ms、11287ms（未稳定）、8029ms（未稳定）、2057ms、3295ms、410ms。详细数据见 [性能记录](docs/testing/perf-v0.3.0-rc.1.json)。
+- 真实公网：Bilibili `live: running` 并隐藏 4 个已审查广告标记；知乎、小红书、抖音、微博记录为 `restricted`。人工验收仍为 `not_executed`。
+
+### Notes
+
+- `host_permissions` 只覆盖五个受支持站点；安装时由 Chrome 展示访问提示，用户仍可按站点撤销。
+- E2E 构建预授予权限；正式发行包不包含测试消息或测试专用权限。
+- 未完成 P0 匿名人工验收，因此本版保持 Release Candidate。
+
 ## [0.2.0-rc.1] - 2026-12-10
 
 可靠性与生命周期加固。`manifest.version` 为 `0.2.0`，GitHub Release 标记为 `v0.2.0-rc.1`，因为 P0 平台的匿名人工验收仍未完成。
@@ -39,8 +90,11 @@
 - 外部撤销权限的 E2E 事件由仅存在于 `WUMEN_E2E=1` 构建的消息模拟；正式构建不含该消息。
 - 稳定版 `v0.2.0` 需在 P0 平台完成匿名人工验收后评估。
 
+[0.3.0-rc.1]: https://github.com/styayur/wumen/releases/tag/v0.3.0-rc.1
 [0.2.0-rc.1]: https://github.com/styayur/wumen/releases/tag/v0.2.0-rc.1
 [0.1.0-rc.1]: https://github.com/styayur/wumen/releases/tag/v0.1.0-rc.1
+
+## [0.1.0-rc.1] - 2026-12-10
 
 首个发布候选版本。`manifest.version` 为 `0.1.0`，GitHub Release 标记为 `v0.1.0-rc.1`，因为 P0 平台的匿名人工验收尚未完成。
 

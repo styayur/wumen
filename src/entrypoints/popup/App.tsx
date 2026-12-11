@@ -8,6 +8,7 @@ import {
   PROJECT_URL,
 } from '@/shared/constants';
 import { detectLocale, getMessages } from '@/shared/i18n';
+import { UPSTREAM_REFERENCES } from '@/shared/upstream';
 import type {
   AdapterDiagnostics,
   Confidence,
@@ -25,12 +26,20 @@ import {
   pauseSite,
   readSnapshot,
   requestSiteAccess,
-  revokeSiteAccess,
   updateFeature,
 } from './api';
 
 const messages = getMessages();
 const locale = detectLocale(globalThis.navigator?.language);
+
+type StatusKind =
+  | 'unsupported'
+  | 'permission-missing'
+  | 'paused'
+  | 'running'
+  | 'restricted'
+  | 'adapter-error'
+  | 'not-running';
 
 interface ViewState {
   loading: boolean;
@@ -74,6 +83,78 @@ function confidenceLabel(confidence: Confidence): string {
   }
 }
 
+function deriveStatus(state: ViewState): StatusKind {
+  if (!state.site) {
+    return 'unsupported';
+  }
+  if (!state.granted) {
+    return 'permission-missing';
+  }
+  if (!state.enabled) {
+    return 'paused';
+  }
+  if (!state.diagnostics) {
+    return 'not-running';
+  }
+  if (state.diagnostics.status === 'error') {
+    return 'adapter-error';
+  }
+  if (state.diagnostics.status === 'restricted') {
+    return 'restricted';
+  }
+  if (!state.diagnostics.running) {
+    return 'not-running';
+  }
+  return 'running';
+}
+
+function statusText(kind: StatusKind): string {
+  switch (kind) {
+    case 'unsupported':
+      return messages.unsupported;
+    case 'permission-missing':
+      return messages.statusNeedsPermission;
+    case 'paused':
+      return messages.statusPaused;
+    case 'running':
+      return messages.statusRunning;
+    case 'restricted':
+      return messages.statusRestricted;
+    case 'adapter-error':
+      return messages.statusAdapterError;
+    default:
+      return messages.statusNotRunning;
+  }
+}
+
+function statusHint(kind: StatusKind): string {
+  switch (kind) {
+    case 'restricted':
+      return messages.restrictedHint;
+    case 'adapter-error':
+      return messages.adapterErrorHint;
+    case 'not-running':
+      return messages.browserRestrictedHint;
+    case 'permission-missing':
+      return messages.permissionDenied;
+    default:
+      return '';
+  }
+}
+
+function statusTone(kind: StatusKind): string {
+  if (kind === 'running') {
+    return 'dot dot-on';
+  }
+  if (kind === 'restricted') {
+    return 'dot dot-warn';
+  }
+  if (kind === 'adapter-error') {
+    return 'dot dot-error';
+  }
+  return 'dot';
+}
+
 export function App() {
   const [state, setState] = useState<ViewState>(INITIAL_STATE);
   const [showInfo, setShowInfo] = useState(false);
@@ -99,7 +180,7 @@ export function App() {
     });
   }, [refresh]);
 
-  const handlePrimary = async () => {
+  const handleEnable = async () => {
     const site = state.site;
     if (!site || busy) {
       return;
@@ -160,23 +241,6 @@ export function App() {
     }
   };
 
-  const handleRevoke = async () => {
-    const site = state.site;
-    if (!site) {
-      return;
-    }
-    setBusy(true);
-    try {
-      await revokeSiteAccess(site, state.tabId);
-      setNotice(messages.revokeDone);
-      await refresh();
-    } catch {
-      setNotice(messages.actionFailed);
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const handleClear = async () => {
     try {
       await clearLocalData();
@@ -200,24 +264,9 @@ export function App() {
   };
 
   const site = state.site;
-  const statusText = !site
-    ? ''
-    : !state.granted
-      ? messages.needsPermission
-      : state.enabled
-        ? messages.enabled
-        : messages.paused;
-  const actionLabel = !state.granted
-    ? messages.enable
-    : state.enabled
-      ? messages.pause
-      : messages.resume;
-  const showNotRunning =
-    Boolean(site) &&
-    state.granted &&
-    state.enabled &&
-    state.diagnostics !== null &&
-    !state.diagnostics.running;
+  const status = deriveStatus(state);
+  const hint = statusHint(status);
+  const checked = status !== 'unsupported' && state.granted && state.enabled;
 
   return (
     <div class="app">
@@ -251,40 +300,40 @@ export function App() {
         </main>
       ) : (
         <main class="main">
-          <p class="site-name">{site.name}</p>
+          <div class="site-row">
+            <h1 class="site-name">{site.name}</h1>
+            <button
+              type="button"
+              class={checked ? 'switch switch-on' : 'switch'}
+              role="switch"
+              aria-checked={checked}
+              aria-label={checked ? messages.toggleOff : messages.toggleOn}
+              disabled={busy}
+              onClick={() => {
+                void (checked ? handlePause() : handleEnable());
+              }}
+            >
+              <span class="switch-thumb" aria-hidden="true" />
+            </button>
+          </div>
           <p class="status">
-            <span
-              class={state.granted && state.enabled ? 'dot dot-on' : 'dot'}
-              aria-hidden="true"
-            />
-            {statusText}
+            <span class={statusTone(status)} aria-hidden="true" />
+            {statusText(status)}
           </p>
-          {showNotRunning ? <p class="hint">{messages.notRunning}</p> : null}
-          <button
-            type="button"
-            class={state.granted && state.enabled ? 'primary primary-pause' : 'primary'}
-            disabled={busy}
-            onClick={() => {
-              void (state.granted && state.enabled ? handlePause() : handlePrimary());
-            }}
-          >
-            {actionLabel}
-          </button>
+          {hint ? <p class="hint">{hint}</p> : null}
           {notice ? <p class="notice">{notice}</p> : null}
         </main>
       )}
 
-      <footer class="footer">{messages.footer}</footer>
-
       {showInfo ? (
         <InfoPanel
           state={state}
+          status={status}
           onBack={() => {
             setShowInfo(false);
             setNotice('');
           }}
           onFeature={handleFeature}
-          onRevoke={handleRevoke}
           onClear={handleClear}
           onCopyDiagnostics={handleCopyDiagnostics}
           busy={busy}
@@ -297,11 +346,11 @@ export function App() {
 
 interface InfoPanelProps {
   state: ViewState;
+  status: StatusKind;
   busy: boolean;
   notice: string;
   onBack: () => void;
   onFeature: (feature: FeatureId, enabled: boolean) => void;
-  onRevoke: () => void;
   onClear: () => void;
   onCopyDiagnostics: () => void;
 }
@@ -330,16 +379,7 @@ function InfoPanel(props: InfoPanelProps) {
               label={messages.adapterVersion}
               value={site ? site.adapterVersion : messages.none}
             />
-            <Row
-              label={messages.currentStatus}
-              value={
-                diagnostics
-                  ? diagnostics.running
-                    ? messages.running
-                    : messages.notRunning
-                  : messages.none
-              }
-            />
+            <Row label={messages.currentStatus} value={statusText(props.status)} />
             <Row label={messages.lastRun} value={diagnostics?.lastRunAt ?? messages.none} />
             <Row
               label={messages.capabilities}
@@ -380,14 +420,7 @@ function InfoPanel(props: InfoPanelProps) {
               value={state.granted ? messages.permissionGranted : messages.permissionMissing}
             />
           </div>
-          <p class="body-text">{messages.permissionWhy}</p>
-          <p class="body-text">{messages.permissionWhyNotAll}</p>
-          <p class="body-text">{messages.permissionRevokeHow}</p>
-          {site && state.granted ? (
-            <button type="button" class="secondary" disabled={busy} onClick={props.onRevoke}>
-              {messages.revokePermission}
-            </button>
-          ) : null}
+          <p class="body-text">{messages.permissionManageHow}</p>
         </details>
 
         <details>
@@ -401,6 +434,27 @@ function InfoPanel(props: InfoPanelProps) {
               ))}
             </ul>
           )}
+        </details>
+
+        <details>
+          <summary>{messages.sectionUpstream}</summary>
+          <p class="body-text">{messages.upstreamExplainer}</p>
+          <ul class="upstream">
+            {UPSTREAM_REFERENCES.map((reference) => (
+              <li class="upstream-item" key={reference.name}>
+                <a href={reference.url} target="_blank" rel="noreferrer">
+                  {reference.name}
+                </a>
+                <div class="rule-meta">
+                  {messages.upstreamLicense}: {reference.license} · {messages.upstreamRevision}:{' '}
+                  {reference.revision.slice(0, 10)}
+                </div>
+                <div class="rule-meta">
+                  {locale === 'zh' ? reference.usageZh : reference.usageEn}
+                </div>
+              </li>
+            ))}
+          </ul>
         </details>
 
         <details>
@@ -418,7 +472,11 @@ function InfoPanel(props: InfoPanelProps) {
           <summary>{messages.sectionDiagnostics}</summary>
           {diagnostics ? (
             <div class="rows">
-              <Row label={messages.diagnosticsDetected} value={site ? site.name : messages.no} />
+              <Row label={messages.currentStatus} value={statusText(props.status)} />
+              <Row
+                label={messages.diagnosticsDetected}
+                value={diagnostics.page.contentDetected ? messages.yes : messages.no}
+              />
               <Row
                 label={messages.diagnosticsRunning}
                 value={diagnostics.running ? messages.yes : messages.no}
@@ -428,6 +486,14 @@ function InfoPanel(props: InfoPanelProps) {
                 value={diagnostics.observerActive ? messages.running : messages.no}
               />
               <Row label={messages.diagnosticsErrors} value={String(diagnostics.errors.length)} />
+              <Row
+                label={messages.diagnosticsDegradations}
+                value={String(diagnostics.degradations.length)}
+              />
+              <Row
+                label={messages.diagnosticsPerf}
+                value={`${diagnostics.performance.p50Ms}ms / ${diagnostics.performance.p95Ms}ms`}
+              />
             </div>
           ) : (
             <p class="body-text">{messages.diagnosticsEmpty}</p>
@@ -464,6 +530,12 @@ function InfoPanel(props: InfoPanelProps) {
           </p>
         </details>
 
+        <details>
+          <summary>{messages.sectionChangelog}</summary>
+          <p class="body-text">{messages.releaseNotes}</p>
+          <p class="body-text">{messages.releaseNotesPrev}</p>
+        </details>
+
         {notice ? <p class="notice">{notice}</p> : null}
       </div>
     </section>
@@ -486,6 +558,22 @@ function RuleItem({ rule }: { rule: Rule }) {
       <div class="rule-meta">
         {messages.ruleConfidence}: {confidenceLabel(rule.confidence)} · v{rule.version}
       </div>
+      <div class="rule-meta">
+        {messages.ruleSource}: {rule.source}
+      </div>
+      {rule.guard ? (
+        <div class="rule-meta">
+          {messages.ruleGuard}:{' '}
+          {[
+            rule.guard.requireAny ? `evidence(${rule.guard.requireAny.length})` : null,
+            rule.guard.requireLoginSignal ? 'login-semantics' : null,
+            rule.guard.maxMatches !== undefined ? `max=${rule.guard.maxMatches}` : null,
+            rule.guard.protect ? `protect(${rule.guard.protect.length})` : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </div>
+      ) : null}
       {rule.sideEffects ? (
         <div class="rule-meta">
           {messages.ruleSideEffects}: {rule.sideEffects}

@@ -3,18 +3,19 @@
 **Let the web be content again.**  
 让网页回到内容本身。
 
-Wumen is a local-first Chrome extension that removes login walls, ads and app prompts on supported sites, restores text copying and improves video pages. Every DOM change is reversible: pause Wumen and the original page returns.
+Wumen is a local-first Chrome extension that removes login walls, ads and app prompts on supported sites, restores text copying and improves video pages. Once installed and site access is granted, all five supported sites enhance automatically. Every DOM change is reversible: pause Wumen and the original page returns.
 
-> Current release: `v0.2.0-rc.1` (Release Candidate). The manifest version is `0.2.0`. This release focuses on permission revocation and runtime lifecycle. Anonymous manual acceptance on P0 sites is not complete, so this is not marked Stable.
+> Current release: `v0.3.0-rc.1` (Release Candidate). The manifest version is `0.3.0`. This release focuses on install-time enhancement, rule precision, DOM ownership and performance. Anonymous manual acceptance on P0 sites is not complete, so this is not marked Stable.
 
 ![Popup](docs/testing/screenshots/automated-popup-main.png)
 
-![Info center](docs/testing/screenshots/automated-popup.png)
+![Info center](docs/testing/screenshots/automated-popup-info.png)
 
-> Screenshots come from Playwright E2E runs (340px viewport, test environment). See the [v0.2.0 acceptance record](docs/testing/acceptance-2026-12-10-v0.2.0.md).
+> Screenshots come from Playwright E2E runs (340px viewport, test environment). See the [v0.3.0 acceptance record](docs/testing/acceptance-2026-12-11-v0.3.0.md).
 
 ## What it does
 
+- **Enhance on install**: after install and site access, all five supported sites run automatically with no per-site clicking, welcome page, onboarding or in-page overlay.
 - Removes login overlays and restores page scrolling.
 - Hides clearly labeled ads and filters promoted cards by explicit text.
 - Hides app download and "open in app" prompts.
@@ -40,6 +41,8 @@ Wumen is a local-first Chrome extension that removes login walls, ads and app pr
 | Video experience enhancement    | On      |
 | Recommendation filtering        | Off     |
 
+All five supported sites are enabled by default. Pausing a site persists. Revoking site access, including from Chrome's extension manager, keeps that site paused; re-granting access does not silently re-enable it.
+
 ## Supported sites
 
 | Site        | Priority | Status       | Coverage                                         |
@@ -50,22 +53,27 @@ Wumen is a local-first Chrome extension that removes login walls, ads and app pr
 | Bilibili    | P1       | beta         | Overlays, ads, app prompts, copy, video overlays |
 | Weibo       | P2       | experimental | Overlays, ads, app prompts, copy                 |
 
+Rule scope, selectors, upstream sources and limitations: [Site support](docs/SITE_SUPPORT.md) and [upstream audit](docs/research/UPSTREAM_AUDIT.md).
+
+Acceptance uses four layers: `implementation`, `automated`, `live` and `manual`. Fixture tests count only as `automated`. In the 2026-12-11 anonymous public-network run, only Bilibili reached `live: running`; Zhihu, Xiaohongshu, Douyin and Weibo were blocked by a login page, network-risk page, CAPTCHA and login route respectively. No platform has `manual` acceptance.
+
 ## Permissions
 
-At install time Wumen requests only:
+At install time Wumen requests:
 
 - `storage` — local settings.
-- `scripting` — inject into sites you grant.
+- `scripting` — on-demand re-injection into granted sites.
 - `activeTab` — access the current tab when you click the extension.
+- Host access for exactly five supported sites: `zhihu.com`, `xiaohongshu.com`, `douyin.com`, `bilibili.com`, `weibo.com`.
 
-Site access is optional and per-platform. Wumen never asks for `<all_urls>`. Access is requested only when you click "Enable" on a site and can be revoked from the info center at any time.
+Wumen never asks for `<all_urls>`, `cookies`, `history`, `tabs` or unrelated permissions. A static content script runs at `document_start` on those five sites, so no per-site "Enable" click is needed after install and access approval.
 
-Revoking one site disables enhancement for that site globally and restores every open tab of that site; other sites are unaffected. Revocation from Chrome's extension manager is handled too. After re-granting, you must explicitly enable enhancement again.
+Site access can still be revoked per site in Chrome, or paused with the Popup switch. Revoking one site disables enhancement for that site globally and restores every open tab of that site; other sites are unaffected. After re-granting, you must explicitly enable enhancement again.
 
 ## Privacy
 
 - No server, accounts, analytics or remote code.
-- Settings live only in `chrome.storage.local` under `wumen.settings.v1`.
+- Settings live only in `chrome.storage.local` under `wumen.settings.v2` (v1 is migrated).
 - Diagnostics are generated locally; URLs keep only origin + pathname.
 
 See [Privacy](docs/PRIVACY.md).
@@ -74,11 +82,11 @@ See [Privacy](docs/PRIVACY.md).
 
 ### From a release
 
-1. Download `wumen-0.2.0-rc.1-chrome-mv3.zip` and `SHA256SUMS` from [Releases](https://github.com/styayur/wumen/releases).
+1. Download `wumen-0.3.0-rc.1-chrome-mv3.zip` and `SHA256SUMS` from [Releases](https://github.com/styayur/wumen/releases).
 2. Verify with `sha256sum -c SHA256SUMS`.
 3. Unzip the archive.
 4. Open `chrome://extensions`, enable Developer mode, choose "Load unpacked" and select the unzipped folder.
-5. Open a supported site, click Wumen and choose "Enable".
+5. Allow access to the five supported sites in the install prompt. Open any supported site; Wumen enhances automatically. If access was revoked later, re-authorize and enable it from the Popup.
 
 ### From source
 
@@ -99,6 +107,7 @@ pnpm lint
 pnpm test
 pnpm test:e2e
 pnpm build
+pnpm audit:manifest
 ```
 
 Install Playwright Chromium before running E2E:
@@ -107,24 +116,25 @@ Install Playwright Chromium before running E2E:
 pnpm exec playwright install chromium
 ```
 
-E2E uses a `WUMEN_E2E=1` build that pre-grants host permissions and statically registers the content script, because the native permission prompt cannot be automated. This build is never shipped. See [Testing](docs/TESTING.md).
+E2E uses a `WUMEN_E2E=1` build that pre-grants host permissions, because the native permission prompt cannot be automated. This build is never shipped. See [Testing](docs/TESTING.md).
 
 ## Verification status
 
-| Item                                    | Status                                                                       |
-| --------------------------------------- | ---------------------------------------------------------------------------- |
-| Typecheck / lint / format               | Passing                                                                      |
-| Unit + integration                      | 63 passing                                                                   |
-| Playwright E2E                          | 6 passing (multi-tab revocation, re-injection on resume, 20 pause/resume)    |
-| Production manifest minimal permissions | Passing (no `host_permissions`, no static `content_scripts`, no E2E message) |
-| Real-platform manual acceptance         | Not executed (P0 blocked by login/risk control)                              |
+| Item                                | Status                                                                             |
+| ----------------------------------- | ---------------------------------------------------------------------------------- |
+| Typecheck / lint / format           | Passing                                                                            |
+| Unit + integration                  | 88 passing                                                                         |
+| Playwright E2E                      | 13 passing (install-time enhancement, migration, revocation, ownership, 20 cycles) |
+| Production manifest permission gate | Passing (exactly five sites; no `all_urls`, unrelated permissions or E2E messages) |
+| Real-platform manual acceptance     | Not executed (four sites blocked by login, risk control or CAPTCHA)                |
 
-Acceptance uses four layers: `implementation`, `automated`, `live` and `manual`. Fixture tests count only as `automated`. On the real network, Zhihu returned HTTP 403, Xiaohongshu hit a security restriction, Douyin showed a CAPTCHA and Weibo redirected to login; all are recorded as `blocked`. Bilibili video, search and comment surfaces loaded anonymously with Wumen injected and are recorded as `live: observed`; no platform has `manual` acceptance. Full record: [v0.2.0 acceptance record](docs/testing/acceptance-2026-12-10-v0.2.0.md).
+Live observation: Zhihu redirected to `/signin` with a CAPTCHA; Xiaohongshu redirected to `/website-login/error` with a network-risk message; Douyin showed a CAPTCHA; Weibo redirected to `/newlogin`. All four are recorded as `restricted`, not as success. The Bilibili video page loaded anonymously with Wumen injected and four reviewed ad markers hidden, recorded as `live: running`. Full record: [v0.3.0 acceptance record](docs/testing/acceptance-2026-12-11-v0.3.0.md).
 
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Site support](docs/SITE_SUPPORT.md)
+- [Upstream audit](docs/research/UPSTREAM_AUDIT.md)
 - [Testing](docs/TESTING.md)
 - [Privacy](docs/PRIVACY.md)
 - [Roadmap](docs/ROADMAP.md)
@@ -135,6 +145,6 @@ Acceptance uses four layers: `implementation`, `automated`, `live` and `manual`.
 
 ## License
 
-[AGPL-3.0-only](LICENSE). See [third-party licenses](docs/THIRD_PARTY_LICENSES.md).
+[AGPL-3.0-only](LICENSE). See [third-party licenses](docs/THIRD_PARTY_LICENSES.md) for dependencies, references and converted rule sources.
 
 All platform names and trademarks belong to their respective owners. This project is not affiliated with any platform.

@@ -4,7 +4,9 @@ import type { Rule } from '@/shared/types';
 
 const site = requireSiteById('weibo');
 
-const SOURCE = 'Wumen DOM observation 2026-12; public behavior reference only';
+const SOURCE = 'wumen:observed:2026-12';
+const EASYLIST = 'easylistchina@2cbb483';
+const FEED_SAFE = ['.WB_text', '.detail_wbtext', '.weibo-text', '.Feed'];
 
 export const WEIBO_RULES: readonly Rule[] = Object.freeze([
   {
@@ -14,13 +16,14 @@ export const WEIBO_RULES: readonly Rule[] = Object.freeze([
     description: '隐藏微博登录弹窗与遮罩',
     selector: '#pl_login_form, .login-popup, .layer_login, [class*="loginLayer"]',
     action: 'removeOverlay',
-    confidence: 'medium',
+    confidence: 'high',
     priority: 100,
     enabledByDefault: true,
+    guard: { maxMatches: 5, protect: FEED_SAFE },
     source: SOURCE,
-    version: '0.1.0',
+    version: '0.3.0',
     unlockScroll: true,
-    sideEffects: '无',
+    sideEffects: '用户主动打开的登录窗口会在点击后暂时让行。',
   },
   {
     id: 'weibo-app-download',
@@ -29,27 +32,44 @@ export const WEIBO_RULES: readonly Rule[] = Object.freeze([
     description: '隐藏 App 下载与打开 App 提示',
     selector: '[class*="app-download"], .m-app-download, [class*="openApp"]',
     action: 'hideBanner',
-    confidence: 'high',
+    confidence: 'medium',
     priority: 80,
     enabledByDefault: true,
+    guard: { maxMatches: 10, protect: FEED_SAFE },
     source: SOURCE,
-    version: '0.1.0',
+    version: '0.3.0',
     sideEffects: '无',
   },
   {
     id: 'weibo-ads',
     platform: 'weibo',
     feature: 'ads',
-    description: '隐藏信息流广告卡片',
+    description: '隐藏带明确广告标记的信息流卡片',
     selector: '[action-type="feed_list_ad"], [adid], [mark="ads"], .wb-ad',
-    action: 'filterSponsoredContent',
+    action: 'hide',
     confidence: 'high',
     priority: 70,
     enabledByDefault: true,
-    textPatterns: ['广告', '推广', '赞助'],
+    guard: { maxMatches: 30, protect: FEED_SAFE },
     source: SOURCE,
-    version: '0.1.0',
-    sideEffects: '仅隐藏文本中明确包含推广标识的卡片。',
+    version: '0.3.0',
+    sideEffects: '仅处理站点自身标注为广告的容器，不按正文关键词判断。',
+  },
+  {
+    id: 'weibo-ad-slots',
+    platform: 'weibo',
+    feature: 'ads',
+    description: '隐藏带广告属性或广告类名的信息流与侧栏模块',
+    selector:
+      'div[feedtype="ad"], div[ad-data], .con_ad, .UG_bn_a, .pic_ad, a[action-type="realtimehot_ad"], .wbpro-ad-tag',
+    action: 'hide',
+    confidence: 'high',
+    priority: 72,
+    enabledByDefault: true,
+    guard: { maxMatches: 20, protect: FEED_SAFE },
+    source: EASYLIST,
+    version: '0.3.0',
+    sideEffects: '仅处理站点广告标记；正文与信息流正文容器受保护。',
   },
   {
     id: 'weibo-copy',
@@ -62,7 +82,7 @@ export const WEIBO_RULES: readonly Rule[] = Object.freeze([
     priority: 40,
     enabledByDefault: true,
     source: SOURCE,
-    version: '0.1.0',
+    version: '0.3.0',
     sideEffects: '无',
   },
   {
@@ -76,9 +96,10 @@ export const WEIBO_RULES: readonly Rule[] = Object.freeze([
     priority: 30,
     enabledByDefault: false,
     textPatterns: ['广告', '推广', '赞助'],
+    guard: { maxMatches: 10, protect: FEED_SAFE },
     source: SOURCE,
-    version: '0.1.0',
-    sideEffects: '仅在用户手动开启“推荐内容过滤”后生效。',
+    version: '0.3.0',
+    sideEffects: '仅在用户手动开启“非商业普通推荐内容过滤”后生效。',
   },
 ]);
 

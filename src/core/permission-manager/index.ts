@@ -175,25 +175,23 @@ export async function disableSitesForRemovedOrigins(
 
 /**
  * Repairs state after the browser restarted with a permission removed outside
- * the extension, or after settings changed while no worker was alive.
+ * the extension, or after settings changed while no worker was alive. Only
+ * sites with an explicit enabled record are inspected, so a fresh install is
+ * never touched.
  */
 export async function reconcileSettingsWithPermissions(
   deps: PermissionLifecycleDeps,
 ): Promise<SiteId[]> {
-  let origins: string[];
-  try {
-    origins = (await deps.permissions.getAll()).origins ?? [];
-  } catch {
-    return [];
-  }
-  const granted = new Set(origins);
   const settings = await loadSettings(deps.storage);
-  const revoked = SITE_DEFINITIONS.filter((site) => {
+  const revoked: SiteId[] = [];
+  for (const site of SITE_DEFINITIONS) {
     if (settings.sites[site.id]?.enabled !== true) {
-      return false;
+      continue;
     }
-    return !site.matchPatterns.some((pattern) => granted.has(pattern));
-  }).map((site) => site.id);
+    if (!(await stillGranted(deps.permissions, site))) {
+      revoked.push(site.id);
+    }
+  }
 
   return disableSites(revoked, deps);
 }

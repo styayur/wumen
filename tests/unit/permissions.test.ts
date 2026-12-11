@@ -99,7 +99,7 @@ describe('permission lifecycle', () => {
     const storage = createFakeStorage();
     const features = createDefaultSiteSettings().features;
     await saveSettings(storage, {
-      schemaVersion: 1,
+      schemaVersion: 2,
       sites: { zhihu: { enabled: true, features } },
     });
     const tabs = tabsApi([11, 12, 13]);
@@ -135,7 +135,7 @@ describe('permission lifecycle', () => {
     const storage = createFakeStorage();
     const features = createDefaultSiteSettings().features;
     await saveSettings(storage, {
-      schemaVersion: 1,
+      schemaVersion: 2,
       sites: {
         zhihu: { enabled: true, features },
         bilibili: { enabled: true, features },
@@ -190,7 +190,7 @@ describe('permission lifecycle', () => {
     const storage = createFakeStorage();
     const features = createDefaultSiteSettings().features;
     await saveSettings(storage, {
-      schemaVersion: 1,
+      schemaVersion: 2,
       sites: {
         zhihu: { enabled: true, features },
         xiaohongshu: { enabled: true, features },
@@ -198,7 +198,7 @@ describe('permission lifecycle', () => {
       },
     });
     const permissions = api({
-      getAll: vi.fn().mockResolvedValue({ origins: ['*://*.xiaohongshu.com/*'] }),
+      contains: vi.fn(async ({ origins }) => !origins.includes('*://*.zhihu.com/*')),
     });
     const tabs = tabsApi([4, 5]);
     const deps = lifecycle(permissions, storage, tabs);
@@ -221,7 +221,7 @@ describe('permission lifecycle', () => {
     await setSiteEnabled(storage, 'zhihu', true);
     const tabs = tabsApi([1]);
     const deps = lifecycle(
-      api({ getAll: vi.fn().mockRejectedValue(new Error('no access')) }),
+      api({ contains: vi.fn().mockRejectedValue(new Error('no access')) }),
       storage,
       tabs,
     );

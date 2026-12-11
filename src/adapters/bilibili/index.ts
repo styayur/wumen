@@ -4,24 +4,36 @@ import type { Rule } from '@/shared/types';
 
 const site = requireSiteById('bilibili');
 
-const SOURCE = 'Wumen DOM observation 2026-12; public behavior reference only';
+const SOURCE = 'wumen:observed:2026-12';
+const EASYLIST = 'easylistchina@2cbb483';
+const BILIBILI_EVOLVED = 'bilibili-evolved@5015359';
+const PLAYER_SAFE = [
+  '#bilibili-player',
+  '.bpx-player-container',
+  'video',
+  '.bpx-player-video-area',
+  'bili-comments',
+  '.comment',
+  '.reply-item',
+];
 
 export const BILIBILI_RULES: readonly Rule[] = Object.freeze([
   {
     id: 'bilibili-login-modal',
     platform: 'bilibili',
     feature: 'login-wall',
-    description: '隐藏 Bilibili 登录弹窗、登录提示浮层与遮罩',
+    description: '隐藏 Bilibili 登录弹窗、提示浮层与遮罩',
     selector:
       '.bili-mini-mask, .bili-mini-login, .bili-mini-login-card, .login-panel, .login-panel-popover',
     action: 'removeOverlay',
-    confidence: 'medium',
+    confidence: 'high',
     priority: 100,
     enabledByDefault: true,
+    guard: { maxMatches: 6, protect: PLAYER_SAFE },
     source: SOURCE,
-    version: '0.1.0',
+    version: '0.3.0',
     unlockScroll: true,
-    sideEffects: '无',
+    sideEffects: '播放器、弹幕与评论区不会被隐藏；用户主动登录时暂时让行。',
   },
   {
     id: 'bilibili-app-download',
@@ -34,25 +46,57 @@ export const BILIBILI_RULES: readonly Rule[] = Object.freeze([
     confidence: 'high',
     priority: 80,
     enabledByDefault: true,
+    guard: { maxMatches: 10, protect: PLAYER_SAFE },
     source: SOURCE,
-    version: '0.1.0',
+    version: '0.3.0',
     sideEffects: '无',
   },
   {
     id: 'bilibili-ads',
     platform: 'bilibili',
     feature: 'ads',
-    description: '隐藏广告标识视频卡片与广告横幅',
-    selector:
-      '.ad-report, [class*="ad-report"], .bili-video-card.is-ad, [class*="bili-video-card__info--ad"]',
-    action: 'filterSponsoredContent',
-    confidence: 'medium',
+    description: '隐藏站点明确标注的广告卡片与广告标识',
+    selector: '.ad-report, [class*="ad-report"], .bili-video-card.is-ad',
+    action: 'hide',
+    confidence: 'high',
     priority: 70,
     enabledByDefault: true,
-    textPatterns: ['广告', '推广', '赞助'],
+    guard: { maxMatches: 12, protect: PLAYER_SAFE },
     source: SOURCE,
-    version: '0.1.0',
-    sideEffects: '仅隐藏文本中明确包含推广标识的卡片。',
+    version: '0.3.0',
+    sideEffects: '仅处理带广告标识的容器，不按正文关键词判断。',
+  },
+  {
+    id: 'bilibili-ad-cards',
+    platform: 'bilibili',
+    feature: 'ads',
+    description: '隐藏动态、首页与视频页的广告卡片与推广楼层',
+    selector:
+      '.ad-e1, .ad-f, .adcard-content, .bili-dyn-ads, .video-page-game-card-small, .eva-banner, .gg-floor-module, .index-promote',
+    action: 'hide',
+    confidence: 'high',
+    priority: 72,
+    enabledByDefault: true,
+    guard: { maxMatches: 15, protect: PLAYER_SAFE },
+    source: `${EASYLIST} / ${BILIBILI_EVOLVED}`,
+    version: '0.3.0',
+    sideEffects: '播放器、弹幕与评论区始终受保护。',
+  },
+  {
+    id: 'bilibili-tracked-ad-links',
+    platform: 'bilibili',
+    feature: 'ads',
+    description: '隐藏带第三方广告跟踪地址的运营卡片',
+    selector:
+      '.operate-card[data-target-url*=".miaozhen."], .operate-card[data-target-url*="doubleclick."]',
+    action: 'hide',
+    confidence: 'medium',
+    priority: 66,
+    enabledByDefault: true,
+    guard: { maxMatches: 8, protect: PLAYER_SAFE },
+    source: EASYLIST,
+    version: '0.3.0',
+    sideEffects: '仅匹配明确的第三方广告跟踪域名。',
   },
   {
     id: 'bilibili-copy',
@@ -65,7 +109,7 @@ export const BILIBILI_RULES: readonly Rule[] = Object.freeze([
     priority: 40,
     enabledByDefault: true,
     source: SOURCE,
-    version: '0.1.0',
+    version: '0.3.0',
     sideEffects: '无',
   },
   {
@@ -78,8 +122,9 @@ export const BILIBILI_RULES: readonly Rule[] = Object.freeze([
     confidence: 'medium',
     priority: 50,
     enabledByDefault: true,
+    guard: { maxMatches: 6, protect: PLAYER_SAFE },
     source: SOURCE,
-    version: '0.1.0',
+    version: '0.3.0',
     sideEffects: '不会修改播放器、字幕、弹幕、音量或全屏功能，也不绕过大会员与付费内容。',
   },
   {
@@ -93,9 +138,10 @@ export const BILIBILI_RULES: readonly Rule[] = Object.freeze([
     priority: 30,
     enabledByDefault: false,
     textPatterns: ['广告', '推广', '赞助'],
+    guard: { maxMatches: 10, protect: PLAYER_SAFE },
     source: SOURCE,
-    version: '0.1.0',
-    sideEffects: '仅在用户手动开启“推荐内容过滤”后生效。',
+    version: '0.3.0',
+    sideEffects: '仅在用户手动开启“非商业普通推荐内容过滤”后生效。',
   },
 ]);
 

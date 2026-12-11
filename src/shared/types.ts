@@ -13,6 +13,22 @@ export type RuleAction =
   | 'hideBanner'
   | 'filterSponsoredContent';
 
+/**
+ * Evidence requirements evaluated before a rule may touch the DOM. Rules that
+ * cannot prove their context is present are skipped rather than applied on a
+ * guess; this is the rule-level safety downgrade.
+ */
+export interface RuleGuard {
+  /** Skip the rule unless at least one of these selectors exists in the document. */
+  requireAny?: string[];
+  /** Only hide elements that carry explicit login semantics. */
+  requireLoginSignal?: boolean;
+  /** If the selector matches more elements than this, the rule is considered anomalous and skipped. */
+  maxMatches?: number;
+  /** Never hide an element that matches or contains one of these selectors. */
+  protect?: string[];
+}
+
 export interface Rule {
   id: string;
   platform: SiteId;
@@ -30,6 +46,7 @@ export interface Rule {
   textPatterns?: string[];
   /** Hide the rule's target and also unlock page scrolling. */
   unlockScroll?: boolean;
+  guard?: RuleGuard;
   sideEffects?: string;
 }
 
@@ -48,7 +65,7 @@ export interface SiteSettings {
 }
 
 export interface WumenSettings {
-  schemaVersion: 1;
+  schemaVersion: 2;
   sites: Partial<Record<SiteId, SiteSettings>>;
 }
 
@@ -61,11 +78,48 @@ export interface SiteDefinition {
   status: 'stable' | 'beta' | 'experimental';
   capabilities: readonly FeatureId[];
   homepage: string;
+  /** Selectors that prove the platform rendered real content (not a login-only page). */
+  contentSelectors: readonly string[];
+  /** Selectors used to tell whether a login wall is still visible. */
+  loginSelectors: readonly string[];
 }
 
 export interface RuleRunStat {
   ruleId: string;
   matched: number;
+}
+
+export interface RuleTiming {
+  ruleId: string;
+  runs: number;
+  lastMatched: number;
+  lastMs: number;
+  p50Ms: number;
+  p95Ms: number;
+  maxMs: number;
+}
+
+export interface EnginePerformance {
+  totalRuns: number;
+  selectorScans: number;
+  lastRunMs: number;
+  p50Ms: number;
+  p95Ms: number;
+  maxMs: number;
+  ruleTimings: RuleTiming[];
+}
+
+export interface RuleDegradation {
+  ruleId: string;
+  reason: string;
+}
+
+export type AdapterStatus = 'running' | 'restricted' | 'error';
+
+export interface PageReport {
+  contentDetected: boolean;
+  loginWallVisible: boolean;
+  restrictionSignal: string | null;
 }
 
 export interface AdapterDiagnostics {
@@ -79,6 +133,11 @@ export interface AdapterDiagnostics {
   errors: string[];
   /** Sanitized: origin + pathname only, no query or hash. */
   url: string;
+  status: AdapterStatus;
+  statusReason: string | null;
+  page: PageReport;
+  degradations: RuleDegradation[];
+  performance: EnginePerformance;
 }
 
 export interface PopupSiteState {

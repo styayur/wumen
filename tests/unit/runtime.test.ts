@@ -14,8 +14,8 @@ const ZHIHU_URL = 'https://www.zhihu.com/question/1';
 
 function initialSettings(enabled: boolean): WumenSettings {
   return {
-    schemaVersion: 1,
-    sites: { zhihu: { ...getSiteSettings({ schemaVersion: 1, sites: {} }, 'zhihu'), enabled } },
+    schemaVersion: 2,
+    sites: { zhihu: { ...getSiteSettings({ schemaVersion: 2, sites: {} }, 'zhihu'), enabled } },
   };
 }
 

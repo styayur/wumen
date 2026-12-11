@@ -6,21 +6,21 @@ Wumen 只对经过验证的站点启用规则。状态说明：
 - `beta`：规则可用，仍可能因平台改版失效。
 - `experimental`：规则覆盖有限，优先观察兼容性。
 
-当前所有站点均为 `beta` 或 `experimental`，尚未完成 v0.2.0 的人工验收。
+当前所有站点均为 `beta` 或 `experimental`，尚未完成 v0.3.0 的人工验收。安装并允许五个站点访问后，五个平台默认自动增强，无需逐站点击。
 
 ## 验收状态
 
 平台状态分为四层：`implementation`（代码与规则存在）、`automated`（fixture/单元/集成通过）、`live`（真实公网自动观测）、`manual`（人工验收）。fixture 通过不计入 `live`，自动观测不计入 `manual`。
 
-| 平台     | implementation | automated                     | live                | manual       |
-| -------- | -------------- | ----------------------------- | ------------------- | ------------ |
-| 知乎     | 已实现         | fixture E2E + 集成            | blocked（HTTP 403） | not_executed |
-| 小红书   | 已实现         | fixture E2E + 集成            | blocked（安全限制） | not_executed |
-| 抖音     | 已实现         | 规则目录 + 适配器集成         | blocked（验证码）   | not_executed |
-| Bilibili | 已实现         | 适配器集成 + 真实目标自动观测 | observed            | not_executed |
-| 微博     | 已实现         | 规则目录 + 适配器集成         | blocked（登录跳转） | not_executed |
+| 平台     | implementation | automated                     | live（2026-12-11）                 | manual       |
+| -------- | -------------- | ----------------------------- | ---------------------------------- | ------------ |
+| 知乎     | 已实现         | fixture E2E + 集成            | restricted（跳转 /signin，验证码） | not_executed |
+| 小红书   | 已实现         | fixture E2E + 集成            | restricted（website-login/error）  | not_executed |
+| 抖音     | 已实现         | 规则目录 + 适配器集成         | restricted（验证码）               | not_executed |
+| Bilibili | 已实现         | 适配器集成 + 真实目标自动观测 | running（隐藏 4 个审查广告标记）   | not_executed |
+| 微博     | 已实现         | 规则目录 + 适配器集成         | restricted（/newlogin）            | not_executed |
 
-`blocked` 表示平台主动阻断，`not_executed` 表示未执行，两者不混用。Bilibili 的 `live` 仅覆盖视频详情页、搜索页与评论区的自动观测，不代表人工验收通过。详细记录见 [v0.2.0 验收记录](testing/acceptance-2026-12-10-v0.2.0.md)。
+`restricted` 表示平台主动阻断（登录、验证码、网络风险或限制路由），`not_executed` 表示人工验收未执行，两者不混用。Bilibili 的 `live` 只表示未登录公网页面可访问且 Wumen 已运行，不代表人工验收通过。详细记录见 [v0.3.0 验收记录](testing/acceptance-2026-12-11-v0.3.0.md)。
 
 ## 支持矩阵
 
@@ -34,56 +34,70 @@ Wumen 只对经过验证的站点启用规则。状态说明：
 
 ## 规则范围
 
+规则来源、上游固定提交与许可证见 [上游审计](research/UPSTREAM_AUDIT.md)。所有规则只处理自身写入，站点在增强期间改写元素时以站点为准。
+
 ### 知乎
 
-- 登录弹窗与遮罩：`.signFlowModal`、`.Modal-wrapper`、`.Modal-backdrop`，并恢复页面滚动；`[class*="Viewer"]` 作为例外。
+- 登录弹窗：`.signFlowModal`、`.signFlow-account`、`.signFlow-qrcode`，仅在具备登录语义时处理；用户主动登录时让行。
+- 通用遮罩：`.Modal-backdrop` 仅在 `.signFlowModal` 存在且具备登录证据时处理；`.Modal-wrapper` 需自身或内部有登录语义，`[class*="Viewer"]` 例外。
 - 登录引导横幅：`.LoginGuide`、`.TopstoryContent .LoginBanner`。
-- App 引导：`.AppDownloadButton`、`.MobileAppHeader`、`.OpenInAppButton` 及同类名。
-- 广告：`[data-ad]`、`.Adblock` 及同类名。
-- 推广卡片：类名含 `Advert` / `sponsored` / `Commercial` 且文本包含「广告」「推广」「赞助」「品牌合作」。
-- 正文复制：`.RichText`、`.Post-RichText`、`.AnswerItem .RichText`。
+- App 引导：`.AppDownloadButton`、`.MobileAppHeader .OpenInAppButton` 及同类名。
+- 广告：`[data-ad]`、`.Adblock`、`[data-ad-slot]`、`.QuestionAdBanner`、`.TopstoryItem--advertCard`、`.MHotFeedAd`、`.MBannerAd`、`.Pc-word`、`.Pc-word-new`、`.RelatedReadings-adItem`、`.RichText-Ecommerce`、`.RichText-MCNLinkCardContainer`、`div[data-type="ad"]`。
+- 推广卡片：类名含 `Advert` / `sponsored` / `Commercial` 且文本包含「广告」「推广」「赞助」「品牌合作」；正文与播放器受保护。
+- 正文复制：`.RichText`、`.Post-RichText`。
 
 ### 小红书
 
-- 登录容器与遮罩：`.login-container`、`.login-modal`、`.reds-mask`、`.login-mask` 及同类名。
+- 登录容器：`.login-container`、`.login-modal`；遮罩 `.reds-mask`、`.login-mask` 仅在登录容器存在且具备登录证据时处理。
+- 登录/风控错误页：`/website-login/error` 等路径与「网络存在风险」文案会报告为 `restricted`，不伪装成功。
 - App 提示：`.download-app`、`.open-app`、`.download-btn` 及同类名。
-- 推广笔记：类名含 `sponsored` / `commercial` / `note-ad` 且文本包含推广标识。
-- 正文复制：`.note-content`、`.note-text`、`.desc`。
+- 推广笔记：类名含 `sponsored` / `commercial` / `note-ad` 且文本包含推广标识；笔记正文受保护。
+- 正文复制：`.note-content`、`.note-text`、`.note-detail .desc`、`.note-scroller .desc`；不再处理任意 `.desc`。
 
 ### 抖音
 
-- 登录面板、App 提示、广告与播放器周边 App 浮层。
+- 登录面板：`#login-panel`、`.login-mask`、`[class*="login-panel"]`；播放器与视频信息受保护。
+- 侧栏广告 iframe：`#videoSideBar iframe`。
+- 信息流/搜索广告：`[data-e2e="feed-ad"]`、`[data-e2e="search-ad"]`。
+- App 与视频浮层：`.download-app` / `.open-app` 类名，以及 `[class*="video-app-download"]`、`[class*="app-guide"]`。
 - 不修改视频流、登录状态或平台鉴权。
 
 ### Bilibili
 
-- 迷你登录弹窗、登录提示浮层（`.login-panel-popover`）、App 下载入口、广告卡片。
-- 播放器周边 App 引导浮层。
+- 登录弹窗与迷你登录：`.bili-mini-mask`、`.bili-mini-login`、`.bili-mini-login-card`、`.login-panel`、`.login-panel-popover`。
+- 广告：`.ad-report`、`[class*="ad-report"]`、`.bili-video-card.is-ad`、`.ad-e1`、`.ad-f`、`.adcard-content`、`.bili-dyn-ads`、`.video-page-game-card-small`、`.eva-banner`、`.gg-floor-module`、`.index-promote`。
+- 第三方跟踪运营卡：`.operate-card[data-target-url*=".miaozhen."]`、`.operate-card[data-target-url*="doubleclick."]`。
+- App 下载入口与播放器周边 App 引导浮层。
 - 保留播放器、弹幕、字幕、音量与全屏；不触碰大会员与付费内容。
 - 专栏与视频简介支持复制恢复。
 
 ### 微博
 
-- 登录弹窗、App 提示、广告与正文复制。
+- 登录弹窗：`#pl_login_form`、`.login-popup`、`.layer_login`、`[class*="loginLayer"]`；`/newlogin` 等限制路由优先报告为 `restricted`。
+- 结构化广告：`[action-type="feed_list_ad"]`、`[adid]`、`[mark="ads"]`、`.wb-ad`、`div[feedtype="ad"]`、`div[ad-data]`、`.con_ad`、`.UG_bn_a`、`.pic_ad`、`a[action-type="realtimehot_ad"]`、`.wbpro-ad-tag`。
+- App 提示：`[class*="app-download"]`、`.m-app-download`、`[class*="openApp"]`。
+- 正文复制：`.detail_wbtext`、`.WB_text`、`.weibo-text`；信息流正文受保护。
 - 推荐流过滤默认关闭。
 
 ## 已知限制
 
-- 平台改版会导致选择器失效。规则带有置信度与副作用说明，低置信度规则不会执行。
-- 部分广告由服务端直接返回且没有稳定标识，只能基于明确文案过滤，可能漏过。
+- 平台改版会导致选择器失效。规则带有置信度与副作用说明，低置信度规则不会执行；零命中不视为失败。
+- 部分广告由服务端直接返回且没有稳定标识，只能基于明确标记或文案过滤，可能漏过。
+- 静态过滤列表中的选择器可能被站点复用到正常内容；Wumen 通过登录证据、命中上限与正文/播放器保护降低误伤，但不能覆盖所有页面变体。
 - 登录遮罩移除仅影响前端展示，不能替代服务端鉴权，也不改变账号可访问的内容。
 - 不处理验证码、付费墙、DRM、地区限制或年龄限制。
+- 知乎、小红书、抖音、微博的未登录公网观测被阻断，相关规则只有 fixture 与自动化证据，不能写成真实平台人工通过。
 
 ## 新增站点
 
 新增站点需要：
 
-1. 在 `src/shared/sites.ts` 注册域名与可选的 host 权限范围。
+1. 在 `src/shared/sites.ts` 注册域名与精确 host 权限范围。
 2. 在 `src/shared/types.ts` 增加 `SiteId`。
 3. 在 `src/adapters/` 新建适配器与声明式规则。
 4. 在 `src/adapters/index.ts` 注册。
 5. 添加单元/集成测试与 fixture。
-6. 记录规则来源、置信度与副作用。
-7. 更新本文档与 `CHANGELOG.md`。
+6. 记录规则来源、置信度、上游固定提交与副作用。
+7. 更新本文档、`docs/research/UPSTREAM_AUDIT.md` 与 `CHANGELOG.md`。
 
 不得为新增站点扩大 `<all_urls>` 或追加与功能无关的权限。

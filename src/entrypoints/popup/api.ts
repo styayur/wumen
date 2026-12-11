@@ -109,26 +109,6 @@ export async function pauseSite(site: SiteDefinition, tabId: number | null): Pro
   }
 }
 
-export async function revokeSiteAccess(site: SiteDefinition, tabId: number | null): Promise<void> {
-  await setSiteEnabled(storage, site.id, false);
-  try {
-    await browser.permissions.remove({ origins: [...site.matchPatterns] });
-  } catch {
-    // Permission may already be gone.
-  }
-  if (tabId !== null) {
-    try {
-      await browser.runtime.sendMessage({
-        type: 'wumen:disable-site',
-        siteId: site.id,
-        tabId,
-      });
-    } catch {
-      // Ignore.
-    }
-  }
-}
-
 export async function updateFeature(
   site: SiteDefinition,
   feature: FeatureId,

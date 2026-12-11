@@ -1,7 +1,20 @@
 import { pushError, sanitizeError } from '@/core/diagnostics';
-import type { FeatureFlags, Rule, RuleAction } from '@/shared/types';
+import type {
+  EnginePerformance,
+  FeatureFlags,
+  Rule,
+  RuleAction,
+  RuleDegradation,
+  SiteDefinition,
+} from '@/shared/types';
+import { DomLedger } from './ledger';
+import { EngineMetrics } from './metrics';
 
 const STYLE_ID = 'wumen-style';
+const OWNER_ATTR = 'data-wumen-owner';
+const SCROLL_RULE_ID = 'wumen-scroll-lock';
+const LOGIN_INTENT_MS = 15_000;
+const MAX_DEGRADATIONS = 8;
 
 const BASE_CSS = [
   '[data-wumen-hidden]{display:none !important}',
@@ -18,10 +31,20 @@ const HIDE_ACTIONS: ReadonlySet<RuleAction> = new Set<RuleAction>([
   'filterSponsoredContent',
 ]);
 
+const LOGIN_CLASS = /login|signin|sign-in|passport|signflow|auth/i;
+const LOGIN_TEXT = /登录|登入|注册|扫码|密码|手机号|sign\s?in|log\s?in/i;
+const MASK_CLASS = /mask|backdrop|overlay|shade|cover|layer/i;
+const LOGIN_TRIGGER_TEXT = /登录|登入|注册|扫码|log\s?in|sign\s?in/i;
+const LOGIN_TRIGGER_SELECTOR = 'button, a, [role="button"], [class*="login"], [class*="signin"]';
+const EPHEMERAL_ATTRS = new Set(['class', 'id', 'hidden', 'aria-hidden']);
+
+let instanceCounter = 0;
+
 export interface RuleEngineOptions {
   document: Document;
   rules: readonly Rule[];
   features: FeatureFlags;
+  site?: SiteDefinition;
 }
 
 export interface RuleRunReport {
@@ -33,6 +56,7 @@ export interface ApplyReport {
   applied: number;
   matchedByRule: RuleRunReport[];
   errors: string[];
+  degradations: RuleDegradation[];
 }
 
 interface AppliedEntry {
@@ -45,67 +69,95 @@ function isElement(node: unknown): node is Element {
 }
 
 export class RuleEngine {
+  readonly instanceId: string;
   private readonly doc: Document;
   private readonly rules: readonly Rule[];
   private readonly features: FeatureFlags;
+  private readonly site: SiteDefinition | null;
+  private readonly ledger = new DomLedger();
+  private readonly metrics = new EngineMetrics();
   private readonly applied = new Map<string, AppliedEntry>();
   private readonly errors: string[] = [];
+  private readonly errorSet = new Set<string>();
+  private degradations: RuleDegradation[] = [];
   private styleEl: HTMLStyleElement | null = null;
   private copyCleanup: (() => void) | null = null;
+  private intentCleanup: (() => void) | null = null;
   private copySelector = '';
   private applying = false;
   private disposed = false;
+  private loginIntentUntil = 0;
+  private loginModalPresent: boolean | null = null;
+  private unlockRequested = false;
+  private forceUnlock = false;
 
   constructor(options: RuleEngineOptions) {
     this.doc = options.document;
     this.rules = options.rules;
     this.features = options.features;
+    this.site = options.site ?? null;
+    instanceCounter += 1;
+    this.instanceId = `w${instanceCounter.toString(36)}-${Date.now().toString(36)}`;
   }
 
   isApplying(): boolean {
     return this.applying;
   }
 
+  getInstanceId(): string {
+    return this.instanceId;
+  }
+
+  getOwnedAttributeCount(): number {
+    return this.ledger.ownedAttributes;
+  }
+
   apply(): ApplyReport {
     if (this.disposed) {
-      return { applied: 0, matchedByRule: [], errors: [] };
+      return { applied: 0, matchedByRule: [], errors: [], degradations: [] };
     }
 
+    const startedAt = this.now();
     this.applying = true;
+    this.loginModalPresent = null;
+    this.unlockRequested = false;
+    this.forceUnlock = false;
     let newApplied = 0;
+    const runDegradations: RuleDegradation[] = [];
+
     try {
+      this.ensureIntentListeners();
       this.ensureStyle();
-      this.pruneDetached();
+      this.ledger.pruneDisconnected();
+      this.revalidate();
 
       const activeRules = this.activeRules();
       this.refreshCopyGuard(activeRules);
 
       for (const rule of activeRules) {
-        let elements: Element[];
-        try {
-          elements = Array.from(this.doc.querySelectorAll(rule.selector));
-        } catch (error) {
-          pushError(this.errors, `规则 ${rule.id} 选择器无效: ${sanitizeError(error)}`);
-          continue;
-        }
+        const ruleStartedAt = this.now();
+        const matched = this.applyRule(rule, runDegradations);
+        newApplied += matched;
 
-        for (const element of elements) {
-          if (this.shouldSkip(element, rule)) {
-            continue;
-          }
-          if (this.applyRule(element, rule)) {
-            newApplied += 1;
-          }
+        if (this.unlockRequested && HIDE_ACTIONS.has(rule.action) && rule.unlockScroll) {
+          this.forceUnlock = this.forceUnlock || rule.action === 'removeOverlay';
         }
+        this.metrics.recordRule(rule.id, this.now() - ruleStartedAt, matched);
       }
+
+      this.syncScroll();
     } finally {
       this.applying = false;
     }
+
+    this.degradations = runDegradations.slice(0, MAX_DEGRADATIONS);
+    this.metrics.recordRun(this.now() - startedAt);
 
     return {
       applied: newApplied,
       matchedByRule: this.getRuleStats(),
       errors: [...this.errors],
+      degradations: [...this.degradations],
     };
   }
 
@@ -115,43 +167,22 @@ export class RuleEngine {
     }
     this.disposed = true;
 
-    for (const entry of this.applied.values()) {
-      for (const element of entry.elements) {
-        if (!isElement(element)) {
-          continue;
-        }
-        if (HIDE_ACTIONS.has(entry.rule.action)) {
-          if (element.getAttribute('data-wumen-hidden') === entry.rule.id) {
-            element.removeAttribute('data-wumen-hidden');
-          }
-        } else if (
-          entry.rule.action === 'restoreCopy' ||
-          entry.rule.action === 'restoreSelection' ||
-          entry.rule.action === 'restoreScroll'
-        ) {
-          element.removeAttribute('data-wumen-copy');
-          element.removeAttribute('data-wumen-scroll');
-        }
-      }
-    }
-
-    // Scroll attributes are shared across rules, so clear whatever remains.
-    for (const element of this.doc.querySelectorAll('[data-wumen-scroll]')) {
-      element.removeAttribute('data-wumen-scroll');
-    }
-    for (const element of this.doc.querySelectorAll('[data-wumen-hidden]')) {
-      element.removeAttribute('data-wumen-hidden');
-    }
-    for (const element of this.doc.querySelectorAll('[data-wumen-copy]')) {
-      element.removeAttribute('data-wumen-copy');
-    }
+    this.ledger.releaseAll();
+    this.applied.clear();
 
     this.copyCleanup?.();
     this.copyCleanup = null;
-    this.styleEl?.remove();
+    this.copySelector = '';
+    this.intentCleanup?.();
+    this.intentCleanup = null;
+
+    if (this.styleEl && this.styleEl.getAttribute(OWNER_ATTR) === this.instanceId) {
+      this.styleEl.remove();
+    }
     this.styleEl = null;
-    this.applied.clear();
     this.errors.length = 0;
+    this.errorSet.clear();
+    this.degradations = [];
   }
 
   getRuleStats(): RuleRunReport[] {
@@ -164,39 +195,84 @@ export class RuleEngine {
     return [...this.errors];
   }
 
+  getDegradations(): RuleDegradation[] {
+    return [...this.degradations];
+  }
+
+  getPerformance(): EnginePerformance {
+    return this.metrics.snapshot();
+  }
+
+  private now(): number {
+    return this.doc.defaultView?.performance?.now() ?? Date.now();
+  }
+
   private activeRules(): Rule[] {
     return this.rules
       .filter((rule) => this.features[rule.feature] === true && rule.confidence !== 'low')
       .sort((left, right) => right.priority - left.priority);
   }
 
-  private ensureStyle(): void {
-    const existing = this.doc.getElementById(STYLE_ID);
-    if (existing) {
-      this.styleEl = existing as HTMLStyleElement;
-    } else {
-      const style = this.doc.createElement('style');
-      style.id = STYLE_ID;
-      this.styleEl = style;
-      const parent = this.doc.head ?? this.doc.documentElement;
-      parent.appendChild(style);
+  private applyRule(rule: Rule, degradations: RuleDegradation[]): number {
+    if (!this.guardContextPresent(rule)) {
+      return 0;
     }
-    this.styleEl.textContent = BASE_CSS;
+
+    let elements: Element[];
+    try {
+      this.metrics.countScan();
+      elements = Array.from(this.doc.querySelectorAll(rule.selector));
+    } catch (error) {
+      this.reportError(`规则 ${rule.id} 选择器无效: ${sanitizeError(error)}`);
+      return 0;
+    }
+
+    if (elements.length === 0) {
+      return 0;
+    }
+
+    const maxMatches = rule.guard?.maxMatches;
+    if (maxMatches !== undefined && elements.length > maxMatches) {
+      this.recordDegradation(
+        rule,
+        `命中范围异常（${elements.length} > ${maxMatches}），整条规则跳过`,
+      );
+      degradations.push({
+        ruleId: rule.id,
+        reason: `matched-too-many: ${elements.length} > ${maxMatches}`,
+      });
+      return 0;
+    }
+
+    let applied = 0;
+    for (const element of elements) {
+      if (this.shouldSkip(element, rule)) {
+        continue;
+      }
+      if (this.applyToElement(element, rule)) {
+        applied += 1;
+      }
+    }
+    return applied;
   }
 
-  private pruneDetached(): void {
-    for (const entry of this.applied.values()) {
-      for (const element of entry.elements) {
-        if (!element.isConnected) {
-          entry.elements.delete(element);
+  private guardContextPresent(rule: Rule): boolean {
+    const requireAny = rule.guard?.requireAny;
+    if (!requireAny || requireAny.length === 0) {
+      return true;
+    }
+    for (const selector of requireAny) {
+      try {
+        this.metrics.countScan();
+        if (this.doc.querySelector(selector)) {
+          return true;
         }
+      } catch (error) {
+        this.reportError(`规则 ${rule.id} 证据选择器无效: ${sanitizeError(error)}`);
       }
     }
-    for (const [ruleId, entry] of this.applied) {
-      if (entry.elements.size === 0) {
-        this.applied.delete(ruleId);
-      }
-    }
+    // Evidence is absent: skip silently. A clean page is not a failure.
+    return false;
   }
 
   private shouldSkip(element: Element, rule: Rule): boolean {
@@ -210,8 +286,20 @@ export class RuleEngine {
           return true;
         }
       } catch (error) {
-        pushError(this.errors, `规则 ${rule.id} 例外选择器无效: ${sanitizeError(error)}`);
+        this.reportError(`规则 ${rule.id} 例外选择器无效: ${sanitizeError(error)}`);
       }
+    }
+
+    if (HIDE_ACTIONS.has(rule.action) && this.isProtected(element, rule)) {
+      return true;
+    }
+
+    if (rule.feature === 'login-wall' && (this.hasLoginIntent() || this.hasFocusedInput(element))) {
+      return true;
+    }
+
+    if (rule.guard?.requireLoginSignal && !this.hasLoginEvidence(element)) {
+      return true;
     }
 
     const entry = this.applied.get(rule.id);
@@ -219,30 +307,122 @@ export class RuleEngine {
       return true;
     }
 
-    return element.hasAttribute('data-wumen-hidden') && HIDE_ACTIONS.has(rule.action);
+    if (HIDE_ACTIONS.has(rule.action)) {
+      // Never touch a hidden marker we do not own; it may belong to the site.
+      const owned = this.ledger.owns(element, 'data-wumen-hidden', rule.id);
+      if (element.hasAttribute('data-wumen-hidden') && !owned) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
-  private applyRule(element: Element, rule: Rule): boolean {
+  private isProtected(element: Element, rule: Rule): boolean {
+    if (element.matches('video, audio, canvas')) {
+      return true;
+    }
+    if (element.querySelector('video, audio, canvas')) {
+      return true;
+    }
+
+    const protect = rule.guard?.protect;
+    if (!protect || protect.length === 0) {
+      return false;
+    }
+    const selector = protect.join(',');
+    try {
+      return element.matches(selector) || element.querySelector(selector) !== null;
+    } catch (error) {
+      this.reportError(`规则 ${rule.id} 保护选择器无效: ${sanitizeError(error)}`);
+      return true;
+    }
+  }
+
+  private hasLoginEvidence(element: Element): boolean {
+    if (this.looksLikeLogin(element) || this.containsLoginModal(element)) {
+      return true;
+    }
+    if (this.isMaskLike(element) && this.documentHasLoginModal()) {
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * A generic wrapper is only login evidence when the login dialog is inside
+   * it. A page-wide login modal must not taint unrelated image/comment modals.
+   */
+  private containsLoginModal(element: Element): boolean {
+    if (!this.site) {
+      return false;
+    }
+    return this.site.loginSelectors.some((selector) => {
+      try {
+        return Array.from(element.querySelectorAll(selector)).some((candidate) =>
+          this.looksLikeLogin(candidate),
+        );
+      } catch {
+        return false;
+      }
+    });
+  }
+
+  private looksLikeLogin(element: Element): boolean {
+    const identity = `${element.id} ${element.getAttribute('class') ?? ''}`;
+    if (LOGIN_CLASS.test(identity)) {
+      return true;
+    }
+    const text = (element.textContent ?? '').replace(/\s+/g, ' ').slice(0, 400);
+    return text.length > 1 && LOGIN_TEXT.test(text);
+  }
+
+  private isMaskLike(element: Element): boolean {
+    const identity = `${element.id} ${element.getAttribute('class') ?? ''}`;
+    return MASK_CLASS.test(identity);
+  }
+
+  private documentHasLoginModal(): boolean {
+    if (this.loginModalPresent !== null) {
+      return this.loginModalPresent;
+    }
+    this.loginModalPresent = (this.site?.loginSelectors ?? []).some((selector) => {
+      try {
+        return Array.from(this.doc.querySelectorAll(selector)).some((candidate) =>
+          this.looksLikeLogin(candidate),
+        );
+      } catch {
+        return false;
+      }
+    });
+    return this.loginModalPresent;
+  }
+
+  private hasFocusedInput(element: Element): boolean {
+    const active = this.doc.activeElement;
+    if (!active || active === this.doc.body || !element.contains(active)) {
+      return false;
+    }
+    return (
+      active.tagName === 'INPUT' ||
+      active.tagName === 'TEXTAREA' ||
+      (active as HTMLElement).isContentEditable === true
+    );
+  }
+
+  private hasLoginIntent(): boolean {
+    return this.now() < this.loginIntentUntil;
+  }
+
+  private applyToElement(element: Element, rule: Rule): boolean {
     if (rule.action === 'filterSponsoredContent') {
       const patterns = rule.textPatterns ?? [];
       if (patterns.length > 0) {
         const text = (element.textContent ?? '').toLowerCase();
-        const matched = patterns.some((pattern) => text.includes(pattern.toLowerCase()));
-        if (!matched) {
+        if (!patterns.some((pattern) => text.includes(pattern.toLowerCase()))) {
           return false;
         }
       }
-    }
-
-    if (HIDE_ACTIONS.has(rule.action)) {
-      element.setAttribute('data-wumen-hidden', rule.id);
-      if (rule.action === 'removeOverlay' || rule.unlockScroll) {
-        this.unlockScroll();
-      }
-    } else if (rule.action === 'restoreCopy' || rule.action === 'restoreSelection') {
-      element.setAttribute('data-wumen-copy', '');
-    } else if (rule.action === 'restoreScroll') {
-      this.unlockScroll();
     }
 
     let entry = this.applied.get(rule.id);
@@ -250,17 +430,166 @@ export class RuleEngine {
       entry = { rule, elements: new Set() };
       this.applied.set(rule.id, entry);
     }
+    if (entry.elements.has(element)) {
+      return false;
+    }
+
+    if (HIDE_ACTIONS.has(rule.action)) {
+      const ledgerEntry = this.ledger.write(element, 'data-wumen-hidden', rule.id, rule.id);
+      if (!ledgerEntry) {
+        return false;
+      }
+      if (rule.action === 'removeOverlay' || rule.unlockScroll) {
+        this.unlockRequested = true;
+      }
+    } else if (rule.action === 'restoreCopy' || rule.action === 'restoreSelection') {
+      const ledgerEntry = this.ledger.write(element, 'data-wumen-copy', '', rule.id);
+      if (!ledgerEntry) {
+        return false;
+      }
+    } else if (rule.action === 'restoreScroll') {
+      this.unlockRequested = true;
+      this.forceUnlock = true;
+    }
+
     entry.elements.add(element);
     return true;
   }
 
-  private unlockScroll(): void {
+  private revalidate(): void {
+    for (const [ruleId, entry] of [...this.applied]) {
+      const featureOn = this.features[entry.rule.feature] === true;
+      for (const element of [...entry.elements]) {
+        if (!element.isConnected || !featureOn || !this.elementStillMatches(element, entry.rule)) {
+          this.ledger.releaseElement(element, entry.rule.id);
+          entry.elements.delete(element);
+        }
+      }
+      if (entry.elements.size === 0) {
+        this.applied.delete(ruleId);
+      }
+    }
+  }
+
+  private elementStillMatches(element: Element, rule: Rule): boolean {
+    try {
+      if (!element.matches(rule.selector)) {
+        return false;
+      }
+    } catch {
+      return false;
+    }
+
+    for (const exception of rule.exceptions ?? []) {
+      try {
+        if (element.matches(exception)) {
+          return false;
+        }
+      } catch {
+        return false;
+      }
+    }
+
+    if (HIDE_ACTIONS.has(rule.action) && this.isProtected(element, rule)) {
+      return false;
+    }
+
+    if (rule.feature === 'login-wall' && this.hasLoginIntent()) {
+      return false;
+    }
+
+    if (rule.guard?.requireLoginSignal && !this.hasLoginEvidence(element)) {
+      return false;
+    }
+
+    const patterns = rule.textPatterns ?? [];
+    if (rule.action === 'filterSponsoredContent' && patterns.length > 0) {
+      const text = (element.textContent ?? '').toLowerCase();
+      if (!patterns.some((pattern) => text.includes(pattern.toLowerCase()))) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  private syncScroll(): void {
+    if (this.disposed) {
+      return;
+    }
     const targets = [this.doc.documentElement, this.doc.body].filter(
       (element): element is HTMLElement => Boolean(element),
     );
+
+    const shouldUnlock = this.unlockRequested && (this.forceUnlock || this.scrollState() !== false);
+
     for (const element of targets) {
-      element.setAttribute('data-wumen-scroll', '');
+      if (shouldUnlock) {
+        this.ledger.write(element, 'data-wumen-scroll', '', SCROLL_RULE_ID);
+      } else {
+        this.ledger.release(element, 'data-wumen-scroll', SCROLL_RULE_ID);
+      }
     }
+  }
+
+  /** true = locked, false = known not locked, null = cannot determine. */
+  private scrollState(): boolean | null {
+    const view = this.doc.defaultView;
+    const targets = [this.doc.documentElement, this.doc.body].filter(
+      (element): element is HTMLElement => Boolean(element),
+    );
+    let known = false;
+    for (const element of targets) {
+      const inline = `${element.style?.overflowY ?? ''} ${element.style?.overflow ?? ''}`.trim();
+      if (inline) {
+        known = true;
+        if (inline.includes('hidden') || inline.includes('clip')) {
+          return true;
+        }
+      }
+      if (!view) {
+        continue;
+      }
+      const computed = view.getComputedStyle(element);
+      const value = `${computed.overflowY ?? ''} ${computed.overflow ?? ''}`.trim();
+      if (!value) {
+        continue;
+      }
+      known = true;
+      if (value.includes('hidden') || value.includes('clip')) {
+        return true;
+      }
+    }
+    return known ? false : null;
+  }
+
+  private ensureStyle(): void {
+    if (this.styleEl && this.styleEl.isConnected) {
+      if (this.styleEl.textContent !== BASE_CSS) {
+        this.styleEl.textContent = BASE_CSS;
+      }
+      return;
+    }
+    this.styleEl = null;
+
+    const existing = this.doc.getElementById(STYLE_ID);
+    if (existing && existing.getAttribute(OWNER_ATTR) === this.instanceId) {
+      this.styleEl = existing as HTMLStyleElement;
+      if (this.styleEl.textContent !== BASE_CSS) {
+        this.styleEl.textContent = BASE_CSS;
+      }
+      return;
+    }
+
+    const style = this.doc.createElement('style');
+    style.setAttribute(OWNER_ATTR, this.instanceId);
+    // A foreign node already owns the canonical id: leave it alone and use a
+    // private id so both stylesheets can coexist.
+    style.id = existing ? `${STYLE_ID}-${this.instanceId}` : STYLE_ID;
+    style.textContent = BASE_CSS;
+    const parent = this.doc.head ?? this.doc.documentElement;
+    parent.appendChild(style);
+    this.styleEl = style;
   }
 
   private refreshCopyGuard(rules: Rule[]): void {
@@ -296,7 +625,7 @@ export class RuleEngine {
           event.stopImmediatePropagation();
         }
       } catch {
-        // Invalid selectors are reported during apply and simply ignored here.
+        // Invalid selectors are reported during apply and ignored here.
       }
     };
 
@@ -309,5 +638,71 @@ export class RuleEngine {
         view.removeEventListener(type, handler, true);
       }
     };
+  }
+
+  private ensureIntentListeners(): void {
+    if (this.intentCleanup) {
+      return;
+    }
+    const view = this.doc.defaultView;
+    if (!view) {
+      return;
+    }
+
+    const markIntent = (event: Event): void => {
+      const target = event.target;
+      if (!isElement(target)) {
+        return;
+      }
+      let trigger: Element | null = null;
+      try {
+        trigger = target.closest(LOGIN_TRIGGER_SELECTOR);
+      } catch {
+        trigger = null;
+      }
+      if (!trigger) {
+        return;
+      }
+      const text = (trigger.textContent ?? '').replace(/\s+/g, ' ').slice(0, 40);
+      if (LOGIN_TRIGGER_TEXT.test(text)) {
+        this.loginIntentUntil = this.now() + LOGIN_INTENT_MS;
+      }
+    };
+
+    const markTyping = (event: Event): void => {
+      const target = event.target;
+      if (!isElement(target)) {
+        return;
+      }
+      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') {
+        this.loginIntentUntil = this.now() + LOGIN_INTENT_MS;
+      }
+    };
+
+    view.addEventListener('pointerdown', markIntent, true);
+    view.addEventListener('click', markIntent, true);
+    view.addEventListener('focusin', markTyping, true);
+    this.intentCleanup = () => {
+      view.removeEventListener('pointerdown', markIntent, true);
+      view.removeEventListener('click', markIntent, true);
+      view.removeEventListener('focusin', markTyping, true);
+    };
+  }
+
+  private recordDegradation(rule: Rule, reason: string): void {
+    this.reportError(`规则 ${rule.id} 已跳过: ${reason}`);
+  }
+
+  private reportError(message: string): void {
+    if (this.errorSet.has(message)) {
+      return;
+    }
+    this.errorSet.add(message);
+    pushError(this.errors, message);
+  }
+
+  /** Exposed for tests and the adapter observer filter. */
+  static isEphemeralAttribute(name: string | null): boolean {
+    return name !== null && EPHEMERAL_ATTRS.has(name);
   }
 }

@@ -15,6 +15,9 @@ describe('zhihu adapter', () => {
       <div class="signFlowModal"><div class="signFlow">登录知乎</div></div>
       <div class="AppDownloadButton">打开 App</div>
       <div data-ad="1">广告位</div>
+      <div class="TopstoryItem--advertCard" id="advert-card">广告卡片</div>
+      <div class="Pc-word" id="pc-word">广告词</div>
+      <div class="RichText-MCNLinkCardContainer" id="goods-card">商品推荐</div>
       <div class="sponsored">普通推荐</div>
       <div class="sponsored">广告 · 品牌合作</div>
       <article class="RichText" id="answer"><p>这是回答正文。</p></article>
@@ -30,6 +33,9 @@ describe('zhihu adapter', () => {
       true,
     );
     expect(document.querySelector('[data-ad]')?.hasAttribute('data-wumen-hidden')).toBe(true);
+    expect(document.getElementById('advert-card')?.hasAttribute('data-wumen-hidden')).toBe(true);
+    expect(document.getElementById('pc-word')?.hasAttribute('data-wumen-hidden')).toBe(true);
+    expect(document.getElementById('goods-card')?.hasAttribute('data-wumen-hidden')).toBe(true);
 
     const [ordinary, sponsored] = Array.from(document.querySelectorAll('.sponsored'));
     expect(ordinary?.hasAttribute('data-wumen-hidden')).toBe(false);
@@ -62,6 +68,73 @@ describe('zhihu adapter', () => {
     expect(document.querySelector('.signFlowModal')?.hasAttribute('data-wumen-hidden')).toBe(true);
     expect(document.querySelector('[data-ad]')?.hasAttribute('data-wumen-hidden')).toBe(false);
     expect(document.querySelector('.RichText')?.hasAttribute('data-wumen-copy')).toBe(false);
+    adapter?.dispose();
+  });
+
+  it('leaves ordinary modals and their masks alone', async () => {
+    document.body.innerHTML = `
+      <div class="Modal-backdrop" id="viewer-mask"></div>
+      <div class="Modal-wrapper" id="viewer"><img alt="查看图片" /></div>
+      <article class="RichText">正文</article>
+    `;
+    const adapter = createAdapterForSite('zhihu', envFor('https://www.zhihu.com/question/1'));
+    await adapter?.initialize();
+
+    expect(document.getElementById('viewer')?.hasAttribute('data-wumen-hidden')).toBe(false);
+    expect(document.getElementById('viewer-mask')?.hasAttribute('data-wumen-hidden')).toBe(false);
+
+    const diagnostics = adapter?.getDiagnostics();
+    expect(diagnostics?.status).toBe('running');
+    expect(diagnostics?.page.contentDetected).toBe(true);
+    adapter?.dispose();
+  });
+
+  it('does not let a page-wide login modal taint an unrelated modal', async () => {
+    document.body.innerHTML = `
+      <div class="signFlowModal" id="login">登录知乎</div>
+      <div class="Modal-backdrop"></div>
+      <div class="Modal-wrapper" id="comment-modal">发表评论</div>
+      <article class="RichText">正文</article>
+    `;
+    const adapter = createAdapterForSite('zhihu', envFor('https://www.zhihu.com/question/1'));
+    await adapter?.initialize();
+
+    expect(document.getElementById('login')?.hasAttribute('data-wumen-hidden')).toBe(true);
+    expect(document.getElementById('comment-modal')?.hasAttribute('data-wumen-hidden')).toBe(false);
+    adapter?.dispose();
+  });
+
+  it('hides a generic wrapper only when the login dialog is inside it', async () => {
+    document.body.innerHTML = `
+      <div class="Modal-wrapper" id="login-wrapper">
+        <div class="signFlowModal">登录知乎</div>
+      </div>
+      <article class="RichText">正文</article>
+    `;
+    const adapter = createAdapterForSite('zhihu', envFor('https://www.zhihu.com/question/1'));
+    await adapter?.initialize();
+
+    expect(document.getElementById('login-wrapper')?.hasAttribute('data-wumen-hidden')).toBe(true);
+    adapter?.dispose();
+  });
+
+  it('reports a restricted page instead of a false success', async () => {
+    document.body.innerHTML = '<div class="login-container">安全验证</div><p>请完成验证</p>';
+    const adapter = createAdapterForSite('zhihu', envFor('https://www.zhihu.com/signin'));
+    await adapter?.initialize();
+
+    const diagnostics = adapter?.getDiagnostics();
+    expect(diagnostics?.status).toBe('restricted');
+    expect(diagnostics?.statusReason).toBeTruthy();
+    adapter?.dispose();
+  });
+
+  it('skips a mask whose login modal is absent', async () => {
+    document.body.innerHTML = '<div class="Modal-backdrop" id="mask"></div>';
+    const adapter = createAdapterForSite('zhihu', envFor('https://www.zhihu.com/question/1'));
+    await adapter?.initialize();
+
+    expect(document.getElementById('mask')?.hasAttribute('data-wumen-hidden')).toBe(false);
     adapter?.dispose();
   });
 
@@ -110,6 +183,38 @@ describe('xiaohongshu adapter', () => {
     adapter?.dispose();
     expect(document.querySelector('[data-wumen-hidden]')).toBeNull();
   });
+
+  it('reports the website-login error route as restricted', async () => {
+    document.body.innerHTML = '<div class="login-form">登录</div>';
+    const adapter = createAdapterForSite(
+      'xiaohongshu',
+      envFor(
+        'https://www.xiaohongshu.com/website-login/error?redirectPath=https%3A%2F%2Fwww.xiaohongshu.com%2Fexplore',
+      ),
+    );
+    await adapter?.initialize();
+
+    const diagnostics = adapter?.getDiagnostics();
+    expect(diagnostics?.status).toBe('restricted');
+    expect(diagnostics?.statusReason).toBe('restricted-path');
+    adapter?.dispose();
+  });
+
+  it('does not treat every .desc as note copy', async () => {
+    document.body.innerHTML = `
+      <div class="desc" id="profile-desc">个人简介</div>
+      <div class="note-detail"><div class="desc" id="note-desc">笔记描述</div></div>
+    `;
+    const adapter = createAdapterForSite(
+      'xiaohongshu',
+      envFor('https://www.xiaohongshu.com/explore/abc'),
+    );
+    await adapter?.initialize();
+
+    expect(document.getElementById('profile-desc')?.hasAttribute('data-wumen-copy')).toBe(false);
+    expect(document.getElementById('note-desc')?.hasAttribute('data-wumen-copy')).toBe(true);
+    adapter?.dispose();
+  });
 });
 
 describe('bilibili adapter', () => {
@@ -145,6 +250,80 @@ describe('bilibili adapter', () => {
   });
 });
 
+describe('weibo adapter', () => {
+  it('reports a dedicated login route instead of a false success', async () => {
+    document.body.innerHTML = '<div class="login-form">登录微博</div>';
+    const adapter = createAdapterForSite('weibo', envFor('https://weibo.com/newlogin?url=home'));
+    await adapter?.initialize();
+
+    const diagnostics = adapter?.getDiagnostics();
+    expect(diagnostics?.status).toBe('restricted');
+    expect(diagnostics?.statusReason).toBe('restricted-path');
+    adapter?.dispose();
+  });
+
+  it('hides explicitly marked ad slots and keeps the post text', async () => {
+    document.body.innerHTML = `
+      <div feedtype="ad" id="feed-ad">广告</div>
+      <div ad-data="1" id="ad-data">侧栏广告</div>
+      <div class="UG_bn_a" id="ug">推广</div>
+      <div class="Feed"><div class="WB_text" id="post">普通微博正文</div></div>
+    `;
+    const adapter = createAdapterForSite('weibo', envFor('https://weibo.com/u/1'));
+    await adapter?.initialize();
+
+    expect(document.getElementById('feed-ad')?.hasAttribute('data-wumen-hidden')).toBe(true);
+    expect(document.getElementById('ad-data')?.hasAttribute('data-wumen-hidden')).toBe(true);
+    expect(document.getElementById('ug')?.hasAttribute('data-wumen-hidden')).toBe(true);
+    expect(document.getElementById('post')?.hasAttribute('data-wumen-hidden')).toBe(false);
+    adapter?.dispose();
+  });
+});
+
+describe('bilibili adapter', () => {
+  it('hides reviewed ad cards and tracked operational cards only', async () => {
+    document.body.innerHTML = `
+      <div class="bili-dyn-ads" id="dyn-ad">广告</div>
+      <div class="video-page-game-card-small" id="game-ad">游戏推广</div>
+      <div class="operate-card" data-target-url="https://cm.doubleclick.net/x" id="tracked">推广</div>
+      <div class="operate-card" data-target-url="https://www.bilibili.com/x" id="normal-card">普通运营卡</div>
+      <div id="player"><video id="video"></video><div id="danmaku"></div></div>
+    `;
+    const adapter = createAdapterForSite(
+      'bilibili',
+      envFor('https://www.bilibili.com/video/BV1xx411c7mD'),
+    );
+    await adapter?.initialize();
+
+    expect(document.getElementById('dyn-ad')?.hasAttribute('data-wumen-hidden')).toBe(true);
+    expect(document.getElementById('game-ad')?.hasAttribute('data-wumen-hidden')).toBe(true);
+    expect(document.getElementById('tracked')?.hasAttribute('data-wumen-hidden')).toBe(true);
+    expect(document.getElementById('normal-card')?.hasAttribute('data-wumen-hidden')).toBe(false);
+    expect(document.getElementById('player')?.hasAttribute('data-wumen-hidden')).toBe(false);
+    expect(document.getElementById('video')?.hasAttribute('data-wumen-hidden')).toBe(false);
+    expect(document.getElementById('danmaku')?.hasAttribute('data-wumen-hidden')).toBe(false);
+    adapter?.dispose();
+  });
+});
+
+describe('douyin adapter', () => {
+  it('hides the sidebar ad iframe but keeps the player and video info', async () => {
+    document.body.innerHTML = `
+      <div id="videoSideBar"><iframe id="ad-frame"></iframe></div>
+      <div id="sliderVideo"><video id="video"></video></div>
+      <div data-e2e="video-desc" id="desc">视频描述</div>
+    `;
+    const adapter = createAdapterForSite('douyin', envFor('https://www.douyin.com/video/1'));
+    await adapter?.initialize();
+
+    expect(document.getElementById('ad-frame')?.hasAttribute('data-wumen-hidden')).toBe(true);
+    expect(document.getElementById('sliderVideo')?.hasAttribute('data-wumen-hidden')).toBe(false);
+    expect(document.getElementById('video')?.hasAttribute('data-wumen-hidden')).toBe(false);
+    expect(document.getElementById('desc')?.hasAttribute('data-wumen-hidden')).toBe(false);
+    adapter?.dispose();
+  });
+});
+
 describe('rule catalog', () => {
   it('is consistent for every site', () => {
     for (const siteId of ['zhihu', 'xiaohongshu', 'douyin', 'bilibili', 'weibo'] as const) {
@@ -154,7 +333,7 @@ describe('rule catalog', () => {
       for (const rule of rules) {
         expect(rule.platform).toBe(siteId);
         expect(rule.source.length).toBeGreaterThan(0);
-        expect(rule.version).toBe('0.1.0');
+        expect(rule.version).toBe('0.3.0');
         expect(ids.has(rule.id)).toBe(false);
         ids.add(rule.id);
       }

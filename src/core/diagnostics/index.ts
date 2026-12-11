@@ -39,27 +39,60 @@ export function createEmptyDiagnostics(
     ruleStats: [],
     errors: [],
     url: sanitizeUrl(url),
+    status: 'running',
+    statusReason: null,
+    page: { contentDetected: false, loginWallVisible: false, restrictionSignal: null },
+    degradations: [],
+    performance: {
+      totalRuns: 0,
+      selectorScans: 0,
+      lastRunMs: 0,
+      p50Ms: 0,
+      p95Ms: 0,
+      maxMs: 0,
+      ruleTimings: [],
+    },
   };
 }
 
 export function formatDiagnostics(diagnostics: AdapterDiagnostics): string {
+  const statusLabels: Record<AdapterDiagnostics['status'], string> = {
+    running: '运行中',
+    restricted: '网站仍要求登录或受限',
+    error: '适配器异常',
+  };
   const lines = [
     'Wumen 诊断信息（已脱敏）',
     `站点: ${diagnostics.siteId}`,
     `适配器版本: ${diagnostics.adapterVersion}`,
     `页面: ${diagnostics.url || 'unknown'}`,
+    `状态: ${statusLabels[diagnostics.status]}`,
+    diagnostics.statusReason ? `状态原因: ${diagnostics.statusReason}` : null,
     `运行中: ${diagnostics.running ? '是' : '否'}`,
     `MutationObserver: ${diagnostics.observerActive ? '运行中' : '未运行'}`,
     `执行次数: ${diagnostics.applyCount}`,
     `最近执行: ${diagnostics.lastRunAt ?? '无'}`,
+    `正文识别: ${diagnostics.page.contentDetected ? '是' : '否'} · 登录层可见: ${
+      diagnostics.page.loginWallVisible ? '是' : '否'
+    }`,
+    `规则耗时 p50/p95: ${diagnostics.performance.p50Ms}ms / ${diagnostics.performance.p95Ms}ms`,
     '规则命中:',
-  ];
+  ].filter((line): line is string => line !== null);
 
   if (diagnostics.ruleStats.length === 0) {
     lines.push('  无');
   } else {
     for (const stat of diagnostics.ruleStats) {
       lines.push(`  ${stat.ruleId}: ${stat.matched}`);
+    }
+  }
+
+  lines.push('安全降级:');
+  if (diagnostics.degradations.length === 0) {
+    lines.push('  无');
+  } else {
+    for (const item of diagnostics.degradations) {
+      lines.push(`  ${item.ruleId}: ${item.reason}`);
     }
   }
 

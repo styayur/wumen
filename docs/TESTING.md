@@ -7,9 +7,12 @@ pnpm install
 pnpm typecheck
 pnpm lint
 pnpm format:check
-pnpm test        # 单元 + 集成（Vitest + jsdom）
-pnpm build       # 正式构建
-pnpm test:e2e    # E2E（会先执行 E2E 构建，再运行 Playwright）
+pnpm test           # 单元 + 集成（Vitest + jsdom）
+pnpm build          # 正式构建
+pnpm audit:manifest # 发行清单权限门禁
+pnpm test:e2e       # E2E（会先执行 E2E 构建，再运行 Playwright）
+node scripts/perf-stress.mjs --extension=.output/chrome-mv3 --label=v0.3.0-rc.1 --out=docs/testing/perf-v0.3.0-rc.1.json
+node scripts/live-smoke.mjs --extension=.output/chrome-mv3 --out=docs/testing/live-smoke.json --screenshots=docs/testing/screenshots
 ```
 
 E2E 首次运行前需要安装浏览器：
@@ -36,53 +39,71 @@ pnpm exec playwright install chromium
 ### 单元测试（Vitest）
 
 - 站点识别：域名、子域名、伪域名、非 http(s) 协议。
-- 设置：默认值、归一化、持久化、单站点与单功能更新。
+- 设置：默认值、归一化、v1→v2 迁移、暂停状态保留、单站点与单功能更新。
 - 权限：只请求目标站点 origins、API 异常回退、授权列表映射。
 - 权限生命周期：外部撤销、跨平台隔离、显式停用、部分权限保留、API 异常保护、启动修复、未配置站点不写入。
 - ContentRuntime：storage/message/window/Navigation 监听器成对注册与移除、重复 start、WXT 上下文失效、SPA 离开与返回、25 次暂停/恢复。
 - 诊断：URL 脱敏、错误截断、错误上限、格式化。
 - 规则引擎：隐藏、例外、置信度、功能开关、文本匹配、优先级、复制恢复、撤销。
+- DOM 所有权：站点改写属性、站点同 ID 样式、预先存在的 `data-wumen-*`、节点断开与重新插入、隐藏节点恢复正常。
 - 适配器基类：域名匹配、初始化、动态内容、重复初始化、销毁。
 
 ### 集成测试（Vitest + jsdom）
 
-- 知乎：登录弹窗、遮罩、App 引导、广告、推广卡片、正文复制与导航保留。
-- 小红书：登录容器、遮罩、下载提示、笔记正文。
-- Bilibili：登录弹窗、App 引导，播放器与弹幕不受影响。
+- 知乎：登录弹窗、遮罩、普通模态保护、页面级登录框隔离、App 引导、广告、推广卡片、正文复制、导航保留。
+- 小红书：登录容器、遮罩、App 提示、笔记正文、限定 `.desc`、`website-login/error` 限制路由。
+- 抖音：侧栏广告 iframe、播放器与视频信息保留。
+- Bilibili：登录弹窗、App 引导、广告卡片、跟踪运营卡、播放器/弹幕/评论保留。
+- 微博：结构化广告字段、正文保护、`/newlogin` 限制路由。
 - 延迟渲染：初始化后插入的遮罩仍会被处理。
 - 规则目录一致性：每个站点规则 ID 唯一、平台匹配、来源与版本完整。
 
+当前单元 + 集成共 **88 项通过**。Vitest 使用顺序文件执行（`fileParallelism: false`），避免 Windows 上并发 jsdom worker 启动超时；每个文件仍保持独立环境。
+
 ### E2E（Playwright）
 
-E2E 使用 `WUMEN_E2E=1` 构建：
+E2E 使用 `WUMEN_E2E=1` 构建。构建仍包含正式的五站点静态内容脚本与 host 权限，额外编译 `wumen:e2e-simulate-permission-removal` 消息；正式构建不包含该消息。原生权限弹窗无法被 Playwright 自动化，因此外部撤销用该测试消息触发与生产相同的停用路径。
 
-- 预授予五个站点的 `host_permissions`。
-- 静态注册 `content-scripts/wumen.js`。
+E2E 覆盖（13 项）：
 
-这是因为 Chromium 原生 `permissions.request` 弹窗无法被 Playwright 自动化。该构建**仅用于测试与验收**，正式构建不包含这些字段，测试文档与构建脚本均明确区分。
+1. 全新安装、无 Popup/欢迎页：知乎自动增强，登录遮罩、广告、App 提示被隐藏，普通推广内容保留，复制恢复，诊断为运行且 URL 脱敏。
+2. 小红书默认自动增强，只隐藏自身登录遮罩。
+3. 暂停后重新加载仍保持暂停。
+4. v1 设置迁移到 v2，保留暂停与自定义功能开关。
+5. 站点预先存在的同名属性、同 ID 样式与后续属性改写不会被覆盖。
+6. 已隐藏节点变为正常内容后恢复。
+7. 双标签页撤销知乎：所有知乎标签页恢复，小红书继续运行；重载不自动增强，手动重新启用后恢复。
+8. 连续 20 次暂停/恢复后仍只有一份自有样式，页面可完全恢复并再次生效。
+9. Bilibili 保留播放器、弹幕与正文，隐藏已审查广告标记。
+10. 登录/安全限制页报告 `restricted`，Popup 显示限制提示，而非虚假成功。
+11. 不支持的 `example.com` 不注入内容脚本。
+12. Popup 主界面最小化：无大暂停按钮、无底部标语；i 信息中心九个分组；功能开关与暂停/恢复。
+13. Popup 区分缺权限、暂停、未运行、适配器错误与不支持状态。
 
-E2E 覆盖：
+E2E 使用 `context.route` 将真实域名映射到 `tests/fixtures` 中的静态页面。它验证扩展行为，不代表真实平台页面已被人工验收。
 
-- 扩展加载与 Service Worker 启动。
-- 知乎页面自动应用规则、动态插入遮罩、诊断消息与 URL 脱敏。
-- 通过 `chrome.storage` 暂停站点后，页面实时恢复原状。
-- 经 Popup 相同的后台消息路径暂停后，内容脚本被 dispose；重新启用时后台重新注入，只保留一个运行时与一份样式。
-- 连续 20 次暂停/恢复后仍只有一份样式、暂停完全恢复、恢复再次生效。
-- 双知乎标签页 + 一个小红书标签页：撤销知乎后两个知乎标签页全部恢复，小红书继续运行；重新加载不自动增强，手动启用后恢复。
-- 小红书页面自动应用规则。
-- Popup 宽度 340px、主界面与 i 信息中心七个分组、返回按钮、撤销权限后持久化停用。
+### 性能与压力
 
-E2E 使用 `context.route` 将真实域名映射到 `tests/fixtures` 中的静态页面。它验证的是扩展行为，不代表真实平台页面已被自动验收。
+`scripts/perf-stress.mjs` 使用正式扩展与 CDP 指标，覆盖：
 
-E2E 构建预授予站点权限，无法真实调用 `permissions.remove`。外部撤销的 E2E 用例通过仅存在于 `WUMEN_E2E=1` 构建的消息触发与生产相同的停用路径；该消息在正式构建中不存在（CI 检查打包结果不含该字符串）。权限 origins 过滤与错误保护由单元测试覆盖。
+- 连续插入干扰节点。
+- 虚拟列表复用。
+- 属性/类名高频变化。
+- SPA 路由切换。
+- 动态模态反复出现。
+- 长视频播放器周边节点变化。
+
+记录：规则执行次数、选择器扫描数、p50/p95/max、长任务、脚本/任务耗时与堆内存趋势。结果写入 `docs/testing/perf-v0.3.0-rc.1.json`；v0.2 基线在 `docs/testing/perf-v0.2.0-rc.1.json`。所有数字来自实际运行，不做事后估算。
 
 ### 真实平台验收
 
-必须在全新浏览器配置、未登录状态下人工执行，并单独记录。步骤：
+`scripts/live-smoke.mjs` 使用全新持久化配置、未登录状态、正式构建，依次访问五个平台并记录 HTTP 状态、最终 URL、是否注入、隐藏标记数、自有样式、限制信号、诊断与截图。
+
+必须在未登录状态下人工执行，并单独记录：
 
 1. 使用干净 Chromium 配置安装发行 ZIP 或加载 `.output/chrome-mv3`。
 2. 不登录任何账号，访问平台首页与至少一篇内容页。
-3. 在 Popup 中授权并开启增强。
+3. 确认安装授权后自动增强，无需逐站点点击。
 4. 检查登录遮罩、广告、App 提示、正文可读性与复制。
 5. 暂停增强，确认页面恢复。
 6. 记录截图、页面 URL（去除敏感 query）与结果。
@@ -91,19 +112,24 @@ E2E 构建预授予站点权限，无法真实调用 `permissions.remove`。外�
 
 - `implementation`：代码与规则已实现。
 - `automated`：单元、集成或 fixture E2E 通过，不代表真实平台通过。
-- `live`：全新未登录配置自然访问真实公网；细分为 `observed`、`blocked`、`unreachable`、`failed`。
+- `live`：全新未登录配置自然访问真实公网；细分为 `running`、`restricted`、`unreachable`、`failed`。
 - `manual`：人工在真实平台完成验收；未执行时记为 `not_executed`。
 
-`blocked` 表示平台返回登录、验证码、安全限制或访问拒绝（如 HTTP 403），`not_executed` 表示尚未执行，二者不得合并。fixture E2E 通过只计入 `automated`。不得使用已登录的个人浏览器状态证明免登录有效。
+`blocked`/`restricted` 表示平台返回登录、验证码、安全限制或访问拒绝，`not_executed` 表示尚未执行，二者不得合并。fixture E2E 通过只计入 `automated`。不得使用已登录的个人浏览器状态证明免登录有效。
+
+2026-12-11 的结果：Bilibili 为 `live: running`；知乎、小红书、抖音、微博为 `live: restricted`。全部平台 `manual: not_executed`。
 
 ## 证据
 
 - 自动化 E2E 截图：`docs/testing/screenshots/automated-*.png`
-- 真实平台验收记录：`docs/testing/acceptance-*.md`
+- 真实公网截图：`docs/testing/screenshots/live-*.png`
+- 验收记录：`docs/testing/acceptance-*.md`
+- 性能 JSON：`docs/testing/perf-*.json`
+- 公网 smoke JSON：`docs/testing/live-smoke-*.json`
 - CI 运行结果：GitHub Actions 的 `CI` 与 `CodeQL` 工作流
 
 ## CI
 
-`.github/workflows/ci.yml` 包含 lint、format、typecheck、单元/集成、正式构建、E2E 与依赖审计；`.github/workflows/codeql.yml` 运行 CodeQL。
+`.github/workflows/ci.yml` 包含 lint、format、typecheck、单元/集成、正式构建、`audit:manifest`、E2E 与依赖审计；`.github/workflows/codeql.yml` 运行 CodeQL。
 
 E2E 在 Linux 无头 Chromium 中运行，使用 Playwright 的 Chromium 通道。真实平台验收不进入 CI，也不能由 CI 结果替代。

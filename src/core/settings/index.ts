@@ -1,6 +1,7 @@
 import {
   DEFAULT_FEATURE_FLAGS,
   FEATURE_ORDER,
+  LEGACY_STORAGE_KEYS,
   SETTINGS_SCHEMA_VERSION,
   STORAGE_KEY,
 } from '@/shared/constants';
@@ -46,6 +47,11 @@ export function normalizeSiteSettings(raw: unknown): SiteSettings {
   };
 }
 
+/**
+ * Reads schema 1 (v0.1/v0.2) and schema 2 data into the current shape. Explicit
+ * `enabled: false` records survive migration, so paused or permission-revoked
+ * sites never silently re-enable. Unknown sites are dropped.
+ */
 export function normalizeSettings(raw: unknown): WumenSettings {
   const settings: WumenSettings = { schemaVersion: SETTINGS_SCHEMA_VERSION, sites: {} };
   if (!raw || typeof raw !== 'object') {
@@ -68,13 +74,39 @@ export function getSiteSettings(settings: WumenSettings, siteId: SiteId): SiteSe
   return settings.sites[siteId] ?? createDefaultSiteSettings();
 }
 
+function hasLegacySettings(raw: Record<string, unknown>): string | null {
+  for (const key of LEGACY_STORAGE_KEYS) {
+    if (raw[key] !== undefined) {
+      return key;
+    }
+  }
+  return null;
+}
+
+/**
+ * Loads current settings, falling back to the v0.1/v0.2 key. A legacy record is
+ * normalized and copied to the current key so later reads see one source of
+ * truth; the legacy key itself is left untouched to keep rollback safe.
+ */
 export async function loadSettings(area: StorageAreaLike): Promise<WumenSettings> {
-  const raw = await area.get(STORAGE_KEY);
-  return normalizeSettings(raw[STORAGE_KEY]);
+  const raw = await area.get([STORAGE_KEY, ...LEGACY_STORAGE_KEYS]);
+  const current = raw[STORAGE_KEY];
+  if (current !== undefined) {
+    return normalizeSettings(current);
+  }
+
+  const legacyKey = hasLegacySettings(raw);
+  if (legacyKey === null) {
+    return normalizeSettings(undefined);
+  }
+
+  const migrated = normalizeSettings(raw[legacyKey]);
+  await area.set({ [STORAGE_KEY]: migrated });
+  return migrated;
 }
 
 export async function saveSettings(area: StorageAreaLike, settings: WumenSettings): Promise<void> {
-  await area.set({ [STORAGE_KEY]: settings });
+  await area.set({ [STORAGE_KEY]: { ...settings, schemaVersion: SETTINGS_SCHEMA_VERSION } });
 }
 
 export async function setSiteEnabled(
@@ -106,5 +138,5 @@ export async function setFeatureEnabled(
 }
 
 export async function clearSettings(area: StorageAreaLike): Promise<void> {
-  await area.remove(STORAGE_KEY);
+  await area.remove([STORAGE_KEY, ...LEGACY_STORAGE_KEYS]);
 }

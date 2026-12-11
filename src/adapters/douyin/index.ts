@@ -4,7 +4,15 @@ import type { Rule } from '@/shared/types';
 
 const site = requireSiteById('douyin');
 
-const SOURCE = 'Wumen DOM observation 2026-12; public behavior reference only';
+const SOURCE = 'wumen:observed:2026-12';
+const EASYLIST = 'easylistchina@2cbb483';
+const PLAYER_SAFE = [
+  '#sliderVideo',
+  '[data-e2e="feed-active-video"]',
+  '[data-e2e="video-desc"]',
+  'video',
+  '.video-player',
+];
 
 export const DOUYIN_RULES: readonly Rule[] = Object.freeze([
   {
@@ -12,45 +20,61 @@ export const DOUYIN_RULES: readonly Rule[] = Object.freeze([
     platform: 'douyin',
     feature: 'login-wall',
     description: '隐藏抖音登录面板与遮罩',
-    selector: '#login-panel, .login-mask, [class*="login-panel"], [class*="LoginPanel"]',
+    selector: '#login-panel, .login-mask, [class*="login-panel"]',
     action: 'removeOverlay',
-    confidence: 'medium',
+    confidence: 'high',
     priority: 100,
     enabledByDefault: true,
+    guard: { maxMatches: 6, protect: PLAYER_SAFE },
     source: SOURCE,
-    version: '0.1.0',
+    version: '0.3.0',
     unlockScroll: true,
-    sideEffects: '无',
+    sideEffects: '播放器与视频信息不会被隐藏；用户主动登录时暂时让行。',
   },
   {
     id: 'douyin-app-download',
     platform: 'douyin',
     feature: 'app-prompt',
-    description: '隐藏下载 App 提示',
+    description: '隐藏下载 App 与打开 App 提示',
     selector: '[class*="download-app"], [class*="app-download"], [class*="open-app"]',
     action: 'hideBanner',
-    confidence: 'high',
+    confidence: 'medium',
     priority: 80,
     enabledByDefault: true,
+    guard: { maxMatches: 10, protect: PLAYER_SAFE },
     source: SOURCE,
-    version: '0.1.0',
+    version: '0.3.0',
     sideEffects: '无',
   },
   {
     id: 'douyin-ads',
     platform: 'douyin',
     feature: 'ads',
-    description: '隐藏信息流与搜索中的广告卡片',
-    selector:
-      '[data-e2e="feed-ad"], [data-e2e="search-ad"], [class*="ad-card"], [class*="ad-banner"]',
-    action: 'filterSponsoredContent',
-    confidence: 'medium',
+    description: '隐藏带明确广告标记的信息流与搜索结果',
+    selector: '[data-e2e="feed-ad"], [data-e2e="search-ad"]',
+    action: 'hide',
+    confidence: 'high',
     priority: 70,
     enabledByDefault: true,
-    textPatterns: ['广告', '推广', '赞助'],
+    guard: { maxMatches: 12, protect: PLAYER_SAFE },
     source: SOURCE,
-    version: '0.1.0',
-    sideEffects: '仅隐藏文本中明确包含推广标识的卡片。',
+    version: '0.3.0',
+    sideEffects: '仅处理站点自身标注为广告的容器，不按正文关键词判断。',
+  },
+  {
+    id: 'douyin-sidebar-ad-frame',
+    platform: 'douyin',
+    feature: 'ads',
+    description: '隐藏视频侧栏的第三方广告 iframe',
+    selector: '#videoSideBar iframe',
+    action: 'hide',
+    confidence: 'medium',
+    priority: 68,
+    enabledByDefault: true,
+    guard: { maxMatches: 4, protect: PLAYER_SAFE },
+    source: EASYLIST,
+    version: '0.3.0',
+    sideEffects: '仅处理侧栏 iframe，不触碰播放器与视频信息。',
   },
   {
     id: 'douyin-video-app-overlay',
@@ -62,8 +86,9 @@ export const DOUYIN_RULES: readonly Rule[] = Object.freeze([
     confidence: 'medium',
     priority: 60,
     enabledByDefault: true,
+    guard: { maxMatches: 6, protect: PLAYER_SAFE },
     source: SOURCE,
-    version: '0.1.0',
+    version: '0.3.0',
     sideEffects: '不会修改播放器控件、字幕或音量。',
   },
   {
@@ -77,9 +102,10 @@ export const DOUYIN_RULES: readonly Rule[] = Object.freeze([
     priority: 30,
     enabledByDefault: false,
     textPatterns: ['广告', '推广', '赞助'],
+    guard: { maxMatches: 10, protect: PLAYER_SAFE },
     source: SOURCE,
-    version: '0.1.0',
-    sideEffects: '仅在用户手动开启“推荐内容过滤”后生效。',
+    version: '0.3.0',
+    sideEffects: '仅在用户手动开启“非商业普通推荐内容过滤”后生效。',
   },
 ]);
 

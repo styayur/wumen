@@ -54,16 +54,28 @@ SOFTWARE.
 
 完整依赖树与版本见 `pnpm-lock.yaml`。
 
-## 参考项目
+## 参考项目与规则来源
 
-规则来自公开页面行为观察，未复制第三方代码。参考项目与其许可证见 [REFERENCES.md](REFERENCES.md)。
+Wumen 未复制下列项目的源代码。部分规则选择器转换自公开过滤列表；它们在 `src/adapters/*/index.ts` 的 `source` 字段中保留固定快照标识。
 
-- WhiteSevs/TamperMonkeyScript（GPL-3.0）
-- Bilibili-Evolved（MIT + 附加分发限制）
-- XIU2/UserScript（GPL-3.0）
-- uBlock Origin（GPL-3.0）
+| 项目                         | 许可证                                  | 固定提交     | 使用方式                                                 |
+| ---------------------------- | --------------------------------------- | ------------ | -------------------------------------------------------- |
+| WhiteSevs/TamperMonkeyScript | GPL-3.0                                 | `d72ea4b6ad` | 设计参考：脚本生命周期与组件拆分；未复制代码             |
+| Bilibili-Evolved             | MIT + 附加分发限制                      | `5015359f58` | 选择器转换 + 行为参考；未复制代码或资源                  |
+| XIU2/UserScript              | GPL-3.0                                 | `8ef9d3eb59` | 行为参考：知乎登录弹窗检测；未复制代码                   |
+| tiansh/yawf                  | 未声明许可证                            | `4a179d8d37` | 仅行为参考：结构化广告字段；未复制代码、选择器或规则文本 |
+| AdguardTeam/AdguardFilters   | GPL-3.0                                 | `e842564e47` | 规则参考：中文站点明确广告选择器                         |
+| uBlockOrigin/uAssets         | GPL-3.0                                 | `686a39b991` | 固定快照审查；未转换条目                                 |
+| gorhill/uBlock               | GPL-3.0                                 | `25949b66a4` | 设计参考：元素隐藏与 DOM 观察；未复制代码                |
+| easylist/easylistchina       | CC BY-SA 3.0 / GPL-3.0（EasyList 条款） | `2cbb483c24` | 规则参考：五个平台的少量明确广告选择器                   |
 
-若未来直接复用上述项目的代码或资源，必须在合并前完成许可证兼容性审查，并更新本文件。
+### 规则数据的许可说明
+
+- 从 EasyList China 转换的少量选择器保留来源标识。EasyList 项目条款为 CC BY-SA 3.0 或 GPL-3.0；相关规则数据不宣称为 Wumen 原创。
+- AdGuard、uBlock Origin、uAssets、XIU2、WhiteSevs 为 GPL-3.0。Wumen 为 AGPL-3.0-only；项目未包含这些上游的源代码。
+- Bilibili-Evolved 的 MIT 许可附带再分发限制。Wumen 未复制其代码或资源；若未来复用，必须重新审查。
+- yawf 无许可证，因此不复制任何代码或规则文本，只做行为研究。
+- 完整审计与源文件位置见 [docs/research/UPSTREAM_AUDIT.md](research/UPSTREAM_AUDIT.md)。
 
 ## 平台商标
 

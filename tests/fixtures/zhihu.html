@@ -3,19 +3,30 @@
   <head>
     <meta charset="utf-8" />
     <title>知乎 - 有问题就会有答案</title>
+    <style id="wumen-style">
+      body {
+        --site-style: 1;
+      }
+    </style>
   </head>
   <body>
+    <div id="site-owned" data-wumen-hidden="">站点自己的标记</div>
     <div class="Modal-backdrop"></div>
-    <div class="signFlowModal">
+    <div class="signFlowModal" id="login-modal">
       <div class="signFlow">
         <span>登录知乎</span>
         <p>登录后继续浏览完整内容</p>
       </div>
     </div>
-    <div class="AppDownloadButton">打开知乎 App</div>
-    <div data-ad="true">广告位：品牌推广</div>
-    <div class="sponsored">这是一条普通推荐</div>
-    <div class="sponsored">广告 · 品牌合作</div>
+    <div class="signFlowModal" id="site-prehidden" data-wumen-hidden="site">站点预置的隐藏节点</div>
+    <div class="Modal-wrapper" id="plain-modal">普通图片或评论对话框</div>
+    <div class="AppDownloadButton" id="app-download">打开知乎 App</div>
+    <div data-ad="true" id="ad-slot">广告位：品牌推广</div>
+    <div class="TopstoryItem--advertCard" id="advert-card">广告卡片</div>
+    <div class="Pc-word" id="pc-word">广告词</div>
+    <div class="RichText-MCNLinkCardContainer" id="goods-card">商品推荐</div>
+    <div class="sponsored" id="ordinary-sponsored">这是一条普通推荐</div>
+    <div class="sponsored" id="ad-sponsored">广告 · 品牌合作</div>
     <article class="RichText" id="answer-body">
       <h2>如何理解“让网页回到内容本身”？</h2>
       <p>这是用于自动化验收的回答正文，登录弹窗不应遮挡这段内容。</p>

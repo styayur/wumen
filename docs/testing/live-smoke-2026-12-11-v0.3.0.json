@@ -1,0 +1,512 @@
+{
+  "measuredAt": "2026-12-10T16:11:09.346Z",
+  "results": [
+    {
+      "site": "zhihu",
+      "url": "https://www.zhihu.com/",
+      "finalUrl": "https://www.zhihu.com/signin?next=%2F",
+      "httpStatus": 200,
+      "navigationError": null,
+      "injected": true,
+      "hiddenMarkers": 0,
+      "ownedStyle": true,
+      "restrictionSignal": "验证码",
+      "diagnostics": {
+        "siteId": "zhihu",
+        "adapterVersion": "0.3.0",
+        "running": true,
+        "observerActive": true,
+        "lastRunAt": "2026-12-10T16:10:45.904Z",
+        "applyCount": 15,
+        "ruleStats": [],
+        "errors": [],
+        "url": "https://www.zhihu.com/signin",
+        "status": "restricted",
+        "statusReason": "验证码",
+        "page": {
+          "contentDetected": false,
+          "loginWallVisible": false,
+          "restrictionSignal": "验证码"
+        },
+        "degradations": [],
+        "performance": {
+          "totalRuns": 15,
+          "selectorScans": 150,
+          "lastRunMs": 0.7,
+          "p50Ms": 0.5,
+          "p95Ms": 1.5,
+          "maxMs": 1.5,
+          "ruleTimings": [
+            {
+              "ruleId": "zhihu-login-modal",
+              "runs": 15,
+              "lastMatched": 0,
+              "lastMs": 0.2,
+              "p50Ms": 0.1,
+              "p95Ms": 0.2,
+              "maxMs": 0.2
+            },
+            {
+              "ruleId": "zhihu-ad-link-cards",
+              "runs": 15,
+              "lastMatched": 0,
+              "lastMs": 0.1,
+              "p50Ms": 0.1,
+              "p95Ms": 0.2,
+              "maxMs": 0.2
+            },
+            {
+              "ruleId": "zhihu-generic-modal",
+              "runs": 15,
+              "lastMatched": 0,
+              "lastMs": 0,
+              "p50Ms": 0,
+              "p95Ms": 0.1,
+              "maxMs": 0.1
+            },
+            {
+              "ruleId": "zhihu-login-banner",
+              "runs": 15,
+              "lastMatched": 0,
+              "lastMs": 0,
+              "p50Ms": 0,
+              "p95Ms": 0.1,
+              "maxMs": 0.1
+            },
+            {
+              "ruleId": "zhihu-app-download",
+              "runs": 15,
+              "lastMatched": 0,
+              "lastMs": 0.1,
+              "p50Ms": 0,
+              "p95Ms": 0.1,
+              "maxMs": 0.1
+            },
+            {
+              "ruleId": "zhihu-ad-cards",
+              "runs": 15,
+              "lastMatched": 0,
+              "lastMs": 0.1,
+              "p50Ms": 0,
+              "p95Ms": 0.1,
+              "maxMs": 0.1
+            },
+            {
+              "ruleId": "zhihu-ads",
+              "runs": 15,
+              "lastMatched": 0,
+              "lastMs": 0,
+              "p50Ms": 0,
+              "p95Ms": 0.1,
+              "maxMs": 0.1
+            },
+            {
+              "ruleId": "zhihu-sponsored",
+              "runs": 15,
+              "lastMatched": 0,
+              "lastMs": 0.1,
+              "p50Ms": 0,
+              "p95Ms": 0.1,
+              "maxMs": 0.1
+            },
+            {
+              "ruleId": "zhihu-copy",
+              "runs": 15,
+              "lastMatched": 0,
+              "lastMs": 0,
+              "p50Ms": 0,
+              "p95Ms": 0.1,
+              "maxMs": 0.1
+            },
+            {
+              "ruleId": "zhihu-login-mask",
+              "runs": 15,
+              "lastMatched": 0,
+              "lastMs": 0,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "maxMs": 0
+            }
+          ]
+        }
+      },
+      "screenshot": "docs\\testing\\screenshots\\live-zhihu.png",
+      "measuredAt": "2026-12-10T16:10:38.575Z"
+    },
+    {
+      "site": "xiaohongshu",
+      "url": "https://www.xiaohongshu.com/explore",
+      "finalUrl": "https://www.xiaohongshu.com/website-login/error?redirectPath=https://www.xiaohongshu.com/explore&uuid=107ce9d7-5f81-4673-bfd1-8394cc1bb8b1&error_code=300012&error_msg=%E5%BD%93%E5%89%8D%E7%BD%91%E7%BB%9C%E5%AD%98%E5%9C%A8%E9%A3%8E%E9%99%A9%EF%BC%8C%E8%AF%B7%E5%88%87%E6%8D%A2%E5%8F%AF%E9%9D%A0%E7%BD%91%E7%BB%9C%E5%90%8E%E9%87%8D%E8%AF%95&rejectUrl=edith.xiaohongshu.com/api/sns/web/v1/login/activate&verifyMsg=",
+      "httpStatus": 200,
+      "navigationError": null,
+      "injected": true,
+      "hiddenMarkers": 0,
+      "ownedStyle": true,
+      "restrictionSignal": null,
+      "diagnostics": {
+        "siteId": "xiaohongshu",
+        "adapterVersion": "0.3.0",
+        "running": true,
+        "observerActive": true,
+        "lastRunAt": "2026-12-10T16:10:52.025Z",
+        "applyCount": 9,
+        "ruleStats": [],
+        "errors": [],
+        "url": "https://www.xiaohongshu.com/website-login/error",
+        "status": "restricted",
+        "statusReason": "网络存在风险",
+        "page": {
+          "contentDetected": false,
+          "loginWallVisible": false,
+          "restrictionSignal": "网络存在风险"
+        },
+        "degradations": [],
+        "performance": {
+          "totalRuns": 9,
+          "selectorScans": 54,
+          "lastRunMs": 0.1,
+          "p50Ms": 0.1,
+          "p95Ms": 0.8,
+          "maxMs": 0.8,
+          "ruleTimings": [
+            {
+              "ruleId": "xhs-login-modal",
+              "runs": 9,
+              "lastMatched": 0,
+              "lastMs": 0,
+              "p50Ms": 0,
+              "p95Ms": 0.1,
+              "maxMs": 0.1
+            },
+            {
+              "ruleId": "xhs-login-mask",
+              "runs": 9,
+              "lastMatched": 0,
+              "lastMs": 0,
+              "p50Ms": 0,
+              "p95Ms": 0.1,
+              "maxMs": 0.1
+            },
+            {
+              "ruleId": "xhs-app-download",
+              "runs": 9,
+              "lastMatched": 0,
+              "lastMs": 0,
+              "p50Ms": 0,
+              "p95Ms": 0.1,
+              "maxMs": 0.1
+            },
+            {
+              "ruleId": "xhs-ads",
+              "runs": 9,
+              "lastMatched": 0,
+              "lastMs": 0.1,
+              "p50Ms": 0,
+              "p95Ms": 0.1,
+              "maxMs": 0.1
+            },
+            {
+              "ruleId": "xhs-copy",
+              "runs": 9,
+              "lastMatched": 0,
+              "lastMs": 0,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "maxMs": 0
+            }
+          ]
+        }
+      },
+      "screenshot": "docs\\testing\\screenshots\\live-xiaohongshu.png",
+      "measuredAt": "2026-12-10T16:10:46.359Z"
+    },
+    {
+      "site": "douyin",
+      "url": "https://www.douyin.com/",
+      "finalUrl": "https://www.douyin.com/",
+      "httpStatus": 200,
+      "navigationError": null,
+      "injected": true,
+      "hiddenMarkers": 0,
+      "ownedStyle": true,
+      "restrictionSignal": null,
+      "diagnostics": {
+        "siteId": "douyin",
+        "adapterVersion": "0.3.0",
+        "running": true,
+        "observerActive": true,
+        "lastRunAt": "2026-12-10T16:10:53.180Z",
+        "applyCount": 3,
+        "ruleStats": [],
+        "errors": [],
+        "url": "https://www.douyin.com/",
+        "status": "restricted",
+        "statusReason": "验证码",
+        "page": {
+          "contentDetected": false,
+          "loginWallVisible": false,
+          "restrictionSignal": "验证码"
+        },
+        "degradations": [],
+        "performance": {
+          "totalRuns": 3,
+          "selectorScans": 15,
+          "lastRunMs": 0.2,
+          "p50Ms": 0.2,
+          "p95Ms": 0.5,
+          "maxMs": 0.5,
+          "ruleTimings": [
+            {
+              "ruleId": "douyin-login-panel",
+              "runs": 3,
+              "lastMatched": 0,
+              "lastMs": 0,
+              "p50Ms": 0.1,
+              "p95Ms": 0.1,
+              "maxMs": 0.1
+            },
+            {
+              "ruleId": "douyin-app-download",
+              "runs": 3,
+              "lastMatched": 0,
+              "lastMs": 0,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "maxMs": 0
+            },
+            {
+              "ruleId": "douyin-ads",
+              "runs": 3,
+              "lastMatched": 0,
+              "lastMs": 0,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "maxMs": 0
+            },
+            {
+              "ruleId": "douyin-sidebar-ad-frame",
+              "runs": 3,
+              "lastMatched": 0,
+              "lastMs": 0,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "maxMs": 0
+            },
+            {
+              "ruleId": "douyin-video-app-overlay",
+              "runs": 3,
+              "lastMatched": 0,
+              "lastMs": 0,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "maxMs": 0
+            }
+          ]
+        }
+      },
+      "screenshot": "docs\\testing\\screenshots\\live-douyin.png",
+      "measuredAt": "2026-12-10T16:10:52.540Z"
+    },
+    {
+      "site": "bilibili",
+      "url": "https://www.bilibili.com/video/BV1xx411c7mD",
+      "finalUrl": "https://www.bilibili.com/video/BV1xx411c7mD/",
+      "httpStatus": 200,
+      "navigationError": null,
+      "injected": true,
+      "hiddenMarkers": 4,
+      "ownedStyle": true,
+      "restrictionSignal": null,
+      "diagnostics": {
+        "siteId": "bilibili",
+        "adapterVersion": "0.3.0",
+        "running": true,
+        "observerActive": true,
+        "lastRunAt": "2026-12-10T16:11:03.470Z",
+        "applyCount": 11,
+        "ruleStats": [
+          {
+            "ruleId": "bilibili-copy",
+            "matched": 1
+          },
+          {
+            "ruleId": "bilibili-ads",
+            "matched": 4
+          }
+        ],
+        "errors": [],
+        "url": "https://www.bilibili.com/video/BV1xx411c7mD/",
+        "status": "running",
+        "statusReason": null,
+        "page": {
+          "contentDetected": true,
+          "loginWallVisible": false,
+          "restrictionSignal": null
+        },
+        "degradations": [],
+        "performance": {
+          "totalRuns": 11,
+          "selectorScans": 77,
+          "lastRunMs": 1.5,
+          "p50Ms": 1.4,
+          "p95Ms": 2.3,
+          "maxMs": 2.3,
+          "ruleTimings": [
+            {
+              "ruleId": "bilibili-ads",
+              "runs": 11,
+              "lastMatched": 0,
+              "lastMs": 0.2,
+              "p50Ms": 0.2,
+              "p95Ms": 0.7,
+              "maxMs": 0.7
+            },
+            {
+              "ruleId": "bilibili-login-modal",
+              "runs": 11,
+              "lastMatched": 0,
+              "lastMs": 0.1,
+              "p50Ms": 0.2,
+              "p95Ms": 0.4,
+              "maxMs": 0.4
+            },
+            {
+              "ruleId": "bilibili-app-download",
+              "runs": 11,
+              "lastMatched": 0,
+              "lastMs": 0.3,
+              "p50Ms": 0.2,
+              "p95Ms": 0.3,
+              "maxMs": 0.3
+            },
+            {
+              "ruleId": "bilibili-ad-cards",
+              "runs": 11,
+              "lastMatched": 0,
+              "lastMs": 0.2,
+              "p50Ms": 0.2,
+              "p95Ms": 0.3,
+              "maxMs": 0.3
+            },
+            {
+              "ruleId": "bilibili-video-app-overlay",
+              "runs": 11,
+              "lastMatched": 0,
+              "lastMs": 0.2,
+              "p50Ms": 0.1,
+              "p95Ms": 0.2,
+              "maxMs": 0.2
+            },
+            {
+              "ruleId": "bilibili-copy",
+              "runs": 11,
+              "lastMatched": 0,
+              "lastMs": 0.2,
+              "p50Ms": 0.1,
+              "p95Ms": 0.2,
+              "maxMs": 0.2
+            },
+            {
+              "ruleId": "bilibili-tracked-ad-links",
+              "runs": 11,
+              "lastMatched": 0,
+              "lastMs": 0.1,
+              "p50Ms": 0,
+              "p95Ms": 0.1,
+              "maxMs": 0.1
+            }
+          ]
+        }
+      },
+      "screenshot": "docs\\testing\\screenshots\\live-bilibili.png",
+      "measuredAt": "2026-12-10T16:10:57.254Z"
+    },
+    {
+      "site": "weibo",
+      "url": "https://weibo.com/",
+      "finalUrl": "https://weibo.com/newlogin?tabtype=weibo&gid=102803&openLoginLayer=0&url=https://weibo.com/",
+      "httpStatus": 200,
+      "navigationError": null,
+      "injected": true,
+      "hiddenMarkers": 0,
+      "ownedStyle": true,
+      "restrictionSignal": null,
+      "diagnostics": {
+        "siteId": "weibo",
+        "adapterVersion": "0.3.0",
+        "running": true,
+        "observerActive": true,
+        "lastRunAt": "2026-12-10T16:11:07.886Z",
+        "applyCount": 15,
+        "ruleStats": [],
+        "errors": [],
+        "url": "https://weibo.com/newlogin",
+        "status": "restricted",
+        "statusReason": "restricted-path",
+        "page": {
+          "contentDetected": false,
+          "loginWallVisible": false,
+          "restrictionSignal": "restricted-path"
+        },
+        "degradations": [],
+        "performance": {
+          "totalRuns": 15,
+          "selectorScans": 75,
+          "lastRunMs": 1.9,
+          "p50Ms": 1.1,
+          "p95Ms": 1.9,
+          "maxMs": 1.9,
+          "ruleTimings": [
+            {
+              "ruleId": "weibo-login-popup",
+              "runs": 15,
+              "lastMatched": 0,
+              "lastMs": 0.6,
+              "p50Ms": 0.3,
+              "p95Ms": 0.7,
+              "maxMs": 0.7
+            },
+            {
+              "ruleId": "weibo-ad-slots",
+              "runs": 15,
+              "lastMatched": 0,
+              "lastMs": 0.4,
+              "p50Ms": 0.2,
+              "p95Ms": 0.5,
+              "maxMs": 0.5
+            },
+            {
+              "ruleId": "weibo-app-download",
+              "runs": 15,
+              "lastMatched": 0,
+              "lastMs": 0.4,
+              "p50Ms": 0.2,
+              "p95Ms": 0.4,
+              "maxMs": 0.4
+            },
+            {
+              "ruleId": "weibo-ads",
+              "runs": 15,
+              "lastMatched": 0,
+              "lastMs": 0.2,
+              "p50Ms": 0.1,
+              "p95Ms": 0.3,
+              "maxMs": 0.3
+            },
+            {
+              "ruleId": "weibo-copy",
+              "runs": 15,
+              "lastMatched": 0,
+              "lastMs": 0.2,
+              "p50Ms": 0.1,
+              "p95Ms": 0.2,
+              "maxMs": 0.2
+            }
+          ]
+        }
+      },
+      "screenshot": "docs\\testing\\screenshots\\live-weibo.png",
+      "measuredAt": "2026-12-10T16:11:04.769Z"
+    }
+  ]
+}

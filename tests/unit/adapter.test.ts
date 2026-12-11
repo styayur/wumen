@@ -32,7 +32,7 @@ describe('BaseAdapter', () => {
     const diagnostics = adapter.getDiagnostics();
     expect(diagnostics).toMatchObject({
       siteId: 'zhihu',
-      adapterVersion: '0.1.0',
+      adapterVersion: '0.3.0',
       running: true,
       observerActive: true,
       applyCount: 1,

@@ -1,9 +1,13 @@
 import { pushError, sanitizeError, sanitizeUrl } from '@/core/diagnostics';
 import { RuleEngine } from '@/core/rule-engine';
+import { inspectPage } from '@/core/rule-engine/page-state';
 import type {
   AdapterDiagnostics,
+  AdapterStatus,
+  EnginePerformance,
   FeatureId,
   FeatureFlags,
+  PageReport,
   Rule,
   SiteDefinition,
   SiteId,
@@ -30,6 +34,23 @@ export interface SiteAdapter {
 }
 
 const OBSERVE_DEBOUNCE_MS = 120;
+const OBSERVE_ATTRIBUTES = ['class', 'id', 'hidden', 'aria-hidden'];
+
+const EMPTY_PAGE: PageReport = {
+  contentDetected: false,
+  loginWallVisible: false,
+  restrictionSignal: null,
+};
+
+const EMPTY_PERFORMANCE: EnginePerformance = {
+  totalRuns: 0,
+  selectorScans: 0,
+  lastRunMs: 0,
+  p50Ms: 0,
+  p95Ms: 0,
+  maxMs: 0,
+  ruleTimings: [],
+};
 
 export class BaseAdapter implements SiteAdapter {
   readonly id: SiteId;
@@ -48,6 +69,7 @@ export class BaseAdapter implements SiteAdapter {
   private disposed = false;
   private applyCount = 0;
   private lastRunAt: string | null = null;
+  private fatalError: string | null = null;
   private readonly errors: string[] = [];
 
   constructor(site: SiteDefinition, rules: readonly Rule[], env: AdapterEnvironment) {
@@ -80,12 +102,21 @@ export class BaseAdapter implements SiteAdapter {
       document: this.env.document,
       rules: this.rules,
       features: this.env.features,
+      site: this.site,
     });
-    this.runRules();
+    try {
+      this.runRules();
+    } catch (error) {
+      this.fatalError = sanitizeError(error);
+      pushError(this.errors, error);
+    }
     this.observe();
   }
 
   applyRules(): void {
+    if (this.disposed) {
+      return;
+    }
     this.runRules();
   }
 
@@ -104,7 +135,12 @@ export class BaseAdapter implements SiteAdapter {
       }
       this.scheduleApply();
     });
-    this.observer.observe(root, { childList: true, subtree: true });
+    this.observer.observe(root, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: [...OBSERVE_ATTRIBUTES],
+    });
   }
 
   dispose(): void {
@@ -126,6 +162,8 @@ export class BaseAdapter implements SiteAdapter {
 
   getDiagnostics(): AdapterDiagnostics {
     const engineErrors = this.engine?.getErrors() ?? [];
+    const page = this.inspectPage();
+    const status = this.status(page);
     return {
       siteId: this.id,
       adapterVersion: this.version,
@@ -136,7 +174,44 @@ export class BaseAdapter implements SiteAdapter {
       ruleStats: this.engine?.getRuleStats() ?? [],
       errors: [...this.errors, ...engineErrors].slice(0, 20),
       url: sanitizeUrl(this.env.getUrl()),
+      status,
+      statusReason: this.statusReason(status, page),
+      page,
+      degradations: this.engine?.getDegradations() ?? [],
+      performance: this.engine?.getPerformance() ?? { ...EMPTY_PERFORMANCE },
     };
+  }
+
+  private inspectPage(): PageReport {
+    try {
+      return inspectPage(this.env.document, this.site, this.env.getUrl());
+    } catch (error) {
+      pushError(this.errors, error);
+      return { ...EMPTY_PAGE };
+    }
+  }
+
+  private status(page: PageReport): AdapterStatus {
+    if (this.fatalError) {
+      return 'error';
+    }
+    if (page.restrictionSignal || page.loginWallVisible) {
+      return 'restricted';
+    }
+    return 'running';
+  }
+
+  private statusReason(status: AdapterStatus, page: PageReport): string | null {
+    if (status === 'error') {
+      return this.fatalError;
+    }
+    if (page.restrictionSignal) {
+      return page.restrictionSignal;
+    }
+    if (page.loginWallVisible) {
+      return 'login-wall-visible';
+    }
+    return null;
   }
 
   private scheduleApply(): void {
@@ -158,21 +233,37 @@ export class BaseAdapter implements SiteAdapter {
       this.applyCount += 1;
       this.lastRunAt = new Date().toISOString();
     } catch (error) {
-      pushError(this.errors, sanitizeError(error));
+      pushError(this.errors, error);
     }
   }
 }
 
+function isElementNode(node: unknown): node is Element {
+  return Boolean(node) && (node as Node).nodeType === 1;
+}
+
 function isRelevantMutation(mutation: MutationRecord): boolean {
+  if (mutation.type === 'attributes') {
+    if (!RuleEngine.isEphemeralAttribute(mutation.attributeName)) {
+      return false;
+    }
+    const target = mutation.target;
+    return !(isElementNode(target) && target.hasAttribute('data-wumen-owner'));
+  }
   if (mutation.type !== 'childList') {
     return false;
   }
+  if (mutation.removedNodes.length > 0) {
+    return true;
+  }
   for (const node of mutation.addedNodes) {
-    if (node.nodeType !== 1) {
+    if (!isElementNode(node)) {
       continue;
     }
-    const element = node as Element;
-    if (element.id === 'wumen-style' || element.hasAttribute('data-wumen-hidden')) {
+    if (node.id === 'wumen-style' || node.id.startsWith('wumen-style-')) {
+      continue;
+    }
+    if (node.hasAttribute('data-wumen-owner')) {
       continue;
     }
     return true;

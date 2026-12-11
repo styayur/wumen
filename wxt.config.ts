@@ -21,42 +21,18 @@ export default defineConfig({
     name: 'Wumen 无门',
     short_name: 'Wumen',
     description: '让网页回到内容本身。本地运行的网页增强扩展。',
-    version: '0.2.0',
+    version: '0.3.0',
     default_locale: 'zh_CN',
     minimum_chrome_version: '116',
-    permissions: ['storage', 'scripting', 'activeTab'],
-    optional_host_permissions: [...SITE_MATCH_PATTERNS],
+    permissions: ['storage', 'activeTab', 'scripting'],
+    // Reviewed scope: the five supported platforms only. No <all_urls>, no
+    // cookies/history/tabs. Site access can still be restricted or revoked by
+    // the user in Chrome, in which case the content script simply never runs.
+    host_permissions: [...SITE_MATCH_PATTERNS],
     icons: { ...ICONS },
     action: {
       default_title: 'Wumen 无门',
       default_icon: { ...ICONS },
-    },
-  },
-  hooks: {
-    'build:manifestGenerated': (_wxt, manifest) => {
-      // The adapter script is registered at runtime through chrome.scripting so
-      // that no site permission is granted at install time.
-      manifest.content_scripts = (manifest.content_scripts ?? []).filter(
-        (script) => !(script.js ?? []).some((file) => file.includes('wumen')),
-      );
-      if (manifest.content_scripts.length === 0) {
-        delete manifest.content_scripts;
-      }
-
-      if (isE2E) {
-        // E2E builds pre-grant host permissions because the native permission
-        // prompt cannot be automated. This mode is never shipped.
-        manifest.host_permissions = [...SITE_MATCH_PATTERNS];
-        manifest.content_scripts = [
-          {
-            matches: [...SITE_MATCH_PATTERNS],
-            js: ['content-scripts/wumen.js'],
-            run_at: 'document_start',
-          },
-        ];
-      } else {
-        delete manifest.host_permissions;
-      }
     },
   },
 });
