@@ -1,0 +1,585 @@
+#!/usr/bin/env node
+/**
+ * Release-asset verification for Wumen v0.3.0-rc.2.
+ *
+ * Runs against the archives downloaded from the published GitHub Release
+ * (not the local build), proving the shipped bytes install and migrate:
+ *   1. fresh-install-downloaded — downloaded rc.2 ZIP on a clean profile
+ *   2. migrate-v1-downloaded    — v0.2.0-rc.1 release → downloaded rc.2 ZIP
+ *
+ * The script also re-hashes both downloaded archives with node:crypto and
+ * compares them against the downloaded SHA256SUMS, independent of sha256sum.
+ *
+ * Requires the historical v0.2.0-rc.1 release zip under release/.
+ * Output: docs/testing/release-verify-v0.3.0-rc.2.json
+ */
+
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from '@playwright/test';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const RELEASE_DIR = path.join(root, '.output', 'release-verify-rc2');
+const RELEASE_ZIP = path.join(RELEASE_DIR, 'wumen-0.3.0-rc.2-chrome-mv3.zip');
+const SOURCE_ZIP = path.join(RELEASE_DIR, 'wumen-0.3.0-rc.2-source.zip');
+const SUMS_FILE = path.join(RELEASE_DIR, 'SHA256SUMS');
+const V020_ZIP = path.join(root, 'release', 'download-verify', 'wumen-0.2.0-rc.1-chrome-mv3.zip');
+const WORK_DIR = path.join(root, '.cache', 'release-verify');
+const OUTPUT = path.join(root, 'docs', 'testing', 'release-verify-v0.3.0-rc.2.json');
+
+const FIXTURES = path.join(root, 'tests', 'fixtures');
+const STORAGE_KEY = 'wumen.settings.v2';
+const LEGACY_STORAGE_KEY = 'wumen.settings.v1';
+
+const ZHIHU_URL = 'https://www.zhihu.com/question/1';
+const BILIBILI_URL = 'https://www.bilibili.com/video/BV1xx411c7mD';
+
+const NARROWED_ORIGINS = [
+  '*://www.zhihu.com/*',
+  '*://zhuanlan.zhihu.com/*',
+  '*://www.xiaohongshu.com/*',
+  '*://www.douyin.com/*',
+  '*://www.bilibili.com/*',
+  '*://space.bilibili.com/*',
+  '*://live.bilibili.com/*',
+  '*://t.bilibili.com/*',
+  '*://search.bilibili.com/*',
+  '*://weibo.com/*',
+  '*://s.weibo.com/*',
+];
+
+const LEGACY_DYNAMIC_SCRIPTS = [
+  { siteId: 'zhihu', pattern: '*://*.zhihu.com/*' },
+  { siteId: 'bilibili', pattern: '*://*.bilibili.com/*' },
+];
+
+const FEATURES = {
+  'login-wall': true,
+  ads: true,
+  'app-prompt': true,
+  copy: true,
+  video: true,
+  recommend: false,
+};
+
+function fail(message) {
+  console.error(`release-verify failed: ${message}`);
+  process.exit(1);
+}
+
+function log(message) {
+  console.info(`[release-verify] ${message}`);
+}
+
+const CHECKS = [];
+
+function record(scenario, id, passed, detail) {
+  CHECKS.push({ scenario, id, passed, detail });
+  console.info(`  ${passed ? 'ok' : 'FAIL'} ${scenario}/${id}${detail ? ` — ${detail}` : ''}`);
+}
+
+function expectTrue(condition, scenario, id, detail) {
+  record(scenario, id, Boolean(condition), detail);
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function pageEvaluateRetry(page, fn, arg) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await page.evaluate(fn, arg);
+    } catch (error) {
+      const message = String(error?.message ?? error);
+      if (
+        attempt < 10 &&
+        /Execution context was destroyed|Target closed|Cannot find context/i.test(message)
+      ) {
+        await sleep(200);
+        continue;
+      }
+      throw error;
+    }
+  }
+}
+
+function extractZip(zip, destination) {
+  mkdirSync(destination, { recursive: true });
+  if (process.platform === 'win32') {
+    const windowsZip = zip.replace(/\//g, '\\');
+    const windowsDest = destination.replace(/\//g, '\\');
+    execFileSync(
+      'powershell',
+      [
+        '-NoProfile',
+        '-Command',
+        `Expand-Archive -LiteralPath '${windowsZip}' -DestinationPath '${windowsDest}' -Force`,
+      ],
+      { stdio: 'pipe' },
+    );
+  } else {
+    execFileSync('unzip', ['-q', zip, '-d', destination], { stdio: 'pipe' });
+  }
+}
+
+function readManifestVersion(extensionDir) {
+  return JSON.parse(readFileSync(path.join(extensionDir, 'manifest.json'), 'utf8')).version;
+}
+
+function canonicalJson(value) {
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => canonicalJson(item)).join(',')}]`;
+  }
+  if (value !== null && typeof value === 'object') {
+    const keys = Object.keys(value).sort();
+    return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+function clearServiceWorkerCache(profileDir) {
+  rmSync(path.join(profileDir, 'Default', 'Service Worker'), { recursive: true, force: true });
+  rmSync(path.join(profileDir, 'Default', 'Extension Scripts'), { recursive: true, force: true });
+}
+
+function routeHandler() {
+  const zhihuHtml = readFileSync(path.join(FIXTURES, 'zhihu.html'), 'utf8');
+  const bilibiliHtml = readFileSync(path.join(FIXTURES, 'bilibili.html'), 'utf8');
+  return async (route) => {
+    const url = new URL(route.request().url());
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      await route.continue();
+      return;
+    }
+    if (url.hostname === 'www.zhihu.com' || url.hostname === 'zhihu.com') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/html; charset=utf-8',
+        body: zhihuHtml,
+      });
+      return;
+    }
+    if (url.hostname === 'www.bilibili.com' || url.hostname.endsWith('.bilibili.com')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/html; charset=utf-8',
+        body: bilibiliHtml,
+      });
+      return;
+    }
+    await route.abort();
+  };
+}
+
+async function launchWithExtension(userDataDir, extensionPath, { activeTabUrl } = {}) {
+  const context = await chromium.launchPersistentContext(userDataDir, {
+    channel: 'chromium',
+    headless: true,
+    locale: 'zh-CN',
+    args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
+  });
+  if (activeTabUrl) {
+    // The popup resolves diagnostics for the active tab; redirect the lookup to
+    // a fixture tab so the popup renders a real per-site state.
+    await context.addInitScript((url) => {
+      const api = globalThis.chrome;
+      if (api?.tabs) {
+        api.tabs.query = async () => [{ id: 987_654, url }];
+      }
+    }, activeTabUrl);
+  }
+  await context.route('**/*', routeHandler());
+  return context;
+}
+
+async function getWorker(context) {
+  return (
+    context.serviceWorkers()[0] ??
+    (await context.waitForEvent('serviceworker', { timeout: 30_000 }))
+  );
+}
+
+async function storageGet(worker, key) {
+  return worker.evaluate(async (storageKey) => {
+    const stored = await globalThis.chrome.storage.local.get(storageKey);
+    return stored[storageKey] ?? null;
+  }, key);
+}
+
+async function storageSet(worker, key, value) {
+  await worker.evaluate(
+    async ({ storageKey, value: payload }) => {
+      await globalThis.chrome.storage.local.set({ [storageKey]: payload });
+    },
+    { storageKey: key, value },
+  );
+}
+
+async function permissionSnapshot(worker) {
+  return worker.evaluate(async (narrowed) => {
+    const all = await globalThis.chrome.permissions.getAll();
+    const contains = {};
+    for (const origin of narrowed) {
+      contains[origin] = await globalThis.chrome.permissions.contains({ origins: [origin] });
+    }
+    return {
+      origins: all.origins ?? [],
+      permissions: all.permissions ?? [],
+      contains,
+    };
+  }, NARROWED_ORIGINS);
+}
+
+async function registeredScriptIds(worker) {
+  return worker.evaluate(async () => {
+    const scripts = await globalThis.chrome.scripting.getRegisteredContentScripts();
+    return scripts.map((script) => script.id);
+  });
+}
+
+async function openPage(context, url) {
+  const page = await context.newPage();
+  await page.goto(url);
+  return page;
+}
+
+async function countEngineHidden(page) {
+  return pageEvaluateRetry(page, () => document.querySelectorAll('[data-wumen-hidden]').length);
+}
+
+async function countOwnedStyles(page) {
+  return pageEvaluateRetry(page, () => document.querySelectorAll('style[data-wumen-owner]').length);
+}
+
+async function waitEnhanced(page, selector, attribute = 'data-wumen-hidden', timeout = 10_000) {
+  const started = Date.now();
+  for (;;) {
+    const found = await pageEvaluateRetry(
+      page,
+      (payload) => Boolean(document.querySelector(payload.sel)?.hasAttribute(payload.attr)),
+      { sel: selector, attr: attribute },
+    );
+    if (found || Date.now() - started > timeout) {
+      return found;
+    }
+    await sleep(250);
+  }
+}
+
+async function waitSettings(worker, predicate, timeout = 15_000) {
+  const started = Date.now();
+  for (;;) {
+    const settings = await storageGet(worker, STORAGE_KEY);
+    if (settings !== null && predicate(settings)) {
+      return settings;
+    }
+    if (Date.now() - started > timeout) {
+      return settings;
+    }
+    await sleep(300);
+  }
+}
+
+/** Opens the real popup page and waits for its async status to settle. */
+async function openPopup(context, extensionId) {
+  const popupPage = await context.newPage();
+  await popupPage.goto(`chrome-extension://${extensionId}/popup.html`);
+  let statusText = '';
+  const started = Date.now();
+  for (;;) {
+    statusText =
+      (await popupPage
+        .locator('.status')
+        .textContent()
+        .catch(() => '')) ?? '';
+    if (!statusText.includes('正在读取') || Date.now() - started > 10_000) {
+      break;
+    }
+    await sleep(250);
+  }
+  return { popupPage, statusText };
+}
+
+/** Verifies the SHA256SUMS file against the downloaded archives. */
+function verifySums() {
+  const lines = readFileSync(SUMS_FILE, 'utf8').trim().split('\n');
+  for (const line of lines) {
+    const [expected, filename] = line.trim().split(/\s+/);
+    const file = filename.replace(/^\*/, '');
+    const actual = createHash('sha256')
+      .update(readFileSync(path.join(RELEASE_DIR, file)))
+      .digest('hex');
+    expectTrue(actual === expected, 'checksums', `sha256-${file}`, `${actual.slice(0, 16)}…`);
+  }
+  expectTrue(
+    lines.length === 2,
+    'checksums',
+    'sha256sums-covers-both-archives',
+    `${lines.length} entries`,
+  );
+}
+
+/** Scenario 1: the downloaded rc.2 ZIP installs and enhances on a clean profile. */
+async function scenarioFreshInstall() {
+  const scenario = 'fresh-install-downloaded';
+  log(scenario);
+  const extensionDir = path.join(WORK_DIR, 'ext-downloaded');
+  const profileDir = path.join(WORK_DIR, 'profiles', scenario);
+  rmSync(extensionDir, { recursive: true, force: true });
+  rmSync(profileDir, { recursive: true, force: true });
+  extractZip(RELEASE_ZIP, extensionDir);
+
+  const manifestVersion = readManifestVersion(extensionDir);
+  expectTrue(manifestVersion === '0.3.0', scenario, 'manifest-version-030', manifestVersion);
+
+  const manifest = JSON.parse(readFileSync(path.join(extensionDir, 'manifest.json'), 'utf8'));
+  expectTrue(
+    manifest.host_permissions.length === 11,
+    scenario,
+    'manifest-eleven-origins',
+    JSON.stringify(manifest.host_permissions),
+  );
+  const manifestText = JSON.stringify(manifest);
+  expectTrue(
+    !manifestText.includes('all_urls') && !(manifestText.match(/e2e/gi) ?? []).length,
+    scenario,
+    'manifest-no-allurls-no-e2e',
+  );
+
+  const context = await launchWithExtension(profileDir, extensionDir, { activeTabUrl: ZHIHU_URL });
+  const worker = await getWorker(context);
+  const extensionId = new URL(worker.url()).host;
+
+  const before = await storageGet(worker, STORAGE_KEY);
+  expectTrue(before === null, scenario, 'fresh-install-no-settings');
+
+  const permissions = await permissionSnapshot(worker);
+  expectTrue(
+    Object.values(permissions.contains).every(Boolean) && permissions.origins.length === 11,
+    scenario,
+    'permissions-eleven-origins',
+    JSON.stringify(permissions.origins),
+  );
+  expectTrue(
+    ['storage', 'scripting', 'activeTab'].every((perm) => permissions.permissions.includes(perm)),
+    scenario,
+    'permissions-three-apis',
+    JSON.stringify(permissions.permissions),
+  );
+
+  const page = await openPage(context, ZHIHU_URL);
+  expectTrue(
+    await waitEnhanced(page, '#app-download'),
+    scenario,
+    'auto-enhance-without-onboarding',
+  );
+  expectTrue(await waitEnhanced(page, '#ad-slot'), scenario, 'auto-enhance-hides-ads');
+  const styles = await countOwnedStyles(page);
+  expectTrue(styles === 1, scenario, 'single-owned-stylesheet');
+  await page.close();
+
+  const { popupPage, statusText } = await openPopup(context, extensionId);
+  expectTrue(statusText.length > 0, scenario, 'popup-renders-status', `status="${statusText}"`);
+  expectTrue(
+    (await popupPage.locator('button.switch').count()) === 1,
+    scenario,
+    'popup-has-site-switch',
+  );
+  await popupPage.locator('.info-button').click();
+  await popupPage.locator('.info details').evaluateAll((details) => {
+    for (const detail of details) {
+      detail.open = true;
+    }
+  });
+  const infoText = (await popupPage.locator('.info').textContent()) ?? '';
+  expectTrue(infoText.includes('v0.3.0-rc.2'), scenario, 'popup-info-shows-release-notes');
+  await popupPage.close();
+
+  await context.close();
+  return { extensionId, manifestVersion };
+}
+
+/** Scenario 2: v0.2.0-rc.1 upgrade to the downloaded rc.2 ZIP, v1 → v2 migration. */
+async function scenarioMigrateFromV020() {
+  const scenario = 'migrate-v1-downloaded';
+  log(scenario);
+  const extensionDir = path.join(WORK_DIR, 'ext');
+  const profileDir = path.join(WORK_DIR, 'profiles', scenario);
+  rmSync(extensionDir, { recursive: true, force: true });
+  rmSync(profileDir, { recursive: true, force: true });
+  extractZip(V020_ZIP, extensionDir);
+  const oldVersion = readManifestVersion(extensionDir);
+
+  const seedFeatures = {
+    zhihu: { enabled: false, features: { ...FEATURES, 'login-wall': false } },
+    bilibili: { enabled: true, features: { ...FEATURES, ads: false, recommend: true } },
+  };
+
+  const oldContext = await launchWithExtension(profileDir, extensionDir);
+  const oldWorker = await getWorker(oldContext);
+  const v1Seed = { schemaVersion: 1, sites: seedFeatures };
+  await storageSet(oldWorker, LEGACY_STORAGE_KEY, v1Seed);
+  await sleep(500);
+  const storedSeed = await storageGet(oldWorker, LEGACY_STORAGE_KEY);
+  expectTrue(
+    canonicalJson(storedSeed) === canonicalJson(v1Seed),
+    scenario,
+    'seed-written-before-upgrade',
+  );
+  await oldWorker.evaluate(
+    async (specs) => {
+      for (const spec of specs) {
+        await globalThis.chrome.scripting.registerContentScripts([spec]);
+      }
+    },
+    LEGACY_DYNAMIC_SCRIPTS.map(({ siteId, pattern }) => ({
+      id: `wumen-${siteId}`,
+      matches: [pattern],
+      js: ['content-scripts/wumen.js'],
+      runAt: 'document_start',
+      persistAcrossSessions: true,
+    })),
+  );
+  expectTrue(
+    (await registeredScriptIds(oldWorker)).includes('wumen-zhihu'),
+    scenario,
+    'legacy-script-registered',
+  );
+  await oldContext.close();
+
+  // In-place upgrade to the downloaded release ZIP.
+  rmSync(extensionDir, { recursive: true, force: true });
+  extractZip(RELEASE_ZIP, extensionDir);
+  const newVersion = readManifestVersion(extensionDir);
+  expectTrue(newVersion === '0.3.0', scenario, 'upgraded-to-downloaded-rc2', newVersion);
+  clearServiceWorkerCache(profileDir);
+
+  const context = await launchWithExtension(profileDir, extensionDir, {
+    activeTabUrl: BILIBILI_URL,
+  });
+  const worker = await getWorker(context);
+  const extensionId = new URL(worker.url()).host;
+
+  const settings = await waitSettings(
+    worker,
+    (candidate) => candidate?.schemaVersion === 2 && candidate?.sites?.zhihu !== undefined,
+  );
+  expectTrue(settings?.schemaVersion === 2, scenario, 'settings-migrated-to-v2');
+  expectTrue(
+    settings?.sites?.zhihu?.enabled === false,
+    scenario,
+    'paused-site-stays-paused',
+    `zhihu.enabled=${settings?.sites?.zhihu?.enabled}`,
+  );
+  expectTrue(
+    settings?.sites?.zhihu?.features?.['login-wall'] === false,
+    scenario,
+    'custom-feature-preserved-zhihu-login-wall',
+  );
+  expectTrue(settings?.sites?.bilibili?.enabled === true, scenario, 'enabled-site-stays-enabled');
+  expectTrue(
+    settings?.sites?.bilibili?.features?.ads === false,
+    scenario,
+    'custom-feature-preserved-bilibili-ads',
+  );
+  expectTrue(
+    settings?.sites?.bilibili?.features?.recommend === true,
+    scenario,
+    'custom-feature-preserved-bilibili-recommend',
+  );
+
+  const permissions = await permissionSnapshot(worker);
+  expectTrue(
+    Object.values(permissions.contains).every(Boolean),
+    scenario,
+    'legacy-grant-covers-narrowed-origins',
+    JSON.stringify(permissions.origins),
+  );
+
+  const scripts = await registeredScriptIds(worker);
+  expectTrue(
+    scripts.every((id) => !id.startsWith('wumen-')),
+    scenario,
+    'legacy-dynamic-scripts-removed',
+    JSON.stringify(scripts),
+  );
+
+  const pausedPage = await openPage(context, ZHIHU_URL);
+  await pausedPage.waitForTimeout(800);
+  const pausedHidden = await countEngineHidden(pausedPage);
+  expectTrue(
+    pausedHidden === 2,
+    scenario,
+    'paused-page-not-enhanced',
+    `data-wumen-hidden count=${pausedHidden} (expect 2 site-owned)`,
+  );
+  expectTrue(!(await countOwnedStyles(pausedPage)), scenario, 'paused-page-no-owned-styles');
+  await pausedPage.close();
+
+  const enabledPage = await openPage(context, BILIBILI_URL);
+  expectTrue(
+    await waitEnhanced(enabledPage, '#article', 'data-wumen-copy'),
+    scenario,
+    'enabled-page-enhanced',
+  );
+  await enabledPage.close();
+
+  const { popupPage, statusText } = await openPopup(context, extensionId);
+  expectTrue(statusText.length > 0, scenario, 'popup-renders-status', `status="${statusText}"`);
+  await popupPage.close();
+
+  await context.close();
+  return { oldVersion, newVersion, extensionId };
+}
+
+async function main() {
+  for (const file of [RELEASE_ZIP, SOURCE_ZIP, SUMS_FILE, V020_ZIP]) {
+    if (!existsSync(file)) {
+      fail(`missing ${path.relative(root, file)} — download the release assets first`);
+    }
+  }
+
+  rmSync(WORK_DIR, { recursive: true, force: true });
+  mkdirSync(WORK_DIR, { recursive: true });
+
+  verifySums();
+  const fresh = await scenarioFreshInstall();
+  const migrated = await scenarioMigrateFromV020();
+
+  const failed = CHECKS.filter((check) => !check.passed);
+  const result = {
+    generatedAt: new Date().toISOString(),
+    release: 'v0.3.0-rc.2',
+    sources: {
+      extensionZip: path.relative(root, RELEASE_ZIP),
+      sourceZip: path.relative(root, SOURCE_ZIP),
+      v020: path.relative(root, V020_ZIP),
+    },
+    scenarios: { 'fresh-install-downloaded': fresh, 'migrate-v1-downloaded': migrated },
+    summary: { total: CHECKS.length, passed: CHECKS.length - failed.length, failed: failed.length },
+    checks: CHECKS,
+    manualOnly: [
+      '原生 permissions.request 授权弹窗与真实 Chrome Web Store 安装链路无法自动化，需人工在浏览器中执行一次。',
+      '下载产物的图形化解压与文件管理器操作未自动化。',
+    ],
+  };
+  if (failed.length > 0) {
+    result.failures = failed;
+  }
+  mkdirSync(path.dirname(OUTPUT), { recursive: true });
+  writeFileSync(OUTPUT, `${JSON.stringify(result, null, 2)}\n`);
+  log(
+    `wrote ${path.relative(root, OUTPUT)} — ${result.summary.passed}/${result.summary.total} checks passed`,
+  );
+  if (failed.length > 0) {
+    process.exit(1);
+  }
+}
+
+main().catch((error) => {
+  fail(error?.stack ?? String(error));
+});

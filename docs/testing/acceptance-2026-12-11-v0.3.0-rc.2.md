@@ -83,15 +83,42 @@
 
 ## 自动化测试
 
-| 层级               | 结果                                                    |
-| ------------------ | ------------------------------------------------------- |
-| Typecheck          | passed（strict）                                        |
-| Lint               | passed（0 错误，6 条脚本目录既有 no-console 警告）      |
-| Format             | passed                                                  |
-| Unit + Integration | 107 passed（8 个文件）                                  |
-| E2E                | 17 passed（含 computedStyle 回归与登录意图矩阵）        |
-| Production build   | passed                                                  |
-| Manifest 权限检查  | passed（十一条精确 origin，无 all_urls/E2E 消息）       |
-| 依赖审计           | passed（`pnpm audit --audit-level high` 无已知漏洞）    |
-| 升级检查           | 51/51 passed（`docs/testing/upgrade-v0.3.0-rc.2.json`） |
-| 长期运行           | 3 × 30 min 对照（`docs/testing/soak-*.json`）           |
+| 层级               | 结果                                                           |
+| ------------------ | -------------------------------------------------------------- |
+| Typecheck          | passed（strict）                                               |
+| Lint               | passed（0 错误，6 条脚本目录既有 no-console 警告）             |
+| Format             | passed                                                         |
+| Unit + Integration | 107 passed（8 个文件）                                         |
+| E2E                | 17 passed（含 computedStyle 回归与登录意图矩阵）               |
+| Production build   | passed                                                         |
+| Manifest 权限检查  | passed（十一条精确 origin，无 all_urls/E2E 消息）              |
+| 依赖审计           | passed（`pnpm audit --audit-level high` 无已知漏洞）           |
+| 升级检查           | 51/51 passed（`docs/testing/upgrade-v0.3.0-rc.2.json`）        |
+| 长期运行           | 3 × 30 min 对照（`docs/testing/soak-*.json`）                  |
+| 发行验证           | 30/30 passed（`docs/testing/release-verify-v0.3.0-rc.2.json`） |
+
+## CI 与 CodeQL
+
+对 `ce46ad1`（feat: ship Wumen v0.3.0-rc.2 integrity hardening release）：
+
+| 运行   | 结论    | 链接                                                        |
+| ------ | ------- | ----------------------------------------------------------- |
+| CI     | success | <https://github.com/styayur/wumen/actions/runs/48724360354> |
+| CodeQL | success | <https://github.com/styayur/wumen/actions/runs/48724360452> |
+
+## 发行验证
+
+- 标签：`v0.3.0-rc.2`（提交 `ce46ad1`），GitHub Release：<https://github.com/styayur/wumen/releases/tag/v0.3.0-rc.2>，标记为 Pre-release。
+- 资产：`wumen-0.3.0-rc.2-chrome-mv3.zip`、`wumen-0.3.0-rc.2-source.zip`、`SHA256SUMS`。
+- 从 Release 重新下载三个资产后执行 `sha256sum -c SHA256SUMS`：两项均为 `OK`。
+- 发行验证脚本 `scripts/release-verify.mjs`（原始数据：`docs/testing/release-verify-v0.3.0-rc.2.json`，30/30 通过）以 node:crypto 复算下载产物的 SHA-256 并与下载的 `SHA256SUMS` 比对，然后在全新 Playwright Chromium 配置中验证下载的 ZIP：
+  - 新装：manifest 版本 `0.3.0`、十一条精确 origin、无 `all_urls` 与 E2E 引用；`chrome.permissions.getAll()` 返回十一条精确 origins 与 `storage`/`scripting`/`activeTab` 三项权限；存储初始为空；知乎 fixture 自动增强；Popup 渲染真实状态且 i 信息中心显示 `v0.3.0-rc.2`。
+  - 迁移：v0.2.0-rc.1 发行 ZIP 安装并写入 v1 设置（知乎暂停 + 自定义功能开关、Bilibili 自定义功能开关）后原位升级为下载的 rc.2：v2 迁移落盘、暂停保留、自定义开关原样保留、遗留动态内容脚本清理、旧通配授权覆盖十一条精确 origin、暂停页不增强且启用页正常增强。
+- `v0.1.0-rc.1`、`v0.2.0-rc.1`、`v0.3.0-rc.1` 的标签、Release 与资产保持不变，未被覆盖。
+
+SHA-256：
+
+| 资产                              | SHA-256                                                            |
+| --------------------------------- | ------------------------------------------------------------------ |
+| `wumen-0.3.0-rc.2-chrome-mv3.zip` | `bca7ab36d35edcd894d6d82fbbb306af66e5352ad42b8ed7028597e77bf5567a` |
+| `wumen-0.3.0-rc.2-source.zip`     | `7db920e82302b1f5362c0afe39a11ce177474eb515e18f577049a6a687a72140` |

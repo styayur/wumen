@@ -25,6 +25,7 @@
 
 - 单元 + 集成、Playwright E2E、生产构建、`audit:manifest`、依赖审计、CI 与 CodeQL 结果见发行验证记录。
 - 升级与长期运行数据见 `docs/testing/upgrade-v0.3.0-rc.2.json`、`docs/testing/soak-v0.3.0-rc.2.json` 与对照记录。
+- 发行验证（`scripts/release-verify.mjs`）：从 Release 重新下载资产，SHA-256 复核、新装与 v0.2.0-rc.1 → rc.2 迁移 30/30 通过，见 `docs/testing/release-verify-v0.3.0-rc.2.json`。
 
 ## [0.3.0-rc.1] - 2026-12-11
 
