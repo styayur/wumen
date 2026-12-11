@@ -130,7 +130,7 @@ node scripts/soak-test.mjs --extension=.output/chrome-mv3 --label=v0.4.0-rc.1 --
 
 ### 发行资产校验
 
-`scripts/release-verify.mjs` 只使用从 GitHub Release 下载的归档，独立重算 SHA-256，并在全新配置中安装、在 v0.2.0-rc.1 配置上原位升级。v0.4.0-rc.1 结果 37/37 通过：全新安装 13 个 origin 全部授权，RedNote 自动增强、正文复制恢复、验证码说明层文案与计算样式正确、暂停隐藏、恢复重现；升级后 manifest 为 `0.4.0`，v1 设置迁移为 v2，暂停与自定义开关保留，遗留动态脚本被清理，旧授权覆盖 12 个既有 origin。原始数据见 `docs/testing/release-verify-v0.4.0-rc.1.json`。
+`scripts/release-verify.mjs` 只使用从 GitHub Release 下载的归档，独立重算 SHA-256，并在全新配置中安装、在 v0.2.0-rc.1 配置上原位升级。v0.4.0-rc.2 结果 **44/44 通过**：全新安装 13 个 origin 全部授权；RedNote 默认页与 `/zh` 首页/详情自动增强、可逆弹窗隐藏、滚动释放、正文复制；抖音 `/jingxuan` 清屏开/弹幕关、未登录输入隐藏；Bilibili 首页直播卡过滤且普通卡保留；验证码说明层、暂停隐藏与恢复重现通过；升级后 manifest 为 `0.4.0`，v1 设置迁移为 v2，暂停与自定义开关保留，遗留动态脚本被清理，旧授权覆盖 12 个既有 origin。原始数据见 `docs/testing/release-verify-v0.4.0-rc.2.json`。v0.4.0-rc.1 的历史结果 37/37 见 `docs/testing/release-verify-v0.4.0-rc.1.json`。
 
 ### 真实平台验收
 

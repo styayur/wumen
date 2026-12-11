@@ -130,6 +130,7 @@ pnpm exec playwright install chromium
 | Playwright E2E             | 28 项通过（含 RedNote `/zh` 首页/详情、抖音 `/jingxuan`、Bilibili 首页直播过滤、Gate 判定、真实复制、暂停恢复）                     |
 | 压力测试（15 分钟 soak）   | 449 轮、长任务 133 个（最大 116ms）、堆 +669,980 B；见 `docs/testing/perf-v0.4.0-rc.1.json` 与 `docs/testing/soak-v0.4.0-rc.1.json` |
 | 正式构建 manifest 权限门禁 | 通过（精确六个站点、十三条 origin；无 `all_urls`、无 E2E 消息）                                                                     |
+| 下载资产复核               | 已发布归档 SHA-256 匹配；`release-verify` 44/44 通过（全新安装 + v0.2.0-rc.1 升级）                                                 |
 | 真实平台人工验收           | 未执行；rc.2 仅做匿名局部观察，RedNote 详情与抖音 `/video` 被服务端阻断                                                             |
 
 v0.3.0 的真实平台自动观测记录：知乎跳转 `/signin` 并命中验证码；小红书跳转 `/website-login/error` 并提示网络风险；抖音命中验证码；微博跳转 `/newlogin`；四者均记录为 `restricted`，未伪装成成功。Bilibili 视频详情页在未登录状态可访问，Wumen 注入并隐藏 4 个已审查广告标记，记录为 `live: running`。这些是 v0.3.0 证据，不能写成 v0.4.0 的真实平台通过。rc.2 的公网观察与 blocked 项见 [rc.2 验收记录](docs/testing/acceptance-2026-12-11-v0.4.0-rc.2.md)。

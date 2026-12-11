@@ -36,6 +36,8 @@ Practical Integrity：RedNote 本地化路由与可逆登录弹窗、Gate 证据
 - 单元 + 集成：15 个文件、172 项通过。
 - Playwright E2E：28 项通过（含 RedNote `/zh` 首页/详情、抖音 `/jingxuan`、Bilibili 首页）。
 - 类型检查、lint、格式检查、正式构建、`audit:manifest` 与依赖审计通过。
+- CI 五个 job 与 CodeQL 通过（提交 `a88143b`，CI run 48815590415、CodeQL run 48815590629）。
+- 下载已发布资产复核：SHA-256 与 `SHA256SUMS` 及 GitHub 服务端 digest 一致；`scripts/release-verify.mjs` 44/44 通过（全新安装与 v0.2.0-rc.1 升级），见 `docs/testing/release-verify-v0.4.0-rc.2.json`。
 
 ## [0.4.0-rc.1] - 2026-12-11
 

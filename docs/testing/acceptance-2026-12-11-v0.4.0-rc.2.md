@@ -40,6 +40,14 @@
 - `pnpm build`、`pnpm audit:manifest`、`pnpm audit`：通过；正式 manifest 仍为 13 个精确 origin 与 `storage/activeTab/scripting`。
 - 截图（fixture E2E，非真实站点）：`docs/testing/screenshots/automated-rednote-zh.png`、`automated-rednote-zh-detail.png`、`automated-douyin-player.png`、`automated-bilibili-feed.png`。
 
+## 发布与下载资产复核
+
+- GitHub Pre-release 标题 `v0.4.0-rc.2 — Practical Integrity`，tag `v0.4.0-rc.2`，目标提交 `a88143b`；既有 Release 未修改。
+- CI 五个 job 与 CodeQL 通过：CI run 48815590415、CodeQL run 48815590629。
+- 重新下载 `wumen-0.4.0-rc.2-chrome-mv3.zip`、`wumen-0.4.0-rc.2-source.zip` 与 `SHA256SUMS` 后独立重算 SHA-256：两个归档与校验文件及 GitHub 服务端 digest 一致。
+- `scripts/release-verify.mjs` **44/44 通过**：全新配置安装、13 个 origin 授权、RedNote 默认页与 `/zh` 首页/详情、抖音 `/jingxuan`、Bilibili 首页直播过滤、验证码说明层、暂停/恢复；从 v0.2.0-rc.1 原位升级后设置迁移与自定义开关保留。原始数据：`docs/testing/release-verify-v0.4.0-rc.2.json`。
+- 该层属于 `automated` 发行验证，**不计入** `manual`；真实登录态与逐像素截图复核仍未完成。
+
 ## 公网观察记录（live）
 
 1. **RedNote**：匿名访问笔记详情被服务端重定向到 `/login?redirectPath=...`，属于服务端鉴权，Wumen 不绕过，记录为 `blocked`。可访问页面上的登录弹窗为全屏 `div.reds-modal.xhs-login-modal`，含 `.xhs-login-card`、`.xhs-login-backdrop`、`.reds-mask` 与 `html.reds-lock-scroll`，**没有原生关闭控件**；Wumen 因此使用可撤消隐藏并释放滚动锁。
