@@ -18,19 +18,27 @@ Wumen 是本地优先扩展。它没有服务器，不创建账号，不收集�
 
 ## 站点权限
 
-- 安装时申请五个受支持站点的访问：知乎、小红书、抖音、Bilibili、微博。
+- 安装时申请六个受支持站点的访问：知乎、小红书、RedNote、抖音、Bilibili、微博。
 - 不申请 `<all_urls>`、`cookies`、`history`、`tabs` 或其他无关权限。
+- RedNote 只声明 `https://rednote.com/*` 与 `https://www.rednote.com/*`，不申请通配子域、API、CDN 或登录跳转域。
 - 安装提示由 Chrome 展示，用户确认后内容脚本才会在这些站点运行。
 - 权限按平台独立，可随时在 Chrome 扩展管理页的站点访问设置中撤销；Popup 可暂停当前站点。
 - 撤销权限会停用该站点并恢复已打开标签页；重新授权不会自动恢复，必须再次手动开启。
 
-五个站点的静态内容脚本以 `document_start` 运行，因此安装并允许访问后无需逐站点点击。若权限缺失，脚本不运行。
+六个站点的静态内容脚本以 `document_start` 运行，因此安装并允许访问后无需逐站点点击。若权限缺失，脚本不运行。
 
 ## 页面处理
 
 内容脚本在本地读取 DOM，通过选择器定位登录遮罩、广告和 App 引导元素，并添加 `data-wumen-*` 属性或注入自有样式节点。它不读取表单输入、不拦截网络请求、不修改 Cookie、不执行页面提供的代码。
 
-所有修改记录在本地 mutation ledger 中。暂停增强或撤销权限后，内容脚本只删除自己仍拥有的属性与样式，恢复原始页面；站点自行修改过的元素以站点为准。
+Gate Intelligence 在本地收集脱敏证据并判断内容可用性：
+
+- 只记录 token，例如 `selector`、`route:restricted`、`content:xhs-note:text>=20`；
+- 不记录页面正文、完整 URL、query、hash、Cookie、Token 或账号信息；
+- 内容探针只读取 DOM 结构与媒体元数据，不读取表单、密码或剪贴板；
+- 不发起网络请求，不使用云端 AI 或远程模型。
+
+所有修改记录在本地 mutation ledger 中。暂停增强或撤销权限后，内容脚本只删除自己仍拥有的属性与样式，恢复原始页面；站点自行修改过的元素以站点为准。Restricted View 只添加一个 Shadow DOM 宿主，不删除或改写原页面 DOM，暂停或内容恢复时移除。
 
 ## 诊断脱敏
 
@@ -40,6 +48,7 @@ Wumen 是本地优先扩展。它没有服务器，不创建账号，不收集�
 - 运行状态、限制状态、Observer 状态、执行次数、最近执行时间。
 - 规则命中数、降级数、错误数与性能指标（p50/p95/max、扫描次数）。
 - 页面是否检测到正文、登录墙或强限制信号。
+- Gate 阶段、类型、内容可用性、置信度、脱敏证据 token、策略原因、说明层状态与恢复次数。
 
 URL 仅保留 `origin + pathname`，移除 query、hash 与凭据。错误信息会压缩空白并截断，不包含页面内容。复制诊断前不会自动上传，内容仅进入系统剪贴板。
 
@@ -49,4 +58,4 @@ Popup 的「隐私说明」中提供「清除本地数据」，会删除 `wumen.
 
 ## 第三方
 
-扩展不包含分析 SDK、广告 SDK、崩溃上报或远程配置。运行时依赖仅 Preact（MIT）。部分规则选择器转换自公开过滤列表，来源与许可证单独列明，见 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) 与 [上游审计](research/UPSTREAM_AUDIT.md)。
+扩展不包含分析 SDK、广告 SDK、崩溃上报或远程配置。运行时依赖仅 Preact（MIT）。部分规则选择器转换自公开过滤列表，来源与许可证单独列明，见 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)、[上游审计](research/UPSTREAM_AUDIT.md) 与 [v0.4.0 增量审计](research/UPSTREAM_AUDIT_V0.4.0.md)。

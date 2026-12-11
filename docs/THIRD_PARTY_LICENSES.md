@@ -1,6 +1,6 @@
 # 第三方许可证
 
-Wumen 以 AGPL-3.0-only 发布。发行包只包含项目自身代码与下列运行时依赖。
+Wumen 以 AGPL-3.0-only 发布。发行包只包含项目自身代码与下列运行时依赖。v0.4.0 未新增运行时依赖。
 
 ## 运行时依赖（打包进发行物）
 
@@ -67,7 +67,9 @@ Wumen 未复制下列项目的源代码。部分规则选择器转换自公开�
 | AdguardTeam/AdguardFilters   | GPL-3.0                                 | `e842564e47` | 规则参考：中文站点明确广告选择器                         |
 | uBlockOrigin/uAssets         | GPL-3.0                                 | `686a39b991` | 固定快照审查；未转换条目                                 |
 | gorhill/uBlock               | GPL-3.0                                 | `25949b66a4` | 设计参考：元素隐藏与 DOM 观察；未复制代码                |
-| easylist/easylistchina       | CC BY-SA 3.0 / GPL-3.0（EasyList 条款） | `2cbb483c24` | 规则参考：五个平台的少量明确广告选择器                   |
+| easylist/easylistchina       | CC BY-SA 3.0 / GPL-3.0（EasyList 条款） | `2cbb483c24` | 规则参考：既有五个平台的少量明确广告选择器               |
+
+RedNote 规则为独立观察（`wumen:observed:2026-12`），未从上述项目转换选择器，也未复制代码或规则文本。RedNote 的 GateProfile 与规则不附加新的第三方许可证义务。
 
 ### 规则数据的许可说明
 
@@ -75,8 +77,8 @@ Wumen 未复制下列项目的源代码。部分规则选择器转换自公开�
 - AdGuard、uBlock Origin、uAssets、XIU2、WhiteSevs 为 GPL-3.0。Wumen 为 AGPL-3.0-only；项目未包含这些上游的源代码。
 - Bilibili-Evolved 的 MIT 许可附带再分发限制。Wumen 未复制其代码或资源；若未来复用，必须重新审查。
 - yawf 无许可证，因此不复制任何代码或规则文本，只做行为研究。
-- 完整审计与源文件位置见 [docs/research/UPSTREAM_AUDIT.md](research/UPSTREAM_AUDIT.md)。
+- 完整审计与源文件位置见 [docs/research/UPSTREAM_AUDIT.md](research/UPSTREAM_AUDIT.md)；v0.4.0 增量见 [docs/research/UPSTREAM_AUDIT_V0.4.0.md](research/UPSTREAM_AUDIT_V0.4.0.md)。
 
 ## 平台商标
 
-知乎、小红书、抖音、Bilibili、微博等名称与标识归各自权利人所有。本项目中仅用于说明兼容范围，不表示任何官方关联或背书。
+知乎、小红书、RedNote、抖音、Bilibili、微博等名称与标识归各自权利人所有。本项目中仅用于说明兼容范围，不表示任何官方关联或背书。

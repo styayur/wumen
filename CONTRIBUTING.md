@@ -48,6 +48,8 @@ chore(deps): bump wxt
 4. 例外选择器（如正文容器同时使用 `.Modal-wrapper`）。
 5. 单元/集成测试与 fixture；必要时补充 E2E。
 6. 更新 `docs/SITE_SUPPORT.md` 与 `CHANGELOG.md`。
+7. 若涉及访问限制判定，补充或更新 `GateProfile`、内容探针、分类/策略测试与 `docs/testing/GATE_TEST_MATRIX.md`。
+8. 若新增站点，补充精确 host 权限、manifest 审计、E2E 路由与上游审计增量。
 
 不得提交：
 
@@ -59,9 +61,11 @@ chore(deps): bump wxt
 ## 代码要求
 
 - TypeScript 严格模式，不引入 `any` 逃逸（测试中的类型桩除外）。
-- DOM 修改必须可逆：使用 `data-wumen-*` 属性与单一 `#wumen-style`。
-- 不新增网络请求、第三方统计或远程配置。
+- DOM 修改必须可逆：使用实例作用域的 `data-wumen-*` 属性与自有样式节点，不要恢复全局选择器。
+- 不新增网络请求、第三方统计、远程配置或云端判定。
 - 诊断信息必须脱敏，不包含 query、hash、Cookie 或正文。
+- Gate 判定不得仅凭单个 DOM 节点或通用文案；不得在证据不足时显示受限说明。
+- Restricted View 必须保持单句、无装饰、无交互入口，并随暂停或内容恢复移除。
 - 保持 Popup 极简：不使用卡片式仪表盘、阴影、渐变或常驻悬浮元素。
 
 ## 许可证
@@ -75,6 +79,7 @@ chore(deps): bump wxt
 - 是否突破安全边界。
 - 权限是否仍为最小集。
 - 测试是否覆盖暂停/恢复与动态内容。
-- 正式构建的 manifest 是否仍不含 `host_permissions` 与静态 `content_scripts`。
+- 正式构建的 manifest 是否只包含六个受支持站点的精确 host 权限与静态 `content_scripts`，且不含测试消息或无关域名。
+- Gate 判定是否有单元/集成/E2E 证据，是否如实区分 `automated`、`live` 与 `manual`。
 
-未完成真实平台人工验收前，只发布 `v0.1.0-rc.N`。
+未完成六个平台匿名人工验收前，只发布 `vX.Y.Z-rc.N`，不得标记 Stable。

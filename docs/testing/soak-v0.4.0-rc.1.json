@@ -1,0 +1,639 @@
+{
+  "label": "v0.4.0-rc.1",
+  "extensionPath": "E:\\GitHub\\wumen\\.output\\chrome-mv3",
+  "legacySetup": false,
+  "measuredAt": "2026-12-11T13:03:35.674Z",
+  "plannedMinutes": 15,
+  "actualMinutes": 15.02,
+  "rounds": 449,
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+  "samples": [
+    {
+      "at": "2026-12-11T12:48:35.050Z",
+      "elapsedMinutes": 0.01,
+      "phase": "round-1-phase-1",
+      "longTasks": 0,
+      "heap": 2622296,
+      "scriptDuration": 0.009075,
+      "taskDuration": 0.043819,
+      "layoutCount": 5,
+      "nodes": 68,
+      "content": {
+        "applyCount": 4,
+        "totalRuns": 4,
+        "selectorScans": 44,
+        "ledgerEntries": 5,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T12:49:05.909Z",
+      "elapsedMinutes": 0.52,
+      "phase": "round-16-phase-4",
+      "longTasks": 0,
+      "heap": 2485508,
+      "scriptDuration": 0.195989,
+      "taskDuration": 0.476333,
+      "layoutCount": 100,
+      "nodes": 1818,
+      "content": {
+        "applyCount": 272,
+        "totalRuns": 272,
+        "selectorScans": 2992,
+        "ledgerEntries": 45,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T12:49:37.389Z",
+      "elapsedMinutes": 1.05,
+      "phase": "round-32-phase-2",
+      "longTasks": 0,
+      "heap": 2655776,
+      "scriptDuration": 0.52561,
+      "taskDuration": 1.183747,
+      "layoutCount": 211,
+      "nodes": 4453,
+      "content": {
+        "applyCount": 469,
+        "totalRuns": 469,
+        "selectorScans": 5159,
+        "ledgerEntries": 106,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T12:50:07.957Z",
+      "elapsedMinutes": 1.56,
+      "phase": "round-47-phase-5",
+      "longTasks": 0,
+      "heap": 2987164,
+      "scriptDuration": 1.028411,
+      "taskDuration": 2.042631,
+      "layoutCount": 304,
+      "nodes": 6176,
+      "content": {
+        "applyCount": 731,
+        "totalRuns": 731,
+        "selectorScans": 8041,
+        "ledgerEntries": 145,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T12:50:39.660Z",
+      "elapsedMinutes": 2.08,
+      "phase": "round-63-phase-3",
+      "longTasks": 0,
+      "heap": 2910936,
+      "scriptDuration": 1.842211,
+      "taskDuration": 3.525891,
+      "layoutCount": 413,
+      "nodes": 8733,
+      "content": {
+        "applyCount": 967,
+        "totalRuns": 967,
+        "selectorScans": 10637,
+        "ledgerEntries": 205,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T12:51:09.834Z",
+      "elapsedMinutes": 2.59,
+      "phase": "round-78-phase-0",
+      "longTasks": 0,
+      "heap": 3186228,
+      "scriptDuration": 2.862244,
+      "taskDuration": 5.340644,
+      "layoutCount": 527,
+      "nodes": 11352,
+      "content": {
+        "applyCount": 1195,
+        "totalRuns": 1195,
+        "selectorScans": 13145,
+        "ledgerEntries": 263,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T12:51:39.978Z",
+      "elapsedMinutes": 3.09,
+      "phase": "round-93-phase-3",
+      "longTasks": 0,
+      "heap": 3422508,
+      "scriptDuration": 4.135745,
+      "taskDuration": 7.418611,
+      "layoutCount": 617,
+      "nodes": 13057,
+      "content": {
+        "applyCount": 1429,
+        "totalRuns": 1429,
+        "selectorScans": 15719,
+        "ledgerEntries": 305,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T12:52:10.057Z",
+      "elapsedMinutes": 3.59,
+      "phase": "round-108-phase-0",
+      "longTasks": 0,
+      "heap": 2673576,
+      "scriptDuration": 5.577496,
+      "taskDuration": 9.96925,
+      "layoutCount": 730,
+      "nodes": 15623,
+      "content": {
+        "applyCount": 1655,
+        "totalRuns": 1655,
+        "selectorScans": 18205,
+        "ledgerEntries": 363,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T12:52:40.171Z",
+      "elapsedMinutes": 4.09,
+      "phase": "round-123-phase-3",
+      "longTasks": 0,
+      "heap": 2685228,
+      "scriptDuration": 7.264405,
+      "taskDuration": 12.662982,
+      "layoutCount": 818,
+      "nodes": 17378,
+      "content": {
+        "applyCount": 1889,
+        "totalRuns": 1889,
+        "selectorScans": 20779,
+        "ledgerEntries": 405,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T12:53:10.255Z",
+      "elapsedMinutes": 4.59,
+      "phase": "round-138-phase-0",
+      "longTasks": 0,
+      "heap": 2833396,
+      "scriptDuration": 9.178919,
+      "taskDuration": 16.045852,
+      "layoutCount": 935,
+      "nodes": 19960,
+      "content": {
+        "applyCount": 2116,
+        "totalRuns": 2116,
+        "selectorScans": 23276,
+        "ledgerEntries": 465,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T12:53:40.444Z",
+      "elapsedMinutes": 5.1,
+      "phase": "round-153-phase-3",
+      "longTasks": 0,
+      "heap": 3443248,
+      "scriptDuration": 11.24713,
+      "taskDuration": 19.474908,
+      "layoutCount": 1024,
+      "nodes": 21718,
+      "content": {
+        "applyCount": 2349,
+        "totalRuns": 2349,
+        "selectorScans": 25839,
+        "ledgerEntries": 505,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T12:54:12.219Z",
+      "elapsedMinutes": 5.63,
+      "phase": "round-169-phase-1",
+      "longTasks": 0,
+      "heap": 3392568,
+      "scriptDuration": 13.543724,
+      "taskDuration": 23.818376,
+      "layoutCount": 1143,
+      "nodes": 24366,
+      "content": {
+        "applyCount": 2579,
+        "totalRuns": 2579,
+        "selectorScans": 28369,
+        "ledgerEntries": 565,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T12:54:42.952Z",
+      "elapsedMinutes": 6.14,
+      "phase": "round-184-phase-4",
+      "longTasks": 0,
+      "heap": 3237492,
+      "scriptDuration": 16.485008,
+      "taskDuration": 28.447567,
+      "layoutCount": 1237,
+      "nodes": 26142,
+      "content": {
+        "applyCount": 2847,
+        "totalRuns": 2847,
+        "selectorScans": 31317,
+        "ledgerEntries": 605,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T12:55:14.493Z",
+      "elapsedMinutes": 6.66,
+      "phase": "round-200-phase-2",
+      "longTasks": 0,
+      "heap": 2834936,
+      "scriptDuration": 18.845185,
+      "taskDuration": 33.303552,
+      "layoutCount": 1344,
+      "nodes": 28636,
+      "content": {
+        "applyCount": 3044,
+        "totalRuns": 3044,
+        "selectorScans": 33484,
+        "ledgerEntries": 666,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T12:55:45.048Z",
+      "elapsedMinutes": 7.17,
+      "phase": "round-215-phase-5",
+      "longTasks": 0,
+      "heap": 2969516,
+      "scriptDuration": 22.230086,
+      "taskDuration": 38.705156,
+      "layoutCount": 1438,
+      "nodes": 30412,
+      "content": {
+        "applyCount": 3307,
+        "totalRuns": 3307,
+        "selectorScans": 36377,
+        "ledgerEntries": 705,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T12:56:17.029Z",
+      "elapsedMinutes": 7.71,
+      "phase": "round-231-phase-3",
+      "longTasks": 1,
+      "heap": 4264064,
+      "scriptDuration": 25.69187,
+      "taskDuration": 44.623067,
+      "layoutCount": 1545,
+      "nodes": 32967,
+      "content": {
+        "applyCount": 3545,
+        "totalRuns": 3545,
+        "selectorScans": 38995,
+        "ledgerEntries": 765,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T12:56:47.050Z",
+      "elapsedMinutes": 8.21,
+      "phase": "round-246-phase-0",
+      "longTasks": 2,
+      "heap": 3141072,
+      "scriptDuration": 29.210114,
+      "taskDuration": 50.858118,
+      "layoutCount": 1656,
+      "nodes": 35554,
+      "content": {
+        "applyCount": 3770,
+        "totalRuns": 3770,
+        "selectorScans": 41470,
+        "ledgerEntries": 822,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T12:57:17.342Z",
+      "elapsedMinutes": 8.71,
+      "phase": "round-261-phase-3",
+      "longTasks": 4,
+      "heap": 3415928,
+      "scriptDuration": 33.160361,
+      "taskDuration": 57.089037,
+      "layoutCount": 1745,
+      "nodes": 37299,
+      "content": {
+        "applyCount": 4007,
+        "totalRuns": 4007,
+        "selectorScans": 44077,
+        "ledgerEntries": 865,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T12:57:48.970Z",
+      "elapsedMinutes": 9.24,
+      "phase": "round-277-phase-1",
+      "longTasks": 6,
+      "heap": 3628928,
+      "scriptDuration": 37.427409,
+      "taskDuration": 64.253151,
+      "layoutCount": 1860,
+      "nodes": 39909,
+      "content": {
+        "applyCount": 4233,
+        "totalRuns": 4233,
+        "selectorScans": 46563,
+        "ledgerEntries": 925,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T12:58:19.754Z",
+      "elapsedMinutes": 9.75,
+      "phase": "round-292-phase-4",
+      "longTasks": 8,
+      "heap": 4228288,
+      "scriptDuration": 42.674692,
+      "taskDuration": 72.257833,
+      "layoutCount": 1957,
+      "nodes": 41668,
+      "content": {
+        "applyCount": 4501,
+        "totalRuns": 4501,
+        "selectorScans": 49511,
+        "ledgerEntries": 965,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T12:58:51.268Z",
+      "elapsedMinutes": 10.28,
+      "phase": "round-308-phase-2",
+      "longTasks": 10,
+      "heap": 3151332,
+      "scriptDuration": 46.663902,
+      "taskDuration": 79.558332,
+      "layoutCount": 2061,
+      "nodes": 44228,
+      "content": {
+        "applyCount": 4697,
+        "totalRuns": 4697,
+        "selectorScans": 51667,
+        "ledgerEntries": 1026,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T12:59:21.751Z",
+      "elapsedMinutes": 10.79,
+      "phase": "round-323-phase-5",
+      "longTasks": 19,
+      "heap": 3852596,
+      "scriptDuration": 52.792339,
+      "taskDuration": 88.84052,
+      "layoutCount": 2156,
+      "nodes": 45998,
+      "content": {
+        "applyCount": 4960,
+        "totalRuns": 4960,
+        "selectorScans": 54560,
+        "ledgerEntries": 1065,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T12:59:54.109Z",
+      "elapsedMinutes": 11.32,
+      "phase": "round-339-phase-3",
+      "longTasks": 23,
+      "heap": 3996792,
+      "scriptDuration": 58.00579,
+      "taskDuration": 97.842692,
+      "layoutCount": 2265,
+      "nodes": 48554,
+      "content": {
+        "applyCount": 5210,
+        "totalRuns": 5210,
+        "selectorScans": 57310,
+        "ledgerEntries": 1125,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T13:00:25.609Z",
+      "elapsedMinutes": 11.85,
+      "phase": "round-355-phase-1",
+      "longTasks": 27,
+      "heap": 3053344,
+      "scriptDuration": 63.197869,
+      "taskDuration": 107.391872,
+      "layoutCount": 2381,
+      "nodes": 51150,
+      "content": {
+        "applyCount": 5429,
+        "totalRuns": 5429,
+        "selectorScans": 59719,
+        "ledgerEntries": 1185,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T13:00:56.342Z",
+      "elapsedMinutes": 12.36,
+      "phase": "round-370-phase-4",
+      "longTasks": 36,
+      "heap": 3389400,
+      "scriptDuration": 69.552609,
+      "taskDuration": 117.403907,
+      "layoutCount": 2474,
+      "nodes": 52926,
+      "content": {
+        "applyCount": 5697,
+        "totalRuns": 5697,
+        "selectorScans": 62667,
+        "ledgerEntries": 1225,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T13:01:27.879Z",
+      "elapsedMinutes": 12.89,
+      "phase": "round-386-phase-2",
+      "longTasks": 44,
+      "heap": 3783904,
+      "scriptDuration": 74.542872,
+      "taskDuration": 126.45122,
+      "layoutCount": 2579,
+      "nodes": 55482,
+      "content": {
+        "applyCount": 5894,
+        "totalRuns": 5894,
+        "selectorScans": 64834,
+        "ledgerEntries": 1286,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T13:01:58.334Z",
+      "elapsedMinutes": 13.4,
+      "phase": "round-401-phase-5",
+      "longTasks": 68,
+      "heap": 3244264,
+      "scriptDuration": 81.50174,
+      "taskDuration": 137.305478,
+      "layoutCount": 2672,
+      "nodes": 57322,
+      "content": {
+        "applyCount": 6158,
+        "totalRuns": 6158,
+        "selectorScans": 67738,
+        "ledgerEntries": 1325,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T13:02:30.838Z",
+      "elapsedMinutes": 13.94,
+      "phase": "round-417-phase-3",
+      "longTasks": 90,
+      "heap": 3588764,
+      "scriptDuration": 88.27194,
+      "taskDuration": 148.486913,
+      "layoutCount": 2778,
+      "nodes": 59812,
+      "content": {
+        "applyCount": 6414,
+        "totalRuns": 6414,
+        "selectorScans": 70554,
+        "ledgerEntries": 1385,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T13:03:02.153Z",
+      "elapsedMinutes": 14.46,
+      "phase": "round-433-phase-1",
+      "longTasks": 110,
+      "heap": 3398964,
+      "scriptDuration": 94.628945,
+      "taskDuration": 159.952633,
+      "layoutCount": 2895,
+      "nodes": 62470,
+      "content": {
+        "applyCount": 6630,
+        "totalRuns": 6630,
+        "selectorScans": 72930,
+        "ledgerEntries": 1445,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T13:03:32.795Z",
+      "elapsedMinutes": 14.97,
+      "phase": "round-448-phase-4",
+      "longTasks": 133,
+      "heap": 3908900,
+      "scriptDuration": 101.532951,
+      "taskDuration": 170.859686,
+      "layoutCount": 2988,
+      "nodes": 64184,
+      "content": {
+        "applyCount": 6898,
+        "totalRuns": 6898,
+        "selectorScans": 75878,
+        "ledgerEntries": 1485,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    },
+    {
+      "at": "2026-12-11T13:03:35.658Z",
+      "elapsedMinutes": 15.02,
+      "phase": "final",
+      "longTasks": 133,
+      "heap": 3292276,
+      "scriptDuration": 101.551582,
+      "taskDuration": 170.879739,
+      "layoutCount": 2988,
+      "nodes": 64184,
+      "content": {
+        "applyCount": 6898,
+        "totalRuns": 6898,
+        "selectorScans": 75878,
+        "ledgerEntries": 1485,
+        "eventListeners": 11,
+        "mutationObservers": 1,
+        "errors": []
+      }
+    }
+  ],
+  "longTasks": {
+    "count": 133,
+    "totalMs": 7658,
+    "maxMs": 116
+  },
+  "heapDeltaBytes": 669980,
+  "caveat": "本文件只记录原始观测值。未观察到长任务不等于整体性能通过；结论以多版本对照与人工分析为准。"
+}

@@ -46,6 +46,19 @@
 - [ ] P0 真实平台匿名人工验收。
 - [ ] 根据人工验收修复误伤并发布 Stable。
 
+## Phase 2.5：v0.4.0 Gate Intelligence
+
+- [x] 九种 Gate 类型与确定性分类器。
+- [x] 脱敏证据（selector / text / route / content / interaction）。
+- [x] 内容可用性探针（文本、图片、视频、卡片）与最强信号合并。
+- [x] 策略门禁：硬限制 + 空内容 + 高置信度才显示说明。
+- [x] Restricted View：Shadow DOM、单句、无装饰、可恢复。
+- [x] 软登录原生关闭与延迟重查。
+- [x] RedNote 独立适配与精确 host 权限。
+- [x] Gate 单元/集成/E2E、压力测试与 15 分钟 soak。
+- [ ] 六个平台（含 RedNote）真实公网 smoke 与人工验收。
+- [ ] 根据人工验收调整阈值、文案与选择器。
+
 ## Phase 3：稳定性与规则质量
 
 - [ ] 采用更稳定的语义锚点，减少纯类名依赖。
@@ -70,7 +83,7 @@
 ## 发布门禁
 
 - 单元/集成/E2E 全部通过。
-- `pnpm audit:manifest` 通过：只允许五个受支持站点的静态内容脚本与 host 权限，拒绝 `<all_urls>`、无关域名、测试消息与远程代码。
+- `pnpm audit:manifest` 通过：只允许六个受支持站点的静态内容脚本与 host 权限，拒绝 `<all_urls>`、无关域名、测试消息与远程代码。
 - 依赖审计无 high/critical。
 - P0 平台完成匿名全新配置人工验收。
 - 未完成上述门禁时只发布对应版本的 `vX.Y.Z-rc.N`，不得标记 Stable。

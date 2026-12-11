@@ -6,21 +6,24 @@ Wumen 只对经过验证的站点启用规则。状态说明：
 - `beta`：规则可用，仍可能因平台改版失效。
 - `experimental`：规则覆盖有限，优先观察兼容性。
 
-当前所有站点均为 `beta` 或 `experimental`，尚未完成 v0.3.0 的人工验收。安装并允许五个站点的精确 origin 后，五个平台默认自动增强，无需逐站点击。
+当前所有站点均为 `beta` 或 `experimental`，尚未完成 v0.4.0 的人工验收。安装并允许六个站点的精确 origin 后，六个平台默认自动增强，无需逐站点击。
 
 ## 验收状态
 
 平台状态分为四层：`implementation`（代码与规则存在）、`automated`（fixture/单元/集成通过）、`live`（真实公网自动观测）、`manual`（人工验收）。fixture 通过不计入 `live`，自动观测不计入 `manual`。
 
-| 平台     | implementation | automated                     | live（2026-12-11）                 | manual       |
-| -------- | -------------- | ----------------------------- | ---------------------------------- | ------------ |
-| 知乎     | 已实现         | fixture E2E + 集成            | restricted（跳转 /signin，验证码） | not_executed |
-| 小红书   | 已实现         | fixture E2E + 集成            | restricted（website-login/error）  | not_executed |
-| 抖音     | 已实现         | 规则目录 + 适配器集成         | restricted（验证码）               | not_executed |
-| Bilibili | 已实现         | 适配器集成 + 真实目标自动观测 | running（隐藏 4 个审查广告标记）   | not_executed |
-| 微博     | 已实现         | 规则目录 + 适配器集成         | restricted（/newlogin）            | not_executed |
+下表 `live` 列是 v0.3.0 的观测结果。v0.4.0 本轮没有重跑公网 smoke，因此这些结果不能写成 v0.4.0 的真实平台通过；RedNote 为未观测。
 
-`restricted` 表示平台主动阻断（登录、验证码、网络风险或限制路由），`not_executed` 表示人工验收未执行，两者不混用。Bilibili 的 `live` 只表示未登录公网页面可访问且 Wumen 已运行，不代表人工验收通过。详细记录见 [v0.3.0 验收记录](testing/acceptance-2026-12-11-v0.3.0.md)。
+| 平台     | implementation | automated（v0.4.0）      | live（v0.3.0 观测）                | manual       |
+| -------- | -------------- | ------------------------ | ---------------------------------- | ------------ |
+| 知乎     | 已实现         | fixture E2E + 集成       | restricted（跳转 /signin，验证码） | not_executed |
+| 小红书   | 已实现         | fixture E2E + 集成       | restricted（website-login/error）  | not_executed |
+| RedNote  | 已实现         | fixture E2E + 集成       | 未观测                             | not_executed |
+| 抖音     | 已实现         | fixture E2E + 集成       | restricted（验证码）               | not_executed |
+| Bilibili | 已实现         | 适配器集成 + fixture E2E | running（隐藏 4 个审查广告标记）   | not_executed |
+| 微博     | 已实现         | fixture E2E + 集成       | restricted（/newlogin）            | not_executed |
+
+`restricted` 表示平台主动阻断（登录、验证码、网络风险或限制路由），`not_executed` 表示人工验收未执行，`未观测` 表示本轮没有执行真实公网访问，三者不混用。v0.4.0 的自动化覆盖与缺口见 [Gate 测试矩阵](testing/GATE_TEST_MATRIX.md)。
 
 ## 权限范围
 
@@ -30,25 +33,29 @@ Wumen 只对经过验证的站点启用规则。状态说明：
 | -------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------ | ---------------------------------- |
 | 知乎     | `www.zhihu.com`、`zhuanlan.zhihu.com`              | `api.zhihu.com`（接口 XHR）、`static.zhihu.com`（静态资源）、视频 CDN                      | 在问题、回答、专栏页移除登录墙与广告，恢复复制   | 旧通配授权覆盖新范围，无需重新授权 |
 | 小红书   | `www.xiaohongshu.com`                              | `edith.xiaohongshu.com`（接口）、`*.xhscdn.com`（CDN，本就未授权）                         | 笔记页登录容器、下载提示与复制恢复               | 同上                               |
+| RedNote  | `rednote.com`、`www.rednote.com`                   | 任何子域 API、CDN、登录跳转与 Cookie 域（未声明）；不使用 `*://*.rednote.com/*`            | 笔记页登录容器、App 提示、推广与复制恢复         | 新站点，无旧授权                   |
 | 抖音     | `www.douyin.com`                                   | `v.douyin.com`（短链跳转，最终落在 www 域）、接口域名                                      | 推荐页、搜索页与视频页的登录面板、广告、App 浮层 | 同上                               |
 | Bilibili | `www`、`space`、`live`、`t`、`search.bilibili.com` | `api.bilibili.com`（接口 XHR）、`manga` / `member` / `game.bilibili.com` 等无规则子站      | 视频页、空间、直播、动态与搜索页的广告与登录弹窗 | 同上                               |
 | 微博     | `weibo.com`、`s.weibo.com`                         | `card.weibo.com`（移动卡片页）、`passport.weibo.com`（SSO 跳转域，按 restricted 路径上报） | 首页信息流与搜索页的广告、登录弹窗、复制恢复     | 同上                               |
+
+RedNote 的权限范围是 v0.4.0 新增，精确到两个 origin；它不继承小红书或其他平台的授权，也不使用通配子域。
 
 收窄不改变任何已支持页面的行为：所有适配器规则的作用域名都在保留列表内。从 Chrome 扩展管理页按站点撤销访问时，收窄后的 origin 与旧通配授权都会触发相同的停用与恢复流程。
 
 ## 支持矩阵
 
-| 平台     | 优先级 | 状态         | 免登录遮罩 | 广告/推广 | App 提示 | 复制恢复 | 视频增强 | 推荐过滤 |
-| -------- | ------ | ------------ | ---------- | --------- | -------- | -------- | -------- | -------- |
-| 知乎     | P0     | beta         | 是         | 是        | 是       | 是       | —        | 默认关闭 |
-| 小红书   | P0     | beta         | 是         | 是        | 是       | 是       | —        | 默认关闭 |
-| 抖音     | P1     | experimental | 是         | 是        | 是       | —        | 是       | 默认关闭 |
-| Bilibili | P1     | beta         | 是         | 是        | 是       | 是       | 是       | 默认关闭 |
-| 微博     | P2     | experimental | 是         | 是        | 是       | 是       | —        | 默认关闭 |
+| 平台     | 优先级 | 状态         | 访问判定 | 免登录遮罩 | 广告/推广 | App 提示 | 复制恢复 | 视频增强 | 推荐过滤 |
+| -------- | ------ | ------------ | -------- | ---------- | --------- | -------- | -------- | -------- | -------- |
+| 知乎     | P0     | beta         | 是       | 是         | 是        | 是       | 是       | —        | 默认关闭 |
+| 小红书   | P0     | beta         | 是       | 是         | 是        | 是       | 是       | —        | 默认关闭 |
+| RedNote  | P0     | beta         | 是       | 是         | 是        | 是       | 是       | —        | 默认关闭 |
+| 抖音     | P1     | experimental | 是       | 是         | 是        | 是       | —        | 是       | 默认关闭 |
+| Bilibili | P1     | beta         | 是       | 是         | 是        | 是       | 是       | 是       | 默认关闭 |
+| 微博     | P2     | experimental | 是       | 是         | 是        | 是       | 是       | —        | 默认关闭 |
 
 ## 规则范围
 
-规则来源、上游固定提交与许可证见 [上游审计](research/UPSTREAM_AUDIT.md)。所有规则只处理自身写入，站点在增强期间改写元素时以站点为准。
+规则来源、上游固定提交与许可证见 [v0.3.0 上游审计](research/UPSTREAM_AUDIT.md) 与 [v0.4.0 增量审计](research/UPSTREAM_AUDIT_V0.4.0.md)。所有规则只处理自身写入，站点在增强期间改写元素时以站点为准。
 
 ### 知乎
 
@@ -67,6 +74,18 @@ Wumen 只对经过验证的站点启用规则。状态说明：
 - App 提示：`.download-app`、`.open-app`、`.download-btn` 及同类名。
 - 推广笔记：类名含 `sponsored` / `commercial` / `note-ad` 且文本包含推广标识；笔记正文受保护。
 - 正文复制：`.note-content`、`.note-text`、`.note-detail .desc`、`.note-scroller .desc`；不再处理任意 `.desc`。
+
+### RedNote
+
+RedNote 使用独立 `SiteId`、独立适配器与独立 GateProfile；它与小红书共享探针实现，但不共享登录容器、路由或规则常量。
+
+- 登录容器：`.login-container`、`.login-modal`；遮罩 `.reds-mask`、`.login-mask` 仅在登录容器存在且具备登录证据时处理。
+- 登录/风控错误页：`/login`、`/website-login` 等路径按限制路由判定；验证码容器 `#redcaptcha` 与风控容器 `.access-modal` 只用于说明，不隐藏、不绕过。
+- App 提示：`.open-app-btn`、`.download-app`、`[class*="open-app"]`。
+- 推广笔记：类名含 `sponsored` / `commercial` / `note-ad` 且文本包含推广标识；笔记正文受保护。
+- 正文复制：`.note-content`、`.note-text`、`.note-detail .desc`。
+- 内容探针：笔记文本 ≥ 20 字或已解码图片 ≥ 1；信息流有效卡片 ≥ 2。
+- 真实公网：v0.4.0 本轮未执行 smoke，`live` 为未观测；自动化只达到 fixture 级证据。
 
 ### 抖音
 
@@ -99,8 +118,11 @@ Wumen 只对经过验证的站点启用规则。状态说明：
 - 部分广告由服务端直接返回且没有稳定标识，只能基于明确标记或文案过滤，可能漏过。
 - 静态过滤列表中的选择器可能被站点复用到正常内容；Wumen 通过登录证据、命中上限与正文/播放器保护降低误伤，但不能覆盖所有页面变体。
 - 登录遮罩移除仅影响前端展示，不能替代服务端鉴权，也不改变账号可访问的内容。
-- 不处理验证码、付费墙、DRM、地区限制或年龄限制。
+- 不处理验证码、付费墙、DRM、地区限制或年龄限制；这些情况由 Gate Intelligence 识别并如实说明，不尝试绕过。
 - 知乎、小红书、抖音、微博的未登录公网观测被阻断，相关规则只有 fixture 与自动化证据，不能写成真实平台人工通过。
+- RedNote 在 v0.4.0 未执行真实公网 smoke；其 `live` 为未观测，`manual` 为未执行。
+- v0.4.0 没有重跑五个既有平台的公网 smoke；文中的 `live` 结果均来自 v0.3.0，不能当作 v0.4.0 通过证据。
+- `all_frames: false`，跨域 iframe 内的限制不参与判定。
 
 ## 新增站点
 
@@ -109,9 +131,10 @@ Wumen 只对经过验证的站点启用规则。状态说明：
 1. 在 `src/shared/sites.ts` 注册域名与精确 host 权限范围。
 2. 在 `src/shared/types.ts` 增加 `SiteId`。
 3. 在 `src/adapters/` 新建适配器与声明式规则。
-4. 在 `src/adapters/index.ts` 注册。
-5. 添加单元/集成测试与 fixture。
-6. 记录规则来源、置信度、上游固定提交与副作用。
-7. 更新本文档、`docs/research/UPSTREAM_AUDIT.md` 与 `CHANGELOG.md`。
+4. 在 `src/adapters/gates.ts` 增加独立 `GateProfile`（选择器、限制路由、登录容器、关闭控件与内容探针）。
+5. 在 `src/adapters/index.ts` 注册。
+6. 添加单元/集成测试与 fixture；在 `scripts/audit-manifest.mjs` 与 E2E 路由中同步 origin。
+7. 记录规则来源、置信度、上游固定提交与副作用。
+8. 更新本文档、`docs/research/UPSTREAM_AUDIT_V0.4.0.md`（或新版本增量审计）与 `CHANGELOG.md`。
 
-不得为新增站点扩大 `<all_urls>` 或追加与功能无关的权限。
+不得为新增站点扩大 `<all_urls>` 或追加与功能无关的权限；不得复用其他站点的登录容器或路由来冒充独立适配。

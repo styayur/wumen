@@ -1,6 +1,6 @@
 # 参考资料与来源
 
-Wumen 的规则来自对公开页面行为的观察，以及少量公开过滤列表中的明确选择器。完整审计矩阵、源文件、固定提交与已知问题见 [上游审计](research/UPSTREAM_AUDIT.md)。
+Wumen 的规则来自对公开页面行为的观察，以及少量公开过滤列表中的明确选择器。完整审计矩阵、源文件、固定提交与已知问题见 [v0.3.0 上游审计](research/UPSTREAM_AUDIT.md)；v0.4.0 的 RedNote 与 Gate Intelligence 增量见 [v0.4.0 上游审计](research/UPSTREAM_AUDIT_V0.4.0.md) 与 [Gate Intelligence 研究](research/GATE_INTELLIGENCE_RESEARCH.md)。
 
 **未复制上述项目的源代码。** 除明确标注为“选择器转换”的规则数据外，实现为独立编写的声明式选择器与通用规则引擎。无许可证项目只做行为研究。
 
@@ -15,7 +15,7 @@ Wumen 的规则来自对公开页面行为的观察，以及少量公开过滤�
 | [AdguardTeam/AdguardFilters](https://github.com/AdguardTeam/AdguardFilters)     | `e842564e477355034374b62580f4f61ce9caa07e` | GPL-3.0                                 | 中文过滤列表中的明确广告选择器                    | 选择器转换                        |
 | [uBlockOrigin/uAssets](https://github.com/uBlockOrigin/uAssets)                 | `686a39b991c50f816a96776ca2e0bc8a4e6582d5` | GPL-3.0                                 | 固定快照规则审查                                  | 已审查，无可安全转换条目          |
 | [gorhill/uBlock](https://github.com/gorhill/uBlock)                             | `25949b66a46f3ffffe70986cf77c4f1d3529b8b3` | GPL-3.0                                 | 元素隐藏模型与低开销 DOM 观察                     | 设计参考，未复制代码              |
-| [easylist/easylistchina](https://github.com/easylist/easylistchina)             | `2cbb483c24dc2567783a7a97234a9c76c616003e` | CC BY-SA 3.0 / GPL-3.0（EasyList 条款） | 五个平台的少量明确广告选择器                      | 选择器转换                        |
+| [easylist/easylistchina](https://github.com/easylist/easylistchina)             | `2cbb483c24dc2567783a7a97234a9c76c616003e` | CC BY-SA 3.0 / GPL-3.0（EasyList 条款） | 既有五个平台的少量明确广告选择器                  | 选择器转换                        |
 
 许可证兼容性说明：
 
@@ -42,11 +42,12 @@ Wumen 的规则来自对公开页面行为的观察，以及少量公开过滤�
 
 - 知乎：https://www.zhihu.com/
 - 小红书：https://www.xiaohongshu.com/
+- RedNote：https://www.rednote.com/
 - 抖音：https://www.douyin.com/
 - Bilibili：https://www.bilibili.com/
 - 微博：https://weibo.com/
 
-平台页面结构会变化。规则中的 `source` 字段记录观察时间或固定快照，当前包括 `wumen:observed:2026-12`、`easylistchina@2cbb483`、`adguard-cn@e842564` 与 `bilibili-evolved@5015359`。
+平台页面结构会变化。规则中的 `source` 字段记录观察时间或固定快照，当前包括 `wumen:observed:2026-12`、`easylistchina@2cbb483`、`adguard-cn@e842564` 与 `bilibili-evolved@5015359`。RedNote 规则全部为 `wumen:observed:2026-12`，未从过滤列表转换。
 
 ## 合规边界
 

@@ -2,6 +2,45 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 的结构，版本号遵循 SemVer。
 
+## [0.4.0-rc.1] - 2026-12-11
+
+Gate Intelligence：访问判定、内容可用性探测、受限说明、软登录恢复与 RedNote 独立适配。`manifest.version` 为 `0.4.0`，GitHub Release 标记为 `v0.4.0-rc.1`，因为六个平台的匿名人工验收仍未完成。
+
+### Added
+
+- Gate Intelligence 管线：证据收集 → 分类 → 内容探针 → 策略 → 状态机 → 恢复 / 说明。九种 Gate 类型：`none`、`app-promo`、`soft-login`、`auth-required`、`captcha`、`risk-control`、`paywall`、`geo-restriction`、`unknown`。
+- 脱敏证据：`selector`、`text`、`route`、`content`、`interaction`、`platform-signal`，只保留 token，不含正文、完整 URL、Cookie 或 Token。
+- 内容可用性探针：文本、图片、视频、卡片四类检查，按最强信号合并为 `ready` / `partial` / `empty` / `unknown`；不依据单个 DOM 节点判定。
+- 策略门禁：只有「硬限制 + 内容为空 + 高置信度」才显示受限说明；`unknown` 不归因、不提示；`partial` 视为可用；用户主动登录让行。
+- Restricted View：Shadow DOM、全屏浅底、深灰单句、无边框/卡片/阴影/图标/按钮/链接；实例唯一、多实例隔离、内容恢复或暂停时移除。
+- 软登录恢复：只在平台登录容器内点击平台自己的关闭控件，关闭后延迟重查，最多两次；不删除容器、不触碰验证码/风控/付费 UI。
+- RedNote 独立适配器：站点 ID、路由、登录容器、关闭控件、推广选择器与 GateProfile 独立维护；host 权限精确为 `https://rednote.com/*` 与 `https://www.rednote.com/*`。
+- 诊断新增 `gate`：阶段、类型、内容状态、置信度、证据、策略动作与原因、说明层状态、用户意图、恢复次数。
+- 新增单元与集成测试：分类器、策略、内容探针、Restricted View、Gate 控制器、debounce 饥饿回归、RedNote 集成。
+- 新增 E2E：RedNote 笔记/验证码/风控/信息流、抖音、微博、真实剪贴板复制与站点复制拦截隔离、说明层 computedStyle 与暂停恢复。
+- 新增文档：Gate Intelligence、内容可用性、Restricted View、v0.4.0 上游审计、设计研究、测试矩阵。
+
+### Changed
+
+- 支持平台从五个扩展为六个，host 权限从十一条精确 origin 扩展为十三条。
+- `manifest.version`、适配器版本与规则版本更新为 `0.4.0`；RedNote 使用独立 `SiteId`。
+- 页面状态与 `statusReason` 使用 Gate 判定：硬限制且内容为空时报告 `restricted`，不再仅凭样式或隐藏数量判断成功。
+- 小红书适配器补上 GateProfile 接线，避免继续走旧的 `restricted-path` 推断。
+- manifest 审计、发行验证脚本与测试同步到六站点、十三条 origin。
+
+### Fixed
+
+- 持续 DOM 变异导致 Gate 求值无法发生（debounce 被无限重置）：改为保留最早截止时间，后续请求合并到已安排的求值。
+- RedNote 登录/验证面不会被规则隐藏或绕过；验证码与风控只用于识别与说明。
+
+### Testing
+
+- 单元 + 集成：158 项通过。
+- Playwright E2E：24 项通过（无头 Chromium，fixture 路由）。
+- 类型检查、lint、格式检查、正式构建与 `audit:manifest` 通过。
+- 压力测试：`docs/testing/perf-v0.4.0-rc.1.json`；15 分钟 soak：15.02 分钟、449 轮，长任务 133 个（最大 116ms），堆增长 669,980 字节，见 `docs/testing/soak-v0.4.0-rc.1.json`。
+- v0.4.0 未重跑真实公网 smoke；RedNote `live` 未观测；所有平台 `manual: not_executed`。v0.3.0 的公网观测不能作为 v0.4.0 的真实平台通过证据。
+
 ## [0.3.0-rc.2] - 2026-12-11
 
 完整性加固：CSS 所有权隔离、登录意图判断、host 权限收窄、真实升级测试与长期运行验证。`manifest.version` 为 `0.3.0`，GitHub Release 标记为 `v0.3.0-rc.2`，因为 P0 平台的匿名人工验收仍未完成。
@@ -115,6 +154,8 @@
 - 外部撤销权限的 E2E 事件由仅存在于 `WUMEN_E2E=1` 构建的消息模拟；正式构建不含该消息。
 - 稳定版 `v0.2.0` 需在 P0 平台完成匿名人工验收后评估。
 
+[0.4.0-rc.1]: https://github.com/styayur/wumen/releases/tag/v0.4.0-rc.1
+[0.3.0-rc.2]: https://github.com/styayur/wumen/releases/tag/v0.3.0-rc.2
 [0.3.0-rc.1]: https://github.com/styayur/wumen/releases/tag/v0.3.0-rc.1
 [0.2.0-rc.1]: https://github.com/styayur/wumen/releases/tag/v0.2.0-rc.1
 [0.1.0-rc.1]: https://github.com/styayur/wumen/releases/tag/v0.1.0-rc.1
