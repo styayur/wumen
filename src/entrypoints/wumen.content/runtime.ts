@@ -92,6 +92,7 @@ export class ContentRuntime {
   private started = false;
   private readonly scope = new ResourceScope(new ResourceRegistry());
   private readonly scheduler = new TaskScheduler();
+  private readonly session = new Map<string, unknown>();
   private adapterScope: ResourceScope | null = null;
   private departing = false;
   private readonly errors: string[] = [];
@@ -155,6 +156,7 @@ export class ContentRuntime {
         getUrl: this.getUrl,
         scope,
         scheduler: this.scheduler,
+        session: this.session,
       });
       if (!adapter) {
         this.disableAdapter();
@@ -290,6 +292,12 @@ export class ContentRuntime {
         this.adapter?.applyRules();
         sendResponse({ ok: true });
         return false;
+      case 'wumen:pause':
+        // Keep the document's trusted choices while paused. Permission loss
+        // still tears down the entire bridge via site-disabled below.
+        if (message.siteId === this.site.id) this.disableAdapter();
+        sendResponse({ ok: message.siteId === this.site.id });
+        return false;
       case 'wumen:site-disabled':
         if (message.siteId === this.site.id) {
           this.dispose();
@@ -314,11 +322,13 @@ export class ContentRuntime {
     const resources = this.scope.registry.snapshot();
     return {
       ...diagnostics,
+      siteEnabled: this.settings ? getSiteSettings(this.settings, this.site.id).enabled : false,
       errors: [...diagnostics.errors, ...this.errors].slice(0, 20),
       resourceCounters: {
         ledgerEntries: diagnostics.resourceCounters?.ledgerEntries ?? 0,
         eventListeners: resources.listener,
-        mutationObservers: resources.observer,
+        mutationObservers: diagnostics.resourceCounters?.mutationObservers ?? resources.observer,
+        animationFrames: resources.raf,
         observerSubscriptions: resources.subscription,
         timers: resources.timer,
         pendingTasks: resources.task,
@@ -336,6 +346,7 @@ export class ContentRuntime {
     this.disposed = true;
     this.disableAdapter();
     this.disposeScope(this.scope);
+    this.session.clear();
     clearRuntimeActive();
   }
 }

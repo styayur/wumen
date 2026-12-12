@@ -1,5 +1,5 @@
 export type ResourceKind =
-  'observer' | 'subscription' | 'listener' | 'timer' | 'task' | 'context' | 'dom' | 'other';
+  'observer' | 'subscription' | 'listener' | 'timer' | 'raf' | 'task' | 'context' | 'dom' | 'other';
 
 export class ResourceRegistry {
   private readonly active: Record<ResourceKind, number> = {
@@ -7,6 +7,7 @@ export class ResourceRegistry {
     subscription: 0,
     listener: 0,
     timer: 0,
+    raf: 0,
     task: 0,
     context: 0,
     dom: 0,
@@ -85,8 +86,14 @@ export class ResourceScope {
   }
 }
 
+interface PendingTask {
+  deadline: number;
+  release: () => void;
+  task: () => void;
+}
+
 export class TaskScheduler {
-  private readonly pending = new WeakMap<ResourceScope, Map<string, () => void>>();
+  private readonly pending = new WeakMap<ResourceScope, Map<string, PendingTask>>();
   private processedNodes = 0;
   private lastQueueDelayMs = 0;
   private maxQueueDelayMs = 0;
@@ -116,30 +123,42 @@ export class TaskScheduler {
       queue = new Map();
       this.pending.set(scope, queue);
     }
+    const queuedAt = performance.now();
+    const delay = Math.max(0, Math.min(delayMs, 10_000));
+    // The latest callback wins, but additional work cannot defer a due task.
+    // A pending frame may be suspended in a background tab. Explicit immediate
+    // work must still be able to replace it.
+    const deadline = frame && !delay ? Infinity : queuedAt + delay;
     const existing = queue.get(key);
-    if (existing) return existing;
+    if (existing) {
+      if (existing.deadline <= deadline) {
+        existing.task = task;
+        return existing.release;
+      }
+      existing.release();
+    }
     if (queue.size >= 64) throw new Error('Task scope capacity exceeded');
     const entries = queue;
-    const queuedAt = performance.now();
     let cancelDelivery: (() => void) | undefined;
     const release = scope.add('task', () => {
       entries.delete(key);
       cancelDelivery?.();
     });
-    entries.set(key, release);
+    const pending = { deadline, release, task };
+    entries.set(key, pending);
     const run = () => {
-      if (scope.disposed || entries.get(key) !== release) return;
+      if (scope.disposed || entries.get(key) !== pending) return;
       release();
       this.lastQueueDelayMs = performance.now() - queuedAt;
       this.maxQueueDelayMs = Math.max(this.maxQueueDelayMs, this.lastQueueDelayMs);
-      task();
+      pending.task();
     };
-    if (delayMs > 0) {
-      const timer = setTimeout(run, Math.min(delayMs, 10_000));
+    if (delay > 0) {
+      const timer = setTimeout(run, delay);
       cancelDelivery = scope.add('timer', () => clearTimeout(timer));
     } else if (frame) {
       const id = frame.requestAnimationFrame(run);
-      cancelDelivery = scope.add('other', () => frame.cancelAnimationFrame(id));
+      cancelDelivery = scope.add('raf', () => frame.cancelAnimationFrame(id));
     } else {
       queueMicrotask(run);
     }

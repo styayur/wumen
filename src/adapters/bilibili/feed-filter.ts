@@ -10,6 +10,8 @@ const SIDEBAR_LIVE =
   '#live_recommend_report, #live_recommand_report, .video-container-v1 .pop-live-small-mode';
 const LIVE_EVIDENCE = '.bili-live-card, a[href*="live.bilibili.com" i]';
 const HIDE_MARKER = 'data-wumen-live-hidden';
+const OWNER = 'data-wumen-live-owner';
+let nextOwner = 0;
 const SYNC_DEBOUNCE_MS = 200;
 
 export const BILIBILI_LIVE_SPEC = {
@@ -57,6 +59,17 @@ export function createBilibiliFeedFilter(
   const scope = runtime?.scope.child() ?? new ResourceScope(new ResourceRegistry());
   const scheduler = runtime?.scheduler ?? new TaskScheduler();
   const marked = new Set<Element>();
+  const owner = 'b' + (++nextOwner).toString(36) + '-' + Date.now().toString(36);
+  function owns(card: Element): boolean {
+    return card.getAttribute(OWNER) === owner && card.getAttribute(HIDE_MARKER) === 'live';
+  }
+  function release(card: Element): void {
+    if (card.getAttribute(OWNER) === owner) {
+      if (card.getAttribute(HIDE_MARKER) === 'live') card.removeAttribute(HIDE_MARKER);
+      card.removeAttribute(OWNER);
+    }
+    marked.delete(card);
+  }
   const pending = new Set<Element>();
   // Also keep protected live candidates so removing protection can reveal them.
   const liveCandidates = new Set<Element>();
@@ -133,29 +146,36 @@ export function createBilibiliFeedFilter(
           liveCandidates.add(card);
           shouldHide =
             spec.action.kind === 'procedural-hide' &&
+            !runtime?.protects?.(card) &&
             (sidebar || card.matches('.feed-card') || !wrapper) &&
             !playerContainer &&
             !card.querySelector(protection) &&
             !(player && (player.contains(card) || card.contains(player)));
         }
       }
-      if (shouldHide && !marked.has(card) && !card.hasAttribute(HIDE_MARKER)) hide.push(card);
-      if (!shouldHide && marked.has(card)) restore.push(card);
+      if (
+        shouldHide &&
+        !marked.has(card) &&
+        !card.hasAttribute(HIDE_MARKER) &&
+        !card.hasAttribute(OWNER)
+      )
+        hide.push(card);
+      if (marked.has(card) && (!shouldHide || !owns(card))) restore.push(card);
     }
     pending.clear();
     if (!hide.length && !restore.length && (!marked.size || style?.isConnected)) return;
     hub.write(() => {
-      for (const card of restore) {
-        if (card.getAttribute(HIDE_MARKER) === 'live') card.removeAttribute(HIDE_MARKER);
-        marked.delete(card);
-      }
+      for (const card of restore) release(card);
       if ((hide.length || marked.size) && doc.documentElement && !style?.isConnected) {
         style = doc.createElement('style');
         style.setAttribute('data-wumen-live-style', spec.siteId);
-        style.textContent = `[${HIDE_MARKER}]{display:none!important}`;
+        // Declarative media protection also covers the interval between a
+        // native player mount and the next procedural revalidation.
+        style.textContent = `[${OWNER}="${owner}"][${HIDE_MARKER}="live"]:not(:has(${protection})){display:none!important}`;
         (doc.head ?? doc.documentElement).append(style);
       }
       for (const card of hide) {
+        card.setAttribute(OWNER, owner);
         card.setAttribute(HIDE_MARKER, 'live');
         marked.add(card);
       }
@@ -187,6 +207,17 @@ export function createBilibiliFeedFilter(
   }
 
   return {
+    getRuleStats() {
+      const matched = style?.isConnected
+        ? [...marked].filter((card) => card.isConnected && owns(card)).length
+        : 0;
+      return matched ? [{ ruleId: spec.id, matched }] : [];
+    },
+    refresh() {
+      if (!started || disposed || !features[spec.featureId]) return;
+      for (const card of liveCandidates) pending.add(card);
+      evaluate();
+    },
     start(): void {
       if (started || disposed) return;
       started = true;
@@ -195,9 +226,7 @@ export function createBilibiliFeedFilter(
         pending.clear();
         liveCandidates.clear();
         hub.write(() => {
-          for (const card of marked) {
-            if (card.getAttribute(HIDE_MARKER) === 'live') card.removeAttribute(HIDE_MARKER);
-          }
+          for (const card of marked) release(card);
           marked.clear();
           style?.remove();
           style = null;

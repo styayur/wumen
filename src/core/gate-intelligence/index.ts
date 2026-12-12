@@ -1,3 +1,5 @@
+import type { MutationBatch } from '@/core/observation';
+import { GateProbes } from './probes';
 import type { PageContext } from '@/core/page-context';
 import type { FeatureFlags, FeatureId } from '@/shared/types';
 import { isElementRendered, nowStamp } from './content-verifier';
@@ -39,13 +41,14 @@ export interface GateControllerOptions {
 
 let INSTANCE_SEQ = 0;
 
-const PROMO_CONTENT_GUARD = 'main, article, .note-item, .note-content, .note-detail';
+const SURFACE_CONTENT_GUARD =
+  'main, article, video, audio, canvas, .RichText, .note-item, .note-content, .note-detail, .WB_text';
 const LOGIN_FORM_FIELDS =
   'input[type="password"], input[type="tel"], input[autocomplete="username"], input[autocomplete="current-password"], input[type="text"][name*="login" i], input[type="text"][name*="user" i]';
 
-function hasUsableLoginForm(doc: Document): boolean {
+function hasUsableLoginForm(doc: Document, probes: GateProbes): boolean {
   try {
-    return Array.from(doc.querySelectorAll(LOGIN_FORM_FIELDS)).some(isElementRendered);
+    return Array.from(probes.read(doc, LOGIN_FORM_FIELDS)).some((el) => isElementRendered(el));
   } catch {
     return false;
   }
@@ -62,7 +65,8 @@ function isStructural(element: Element, doc: Document): boolean {
   }
   try {
     return (
-      element.matches(PROMO_CONTENT_GUARD) || element.querySelector(PROMO_CONTENT_GUARD) !== null
+      element.matches(SURFACE_CONTENT_GUARD) ||
+      element.querySelector(SURFACE_CONTENT_GUARD) !== null
     );
   } catch {
     return element.querySelector('main, article') !== null;
@@ -156,7 +160,11 @@ export class GateController {
   private readonly markedPromos = new Set<Element>();
   private loginStyle: HTMLStyleElement | null = null;
   private readonly markedLogin = new Set<Element>();
-  private readonly releasedScrollClasses = new Set<string>();
+  private readonly releasedScrollClasses = new Map<Element, Set<string>>();
+  private readonly probes: GateProbes;
+  private dirty = false;
+  private pendingGate = false;
+  private revision = 0;
   private baseline: GateEvidenceCollection | null = null;
   private protectedSurfaces: readonly Element[] = [];
   private restrictedRoute = false;
@@ -164,6 +172,7 @@ export class GateController {
   constructor(options: GateControllerOptions) {
     this.doc = options.document;
     this.profile = options.profile;
+    this.probes = new GateProbes(this.profile, LOGIN_FORM_FIELDS);
     this.getUrl = options.getUrl;
     this.features = options.features;
     this.isUserInitiated = options.isUserInitiated ?? (() => false);
@@ -188,7 +197,9 @@ export class GateController {
     this.state.move('observing');
     if (this.getContext) this.currentUrl = this.getUrl();
     this.settleUntil = nowStamp() + INITIAL_SETTLE_MS;
-    this.requestEvaluation(INITIAL_SETTLE_MS + 20);
+    // BaseAdapter takes a synchronous first reading before making any writes.
+    // Standalone controllers still need the initial scheduled reading.
+    if (!this.getContext) this.requestEvaluation(INITIAL_SETTLE_MS + 20);
   }
 
   /**
@@ -200,7 +211,35 @@ export class GateController {
     if (this.disposed || !this.doc.body) {
       return;
     }
-    this.baseline = collectGateEvidence(this.doc, this.getUrl(), this.profile);
+    this.baseline = collectGateEvidence(this.doc, this.getUrl(), this.profile, this.probes);
+  }
+
+  getPerformance() {
+    return this.probes.snapshot();
+  }
+
+  get pending(): boolean {
+    return this.pendingGate;
+  }
+
+  get policyRevision(): number {
+    return this.revision;
+  }
+
+  invalidate(batch: MutationBatch): void {
+    if (this.pendingGate) return;
+    const change = this.probes.classify(batch, this.probeContent === 'ready');
+    this.pendingGate =
+      change === 'gate' ||
+      !this.observation ||
+      this.protectedSurfaces.some((node) => !node.isConnected) ||
+      this.isUserInitiated() !== this.observation.userInitiated;
+    this.dirty ||= this.pendingGate || change === 'content';
+  }
+
+  evaluateChanges(): void {
+    if (this.dirty || this.isUserInitiated() !== this.observation?.userInitiated)
+      this.evaluateNow(true);
   }
 
   setFeatures(features: FeatureFlags): void {
@@ -248,24 +287,58 @@ export class GateController {
       return;
     }
     if (!this.doc.body) {
-      this.requestEvaluation(160);
+      // Document-start may have no body. Its insertion is a hub signal.
+      this.dirty = true;
+      this.pendingGate = true;
       return;
     }
-    if (!force && this.lastEvaluationUrl === url && now - this.lastEvaluationAt < CACHE_WINDOW_MS) {
+    if (
+      !force &&
+      !this.dirty &&
+      this.lastEvaluationUrl === url &&
+      now - this.lastEvaluationAt < CACHE_WINDOW_MS
+    ) {
+      this.requestEvaluation(CACHE_WINDOW_MS - (now - this.lastEvaluationAt) + 1);
       return;
     }
     this.lastEvaluationAt = now;
     this.lastEvaluationUrl = url;
+    const start = performance.now();
+    this.probes.begin();
+    try {
+      this.evaluateEvidence(url, now);
+      this.dirty = false;
+      this.pendingGate = false;
+    } finally {
+      this.probes.record(performance.now() - start);
+    }
+  }
 
+  private evaluateEvidence(url: string, now: number): void {
     if (this.state.phase === 'idle' || this.state.phase === 'recovered') {
       this.state.move('observing');
     }
     this.state.move('deciding');
+    // The site may recycle a previously hidden login node as normal content.
+    // Release obsolete ownership before collecting content availability.
+    if (this.markedLogin.size) {
+      const selectors = [
+        ...this.profile.loginContainers,
+        ...(this.profile.loginBackdrops ?? []),
+      ].join(',');
+      if (
+        [...this.markedLogin].some(
+          (el) => !el.isConnected || !el.matches(selectors) || isStructural(el, this.doc),
+        )
+      ) {
+        this.write(() => this.clearLoginSurfaces());
+      }
+    }
     const context = this.getContext?.();
     const profileType = this.profile.contentProbe.detectPageType(this.doc, url);
     const pageType = context?.pageType === 'login' ? 'login' : profileType;
-    const probe = this.profile.contentProbe.inspect(this.doc, url, pageType);
-    const liveCollection = collectGateEvidence(this.doc, url, this.profile);
+    const probe = this.profile.contentProbe.inspect(this.doc, url, pageType, this.probes);
+    const liveCollection = collectGateEvidence(this.doc, url, this.profile, this.probes);
     const collected = this.baseline ? mergeBaseline(liveCollection, this.baseline) : liveCollection;
     this.baseline = null;
     const observation = classifyGate({
@@ -277,21 +350,34 @@ export class GateController {
       routeMatched: collected.routeMatched,
       evidence: collected.evidence,
       userInitiated: this.isUserInitiated(),
-      loginFormUsable: pageType === 'login' ? hasUsableLoginForm(this.doc) : false,
+      loginFormUsable: pageType === 'login' ? hasUsableLoginForm(this.doc, this.probes) : false,
     });
     const decision = decidePolicy(observation, { features: this.features });
 
+    const previous = this.protectedSurfaces;
+    const previousIntent = this.observation?.userInitiated;
+    const previousRestricted = this.restrictedRoute;
     this.pageType = pageType;
     this.probeContent = probe.availability;
     this.observation = observation;
     this.decision = decision;
     this.restrictedRoute = collected.routeMatched;
     this.protectedSurfaces = [
+      ...(collected.hits['blocking-login'] ?? []),
       ...(collected.hits.captcha ?? []),
       ...(collected.hits.risk ?? []),
       ...(collected.hits.paywall ?? []),
       ...(collected.hits.geo ?? []),
     ];
+    if (
+      previousIntent !== observation.userInitiated ||
+      previousRestricted !== this.restrictedRoute ||
+      previous.length !== this.protectedSurfaces.length ||
+      previous.some((node, index) => this.protectedSurfaces[index] !== node)
+    )
+      this.revision++;
+    if ([...this.markedLogin].some((node) => this.protects(node)))
+      this.write(() => this.clearLoginSurfaces());
     if (this.getContext && decision.action === 'show-restricted' && now < this.settleUntil) {
       this.requestEvaluation(this.settleUntil - now + 10);
       return;
@@ -300,9 +386,15 @@ export class GateController {
   }
 
   allowsFeature(feature: FeatureId): boolean {
+    if (feature === 'player' && (this.pendingGate || !this.observation)) return false;
     if (feature !== 'login-wall' && feature !== 'app-prompt' && feature !== 'player') return true;
     if (this.isUserInitiated() || this.observation?.pageType === 'login') return false;
-    if (this.restrictedRoute || this.observation?.gateType === 'auth-required') return false;
+    if (
+      this.restrictedRoute ||
+      this.observation?.blockingLogin ||
+      this.observation?.gateType === 'auth-required'
+    )
+      return false;
     return feature !== 'player' || this.protectedSurfaces.length === 0;
   }
 
@@ -337,7 +429,7 @@ export class GateController {
   }
 
   get isRestricted(): boolean {
-    return this.state.phase === 'restricted' && this.view.isShown;
+    return !!this.observation?.blockingLogin || this.view.isShown;
   }
 
   dispose(): void {
@@ -396,7 +488,9 @@ export class GateController {
     if (this.recoveryAttempts >= MAX_RECOVERY_ATTEMPTS) {
       return;
     }
-    const outcome = attemptSoftClose(this.doc, this.profile);
+    const outcome = attemptSoftClose(this.doc, this.profile, (node) =>
+      isStructural(node, this.doc),
+    );
     const dismissed = outcome.attempted ? false : this.write(() => this.hideLoginSurfaces());
     if (!outcome.attempted && !dismissed) {
       return;
@@ -427,9 +521,7 @@ export class GateController {
         continue;
       }
       for (const element of found) {
-        if (element !== this.doc.body && element !== this.doc.documentElement) {
-          surfaces.add(element);
-        }
+        if (!isStructural(element, this.doc) && !this.protects(element)) surfaces.add(element);
       }
     }
 
@@ -451,7 +543,9 @@ export class GateController {
         for (const target of [this.doc.documentElement, this.doc.body]) {
           if (target?.classList.contains(className)) {
             target.classList.remove(className);
-            this.releasedScrollClasses.add(className);
+            const released = this.releasedScrollClasses.get(target) ?? new Set<string>();
+            released.add(className);
+            this.releasedScrollClasses.set(target, released);
           }
         }
       }
@@ -493,8 +587,8 @@ export class GateController {
       }
     });
     if (loginStillPresent) {
-      for (const className of this.releasedScrollClasses) {
-        this.doc.documentElement.classList.add(className);
+      for (const [target, names] of this.releasedScrollClasses) {
+        if (target.isConnected) target.classList.add(...names);
       }
     }
     this.releasedScrollClasses.clear();
@@ -512,7 +606,12 @@ export class GateController {
       this.emptyUnknownStreak = 0;
       return;
     }
-    if (observation.content === 'ready' || observation.content === 'partial') {
+    if (
+      observation.blockingLogin ||
+      observation.loginFormUsable ||
+      observation.content === 'ready' ||
+      observation.content === 'partial'
+    ) {
       this.hideView(true);
       return;
     }
@@ -520,7 +619,7 @@ export class GateController {
       this.emptyUnknownStreak += 1;
       if (this.emptyUnknownStreak >= 2) {
         this.hideView(false);
-      }
+      } else this.requestEvaluation(RECHECK_DELAY_MS);
       return;
     }
     if (this.shownGateType !== null && observation.gateType !== this.shownGateType) {
@@ -574,7 +673,8 @@ export class GateController {
 
     for (const element of [...this.markedPromos]) {
       if (!active.has(element)) {
-        element.removeAttribute('data-wumen-gate-promo');
+        if (element.getAttribute('data-wumen-gate-promo') === this.instanceId)
+          element.removeAttribute('data-wumen-gate-promo');
         this.markedPromos.delete(element);
       }
     }
@@ -604,7 +704,8 @@ export class GateController {
 
   private clearPromos(): void {
     for (const element of this.markedPromos) {
-      element.removeAttribute('data-wumen-gate-promo');
+      if (element.getAttribute('data-wumen-gate-promo') === this.instanceId)
+        element.removeAttribute('data-wumen-gate-promo');
     }
     this.markedPromos.clear();
     this.promoStyle?.remove();

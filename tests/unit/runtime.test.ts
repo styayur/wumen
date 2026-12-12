@@ -187,6 +187,7 @@ describe('content runtime lifecycle', () => {
       subscription: 0,
       listener: 0,
       timer: 0,
+      raf: 0,
       task: 0,
       context: 0,
       dom: 0,

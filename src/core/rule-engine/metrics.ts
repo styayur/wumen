@@ -20,6 +20,16 @@ interface RuleMetric {
 export class EngineMetrics {
   private totalRuns = 0;
   private selectorScans = 0;
+  private fullPageScans = 0;
+  private incrementalNodes = 0;
+  private uniqueIncrementalNodes = 0;
+  private readonly visited = new WeakSet<Element>();
+  private readonly fallbacks = new Map<string, { runs: number; durationMs: number }>();
+  private legacyFallbackRuns = 0;
+  private legacyFallbackMs = 0;
+  private initialRuns = 0;
+  private incrementalRuns = 0;
+  private refreshRuns = 0;
   private readonly totalSamples: number[] = [];
   private readonly rules = new Map<string, RuleMetric>();
   private lastRunMs = 0;
@@ -41,8 +51,59 @@ export class EngineMetrics {
     this.push(metric.samples, durationMs);
   }
 
-  countScan(): void {
+  countScan(scope?: Element): void {
     this.selectorScans += 1;
+    if (
+      !scope ||
+      scope === scope.ownerDocument.documentElement ||
+      scope === scope.ownerDocument.body
+    ) {
+      this.fullPageScans += 1;
+    }
+  }
+
+  countIncrementalNode(node: Element): void {
+    this.incrementalNodes += 1;
+    if (!this.visited.has(node)) {
+      this.visited.add(node);
+      this.uniqueIncrementalNodes += 1;
+    }
+  }
+
+  begin(incremental: boolean): void {
+    if (!this.initialRuns) this.initialRuns += 1;
+    else if (incremental) this.incrementalRuns += 1;
+    else this.refreshRuns += 1;
+  }
+
+  recordFallback(reason: string, durationMs: number, firstInBatch: boolean): void {
+    if (firstInBatch) this.legacyFallbackRuns += 1;
+    this.legacyFallbackMs += durationMs;
+    const entry = this.fallbacks.get(reason) ?? { runs: 0, durationMs: 0 };
+    entry.runs += 1;
+    entry.durationMs += durationMs;
+    this.fallbacks.set(reason, entry);
+  }
+
+  execution() {
+    return {
+      legacyFallbackRuns: this.legacyFallbackRuns,
+      legacyFallbackMs: round(this.legacyFallbackMs),
+      ruleExecution: {
+        initialRuns: this.initialRuns,
+        refreshRuns: this.refreshRuns,
+        incrementalRuns: this.incrementalRuns,
+        fullPageScans: this.fullPageScans,
+        subtreeQueries: this.selectorScans - this.fullPageScans,
+        incrementalNodes: this.incrementalNodes,
+        uniqueIncrementalNodes: this.uniqueIncrementalNodes,
+        fallbacks: [...this.fallbacks].map(([reason, { runs, durationMs }]) => ({
+          reason,
+          runs,
+          durationMs: round(durationMs),
+        })),
+      },
+    };
   }
 
   snapshot(): EnginePerformance {

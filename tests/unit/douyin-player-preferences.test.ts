@@ -234,3 +234,59 @@ describe('douyin player preferences', () => {
     });
   });
 });
+
+describe('Douyin native player evidence', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    document.body.innerHTML = '';
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    document.body.innerHTML = '';
+  });
+  it('uses only the current feed player and follows activation without rebuilding controls', async () => {
+    document.body.innerHTML = ['feed-active-video', 'feed-video', 'feed-live']
+      .map(
+        (scope, i) =>
+          `<div data-e2e="${scope}"><div class="xgplayer"><div class="xgplayer-immersive-switch-setting"><button class="xg-switch" id="toggle${i}" aria-checked="false"></button></div></div></div>`,
+      )
+      .join('');
+    const counters = [{ total: 0 }, { total: 0 }, { total: 0 }];
+    counters.forEach((c, i) => bindToggle('toggle' + i, c));
+    const layer = setup();
+    try {
+      expect(counters.map((c) => c.total)).toEqual([1, 0, 0]);
+      document.body.children[0]!.setAttribute('data-e2e', 'feed-video');
+      document.body.children[1]!.setAttribute('data-e2e', 'feed-active-video');
+      await flush();
+      expect(counters.map((c) => c.total)).toEqual([1, 1, 0]);
+    } finally {
+      layer.dispose();
+    }
+  });
+  it('does not report an ineffective click as a confirmed preference', () => {
+    document.body.innerHTML = '<button data-e2e="danmaku-switch" aria-pressed="true"></button>';
+    const click = vi.fn();
+    document.querySelector('button')!.addEventListener('click', click);
+    const layer = setup();
+    try {
+      expect(click).toHaveBeenCalledTimes(1);
+      expect(layer.getDiagnostics?.()).toMatchObject({
+        immersive: 'missing',
+        danmaku: 'unconfirmed',
+      });
+    } finally {
+      layer.dispose();
+    }
+  });
+  it('restores only an observed native state on disable, leaving later site changes alone', () => {
+    document.body.innerHTML =
+      '<div class="xgplayer-immersive-switch-setting"><button id="immersive" class="xg-switch" aria-checked="false"></button></div><button data-e2e="danmaku-switch" id="danmaku" aria-checked="true"></button>';
+    const counters = { immersive: { total: 0 }, danmaku: { total: 0 } };
+    const layer = setup(URL, allFeatures(), counters);
+    document.getElementById('danmaku')!.setAttribute('aria-checked', 'true');
+    layer.dispose();
+    expect(counters).toEqual({ immersive: { total: 2 }, danmaku: { total: 1 } });
+    expect(document.getElementById('immersive')!.getAttribute('aria-checked')).toBe('false');
+  });
+});

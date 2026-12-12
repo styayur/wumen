@@ -161,9 +161,7 @@ export class DomLedger {
 
   private revert(entry: LedgerEntry): LedgerReleaseReport {
     const { element, attribute } = entry;
-    if (!element.isConnected) {
-      return { restored: 0, relinquished: 0 };
-    }
+    // A detached SPA node can be reused after this engine is disposed.
     if (element.getAttribute(attribute) !== entry.writtenValue) {
       // Another actor changed the attribute after Wumen; never overwrite it.
       return { restored: 0, relinquished: 1 };

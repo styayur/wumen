@@ -22,6 +22,21 @@ describe('diagnostics', () => {
     expect(long).toHaveLength(240);
   });
 
+  it('omits profile names, private searches, and free-form error data', () => {
+    const d = createEmptyDiagnostics(
+      'douyin',
+      '0.5.0',
+      'https://www.douyin.com/search/private-query?token=secret',
+    );
+    d.errors = ['private user text'];
+    expect(d.url).toBe('https://www.douyin.com/…');
+    expect(formatDiagnostics(d)).not.toMatch(/private|secret/);
+    expect(sanitizeError('url https://www.zhihu.com/people/private-name?token=foo')).toBe(
+      'url [url]',
+    );
+    expect(sanitizeUrl('https://weibo.com/u/private-name')).toBe('https://weibo.com/…');
+  });
+
   it('caps stored errors at 20 entries', () => {
     const errors: string[] = [];
     for (let index = 0; index < 30; index += 1) {

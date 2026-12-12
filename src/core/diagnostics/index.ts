@@ -6,7 +6,14 @@ const MAX_ERRORS = 20;
 export function sanitizeUrl(input: string): string {
   try {
     const url = new URL(input);
-    return `${url.origin}${url.pathname}`;
+    if (!['https:', 'http:'].includes(url.protocol)) return '';
+    // Searches, profile slugs and note paths can carry user-supplied data.
+    const path = /^\/(?:question\/\d+|[a-z]\/[a-z]|jingxuan|hot|explore|search|zh|)$/u.test(
+      url.pathname,
+    )
+      ? url.pathname
+      : '/…';
+    return url.origin + path;
   } catch {
     return '';
   }
@@ -14,7 +21,11 @@ export function sanitizeUrl(input: string): string {
 
 export function sanitizeError(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
-  return message.replace(/\s+/g, ' ').slice(0, MAX_ERROR_LENGTH);
+  return message
+    .replace(/https?:\/\/\S+/gi, '[url]')
+    .replace(/(?:token|cookie|authorization|password|account)\s*[:=].*/gi, '[redacted]')
+    .replace(/\s+/g, ' ')
+    .slice(0, MAX_ERROR_LENGTH);
 }
 
 export function pushError(errors: string[], error: unknown): void {
@@ -88,9 +99,15 @@ export function formatDiagnostics(diagnostics: AdapterDiagnostics): string {
     'Wumen 诊断信息（已脱敏）',
     `站点: ${diagnostics.siteId}`,
     `适配器版本: ${diagnostics.adapterVersion}`,
-    `页面: ${diagnostics.url || 'unknown'}`,
+    `页面: ${sanitizeUrl(diagnostics.url) || 'unknown'}`,
+    diagnostics.corePerformance
+      ? `上下文 ${diagnostics.corePerformance.pageType} · ${diagnostics.corePerformance.pageState} · Gate ${diagnostics.corePerformance.gateAllowed ? '允许' : '保护中'}`
+      : null,
+    diagnostics.player
+      ? `播放器 ${diagnostics.player.enabled ? '开启' : '关闭'} · 清屏 ${diagnostics.player.immersive} · 弹幕 ${diagnostics.player.danmaku}`
+      : null,
     `状态: ${statusLabels[diagnostics.status]}`,
-    diagnostics.statusReason ? `状态原因: ${diagnostics.statusReason}` : null,
+    diagnostics.statusReason?.startsWith('gate:') ? `状态原因: ${diagnostics.statusReason}` : null,
     `运行中: ${diagnostics.running ? '是' : '否'}`,
     `MutationObserver: ${diagnostics.observerActive ? '运行中' : '未运行'}`,
     `执行次数: ${diagnostics.applyCount}`,
@@ -116,7 +133,7 @@ export function formatDiagnostics(diagnostics: AdapterDiagnostics): string {
     lines.push('  无');
   } else {
     for (const item of diagnostics.degradations) {
-      lines.push(`  ${item.ruleId}: ${item.reason}`);
+      lines.push('  ' + item.ruleId + ' · ' + (item.kind ?? 'safety'));
     }
   }
 
@@ -124,9 +141,7 @@ export function formatDiagnostics(diagnostics: AdapterDiagnostics): string {
   if (diagnostics.errors.length === 0) {
     lines.push('  无');
   } else {
-    for (const error of diagnostics.errors) {
-      lines.push(`  ${error}`);
-    }
+    lines.push(String(diagnostics.errors.length));
   }
 
   return lines.join('\n');

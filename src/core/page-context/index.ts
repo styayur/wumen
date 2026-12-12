@@ -1,3 +1,4 @@
+import type { MutationBatch } from '@/core/observation';
 import type { ResourceScope } from '@/core/runtime';
 import { requireSiteById } from '@/shared/sites';
 import type { FeatureId, SiteId } from '@/shared/types';
@@ -124,6 +125,12 @@ interface PageSelectors {
   live?: string;
 }
 
+const DOUYIN_NON_LIVE =
+  ':not([data-e2e="live-player"], [data-e2e="live-player"] *, [data-e2e="feed-live"], [data-e2e="feed-live"] *)';
+// A layout wrapper can contain both a decorative video and the active modal.
+// Positive player evidence takes precedence over a header class on a wrapper.
+export const DOUYIN_PLAYBACK_VIDEO = `video:not(header *, .header-ui *)${DOUYIN_NON_LIVE}, [data-e2e="feed-active-video"] video${DOUYIN_NON_LIVE}, .modalPlayer.xgplayer video${DOUYIN_NON_LIVE}`;
+
 const NOTE_SELECTORS: PageSelectors = {
   feed: '.feeds-page, .explore-page',
   card: '.note-item',
@@ -135,7 +142,7 @@ const SELECTORS: Record<SiteId, PageSelectors> = {
   bilibili: {
     feed: '.recommended-container, .bili-feed4-layout, .bili-dyn-list',
     card: '.feed-card, .bili-video-card, .bili-dyn-item',
-    search: '.search-page, .search-content, .video-list',
+    search: '.search-page, .search-content, .video-list, .search-page-video',
     detail: '.article-content, .opus-module-content',
     player: '#bilibili-player, .bpx-player-container',
     playerContent: 'h1.video-title, .video-title',
@@ -144,14 +151,14 @@ const SELECTORS: Record<SiteId, PageSelectors> = {
   douyin: {
     feed: '#sliderVideo, [data-e2e="feed-list"]',
     card: '.discover-video-card-item',
-    search: '[data-e2e="search-result"]',
+    search: '[data-e2e="search-result"], [data-e2e="search-card-video"]',
     player: '#sliderVideo, [data-e2e="feed-active-video"], .basePlayerContainer, .xgplayer',
     playerContent: '[data-e2e="video-desc"], .video-info-detail',
     live: '[data-e2e="live-player"]',
   },
   zhihu: {
     feed: '.Topstory-mainColumn, .Topstory-container',
-    card: '.TopstoryItem',
+    card: '.TopstoryItem,.HotItem',
     search: '.Search-container, .SearchResult-Card',
     detail: '.RichText, .QuestionHeader-title, .Post-RichTextContainer',
   },
@@ -175,6 +182,38 @@ function isFeedRoute(pageType: PageType): boolean {
   );
 }
 
+/** Detect surface changes inside added subtrees, including unlabelled app
+ * wrappers. A steady feed does not need rediscovery for each new card. */
+export function contextChanged(context: PageContext, batch: MutationBatch): boolean {
+  const { root, content, player, feed, pageType, siteId } = context;
+  const surfaces = [root, content, player, feed];
+  if (!root || surfaces.some((node) => node && !node.isConnected)) return true;
+  if (pageType === 'unknown') return false;
+  const s = SELECTORS[siteId];
+  const watch: (string | undefined)[] = ['html,body,main,[role="main"]'];
+  if (pageType === 'login') watch.push(...requireSiteById(siteId).loginSelectors);
+  if (pageType === 'detail') watch.push(s.detail, 'article');
+  if (pageType === 'live') watch.push(s.live);
+  if (pageType === 'search') watch.push(s.search);
+  if (pageType === 'player') watch.push(s.player, s.playerContent, 'video');
+  if (isFeedRoute(pageType) && pageType !== 'search') {
+    watch.push(s.feed, '[role="feed"]');
+    if (!content) watch.push(s.card);
+    if (siteId === 'douyin' && pageType !== 'profile') watch.push(s.player, 'video');
+  }
+  const selector = watch.filter(Boolean).join(',');
+  for (const [node, names] of batch.attributes) {
+    if (!['role', 'class', 'id', 'data-e2e'].some((name) => names.has(name))) continue;
+    if (surfaces.includes(node) || node.matches(selector)) return true;
+  }
+  const matches = (node: Element) =>
+    node.matches(selector) || !!(node.childElementCount && node.querySelector(selector));
+  if (batch.added.some(matches)) return true;
+  return (
+    !!player && batch.removed.some((node) => node.matches('video') || node.querySelector('video'))
+  );
+}
+
 export function resolvePageContext(
   doc: Document,
   siteId: SiteId,
@@ -193,6 +232,17 @@ export function resolvePageContext(
   let feed: Element | null = null;
   let login: Element | null = null;
 
+  const playbackRoot = () => {
+    if (siteId !== 'douyin') return body ? find(body, selectors.player) : null;
+    const playable = ':not(header,header *, .header-ui, .header-ui *)' + DOUYIN_NON_LIVE;
+    return (
+      body?.querySelector(`[data-e2e="feed-active-video"]${DOUYIN_NON_LIVE}`) ??
+      body?.querySelector(`.modalPlayer.xgplayer${DOUYIN_NON_LIVE}`) ??
+      body?.querySelector(`:is(${selectors.player})${playable}`) ??
+      null
+    );
+  };
+
   if (body) {
     if (pageType === 'login') {
       login = find(body, site.loginSelectors.join(', '));
@@ -201,7 +251,10 @@ export function resolvePageContext(
       player = find(body, selectors.live);
       content = player;
     } else if (pageType === 'player') {
-      player = find(body, selectors.player) ?? main?.querySelector('video') ?? null;
+      player =
+        playbackRoot() ??
+        main?.querySelector(siteId === 'douyin' ? DOUYIN_PLAYBACK_VIDEO : 'video') ??
+        null;
       content = find(body, selectors.playerContent) ?? player;
     } else if (pageType === 'detail') {
       content = find(body, selectors.detail) ?? main?.querySelector('article') ?? null;
@@ -211,7 +264,7 @@ export function resolvePageContext(
     } else if (isFeedRoute(pageType)) {
       feed = find(body, selectors.feed) ?? find(main ?? body, '[role="feed"]');
       if (siteId === 'douyin' && (pageType === 'home' || pageType === 'feed')) {
-        player = find(body, selectors.player);
+        player = playbackRoot();
       }
       content = feed ?? player ?? find(main ?? body, selectors.card);
     }
@@ -231,7 +284,10 @@ export function resolvePageContext(
   }
   root ??= body ?? doc.documentElement;
 
-  const hasVideo = player && (player.matches('video') || player.querySelector('video'));
+  const hasVideo =
+    player &&
+    (player.matches('video') ||
+      player.querySelector(siteId === 'douyin' ? DOUYIN_PLAYBACK_VIDEO : 'video'));
   const capabilities = content
     ? site.capabilities.filter((feature) => {
         switch (feature) {

@@ -24,6 +24,68 @@ function element(node: Node): Element | null {
   return node.nodeType === 1 ? (node as Element) : null;
 }
 
+/** Coalesce a scheduling window without losing the first or last change. */
+export class MutationBuffer {
+  private readonly added = new Set<Element>();
+  private readonly removed = new Set<Element>();
+  private readonly text = new Set<Element>();
+  private readonly parents = new Set<Element>();
+  private readonly attributes = new Map<Element, Set<string>>();
+
+  merge(batch: MutationBatch): void {
+    for (const node of batch.added) this.added.add(node);
+    for (const node of batch.removed) this.removed.add(node);
+    for (const node of batch.text) this.text.add(node);
+    for (const node of batch.parents) this.parents.add(node);
+    for (const [node, names] of batch.attributes) {
+      const merged = this.attributes.get(node) ?? new Set<string>();
+      for (const name of names) merged.add(name);
+      this.attributes.set(node, merged);
+    }
+  }
+
+  finish(doc: Document): MutationBatch {
+    const connected = (node: Element) => doc.contains(node);
+    const added = [...this.added].filter((node) => {
+      if (!connected(node)) return false;
+      for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+        if (this.added.has(parent)) return false;
+      }
+      return true;
+    });
+    return {
+      added,
+      removed: [...this.removed].filter((node) => !connected(node)),
+      parents: [...this.parents].filter(connected),
+      attributes: new Map([...this.attributes].filter(([node]) => connected(node))),
+      text: [...this.text].filter(connected),
+    };
+  }
+}
+
+// A native click can synchronously run arbitrary page code, even while a marker
+// is being set. Never discard the whole takeRecords() result. Class, inline
+// style, ordinary DOM and text mutations still reach their respective readers.
+function ownedMutation(record: MutationRecord): boolean {
+  if (record.type === 'attributes') {
+    return (
+      record.attributeName?.startsWith('data-wumen-') === true ||
+      (record.attributeName === 'hidden' &&
+        !!element(record.target)?.hasAttribute('data-wumen-restricted'))
+    );
+  }
+  if (record.type !== 'childList') return false;
+  return [...record.addedNodes, ...record.removedNodes].every((node) => {
+    const el = element(node);
+    return (
+      el?.hasAttribute('data-wumen-restricted') ||
+      (el?.localName === 'style' &&
+        ((!el.attributes.length && !el.childNodes.length) ||
+          el.getAttributeNames().some((name) => name.startsWith('data-wumen-'))))
+    );
+  });
+}
+
 export class ObserverHub {
   static forDocument(doc: Document): ObserverHub {
     let hub = hubs.get(doc);
@@ -40,6 +102,7 @@ export class ObserverHub {
   private pending: MutationRecord[] = [];
   private queued = false;
   private writes = 0;
+  private readonly seen = new WeakSet<Element>();
   private attributeNames = new Set<string>();
   private characterData = false;
   private readonly metrics = {
@@ -56,7 +119,13 @@ export class ObserverHub {
 
   snapshot() {
     const { nodeSignals, duplicateNodes } = this.metrics;
-    return { ...this.metrics, duplicateRatio: nodeSignals ? duplicateNodes / nodeSignals : 0 };
+    return {
+      ...this.metrics,
+      actualObservers: this.observer ? 1 : 0,
+      subscriptions: this.subscribers.size,
+      totalRecords: this.metrics.records + this.metrics.suppressedRecords,
+      duplicateRatio: nodeSignals ? duplicateNodes / nodeSignals : 0,
+    };
   }
 
   subscribe(
@@ -91,7 +160,10 @@ export class ObserverHub {
     try {
       return work();
     } finally {
-      this.metrics.suppressedRecords += this.observer.takeRecords().length;
+      const records = this.observer?.takeRecords() ?? [];
+      const forwarded = records.filter((record) => !ownedMutation(record));
+      this.metrics.suppressedRecords += records.length - forwarded.length;
+      this.enqueue(forwarded);
       this.writes -= 1;
     }
   }
@@ -153,11 +225,13 @@ export class ObserverHub {
     const parents = new Set<Element>();
     const text = new Set<Element>();
     const attributes = new Map<Element, Set<string>>();
-    const touched = new Set<Element>();
     const track = (node: Element) => {
       this.metrics.nodeSignals += 1;
-      if (touched.has(node)) this.metrics.duplicateNodes += 1;
-      touched.add(node);
+      if (this.seen.has(node)) this.metrics.duplicateNodes += 1;
+      else {
+        this.seen.add(node);
+        this.metrics.uniqueNodes += 1;
+      }
     };
     for (const record of records) {
       const target = element(record.target);
@@ -176,7 +250,13 @@ export class ObserverHub {
             removed.add(child);
           }
         }
-        if (target && this.doc.contains(target)) parents.add(target);
+        if (target && this.doc.contains(target)) {
+          parents.add(target);
+          if ([...record.addedNodes, ...record.removedNodes].some((node) => node.nodeType === 3)) {
+            track(target);
+            text.add(target);
+          }
+        }
       } else if (target && record.attributeName && this.doc.contains(target)) {
         track(target);
         let names = attributes.get(target);
@@ -192,7 +272,6 @@ export class ObserverHub {
       }
     }
     this.metrics.records += records.length;
-    this.metrics.uniqueNodes += touched.size;
     const roots = (nodes: Set<Element>, collapse: boolean) =>
       [...nodes].filter((node) => {
         for (let parent = node.parentElement; collapse && parent; parent = parent.parentElement) {

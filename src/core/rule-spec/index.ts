@@ -31,6 +31,7 @@ export interface LegacyDomRuleSpec extends BaseRuleSpec {
   readonly guard?: {
     readonly requireAny?: readonly string[];
     readonly requireLoginSignal?: boolean;
+    readonly destination?: 'bilibili-commercial' | 'ad-tracker';
     readonly maxMatches?: number;
     readonly protect?: readonly string[];
   };
@@ -88,7 +89,7 @@ const COMMON_FIELDS = [
   'lifecycle',
   'reversible',
 ];
-const GUARD_FIELDS = ['requireAny', 'requireLoginSignal', 'maxMatches', 'protect'];
+const GUARD_FIELDS = ['requireAny', 'requireLoginSignal', 'maxMatches', 'protect', 'destination'];
 
 export interface RuleSpecValidationOptions {
   /** Use this document's selector parser (defaults to the current document). */
@@ -269,6 +270,15 @@ export function validateRuleSpec(
       optional(guard, 'requireAny', path, selectors);
       optional(guard, 'protect', path, selectors);
       optional(guard, 'requireLoginSignal', path, boolean);
+      optional(guard, 'destination', path, (value, field) => {
+        if (
+          site.id !== 'bilibili' ||
+          feature !== 'ads' ||
+          (value !== 'bilibili-commercial' && value !== 'ad-tracker')
+        ) {
+          invalid(field, 'expected a supported Bilibili ad destination');
+        }
+      });
       optional(guard, 'maxMatches', path, (count, field) => {
         if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 1) {
           invalid(field, 'expected a positive safe integer');
@@ -323,13 +333,15 @@ export function adaptLegacyRule(
   if (guard !== undefined) {
     // Check the shape even for untyped callers; do not turn a bad guard into an empty one.
     record(guard, 'legacy guard');
-    const { requireAny, requireLoginSignal, maxMatches, protect, ...extraGuard } = guard;
+    const { requireAny, requireLoginSignal, maxMatches, protect, destination, ...extraGuard } =
+      guard;
     rejectUnmapped(extraGuard, 'legacy guard');
     adaptedGuard = {
       ...(requireAny !== undefined && { requireAny }),
       ...(requireLoginSignal !== undefined && { requireLoginSignal }),
       ...(maxMatches !== undefined && { maxMatches }),
       ...(protect !== undefined && { protect }),
+      ...(destination !== undefined && { destination }),
     };
   }
   const spec: LegacyDomRuleSpec = {
@@ -383,6 +395,7 @@ export function toLegacyRule(spec: LegacyDomRuleSpec): Rule {
         }),
         ...(guard.maxMatches !== undefined && { maxMatches: guard.maxMatches }),
         ...(guard.protect && { protect: [...guard.protect] }),
+        ...(guard.destination && { destination: guard.destination }),
       },
     }),
   };

@@ -1,18 +1,13 @@
 import { pushError, sanitizeError, sanitizeUrl } from '@/core/diagnostics';
-import type { EnhancementFactory } from '@/core/enhancement';
+import type { EnhancementFactory, SiteEnhancement } from '@/core/enhancement';
 import { GateController } from '@/core/gate-intelligence';
 import type { GateProfile } from '@/core/gate-intelligence/types';
-import { ObserverHub } from '@/core/observation';
-import { resolvePageContext, type PageContext } from '@/core/page-context';
+import { ObserverHub, MutationBuffer, type MutationBatch } from '@/core/observation';
+import { contextChanged, resolvePageContext, type PageContext } from '@/core/page-context';
 import { ResourceRegistry, ResourceScope, TaskScheduler } from '@/core/runtime';
 import { RuleEngine } from '@/core/rule-engine';
 import { inspectPage } from '@/core/rule-engine/page-state';
-import {
-  adaptLegacyRule,
-  isBilibiliProceduralHideRule,
-  RuleRegistry,
-  toLegacyRule,
-} from '@/core/rule-spec';
+import { adaptLegacyRule, RuleRegistry } from '@/core/rule-spec';
 import type {
   AdapterDiagnostics,
   AdapterStatus,
@@ -32,6 +27,7 @@ export interface AdapterEnvironment {
   getUrl: () => string;
   scope?: ResourceScope;
   scheduler?: TaskScheduler;
+  session?: Map<string, unknown>;
 }
 
 export interface SiteAdapter {
@@ -50,7 +46,20 @@ export interface SiteAdapter {
 }
 
 const OBSERVE_DEBOUNCE_MS = 120;
-const OBSERVE_ATTRIBUTES = ['class', 'id', 'hidden', 'aria-hidden'];
+const OBSERVE_ATTRIBUTES = [
+  'class',
+  'id',
+  'hidden',
+  'aria-hidden',
+  'role',
+  'data-e2e',
+  'action-type',
+  'style',
+  'type',
+  'name',
+  'autocomplete',
+  'src',
+];
 
 const EMPTY_PAGE: PageReport = {
   contentDetected: false,
@@ -86,14 +95,17 @@ export class BaseAdapter implements SiteAdapter {
   private readonly scope: ResourceScope;
   private readonly scheduler: TaskScheduler;
   private readonly hub: ObserverHub;
-  private readonly session = new Map<string, unknown>();
+  private readonly session: Map<string, unknown>;
+  private enhancement: SiteEnhancement | null = null;
+  private pending = new MutationBuffer();
+  private lastPolicy = 0;
+  private refreshOnAllow = false;
+  private refreshProtection = false;
   private routeScope: ResourceScope | null = null;
   private context: PageContext | null = null;
   private url = '';
   private generation = 0;
   private observing = false;
-  private legacyFallbackRuns = 0;
-  private legacyFallbackMs = 0;
   private running = false;
   private disposed = false;
   private applyCount = 0;
@@ -129,6 +141,7 @@ export class BaseAdapter implements SiteAdapter {
       }
     }
     this.env = env;
+    this.session = env.session ?? new Map();
     this.gateProfile = gateProfile;
     this.enhancementFactory = enhancementFactory;
     this.scope = env.scope?.child() ?? new ResourceScope(new ResourceRegistry());
@@ -168,12 +181,11 @@ export class BaseAdapter implements SiteAdapter {
     const getContext = () => this.context ?? resolvePageContext(document, this.id, url, generation);
     this.context = getContext();
     const allows = (feature: FeatureId) => this.gate?.allowsFeature(feature) ?? true;
-    const rules = this.rules
-      .list({ pageType: this.context.pageType })
-      .flatMap((spec) => (isBilibiliProceduralHideRule(spec) ? [] : [toLegacyRule(spec)]));
     const engine = new RuleEngine({
       document,
-      rules,
+      specs: this.rules.list({ pageType: this.context.pageType }),
+      scheduleContinuation: () => this.queueBatch(scope),
+      intentChanged: () => this.queueBatch(scope),
       features: this.env.features,
       site: this.site,
       scope,
@@ -189,17 +201,39 @@ export class BaseAdapter implements SiteAdapter {
         getUrl: () => url,
         features: this.env.features,
         isUserInitiated: () => engine.hasActiveLoginIntent(),
-        schedule: (callback, delayMs) => this.scheduler.schedule(scope, 'gate', callback, delayMs),
+        schedule: (callback, delayMs) =>
+          this.scheduler.schedule(
+            scope,
+            'gate',
+            () => {
+              callback();
+              if (this.lastPolicy !== gate.policyRevision) this.queueBatch(scope);
+            },
+            delayMs,
+          ),
         getContext,
         write: (callback) => this.hub.write(callback),
       });
       this.gate = gate;
       scope.add('dom', () => this.hub.write(() => gate.dispose()));
-      gate.captureBaseline();
       gate.start();
+      const onMedia = (event: Event) => {
+        const node = event.target as Element | null;
+        if (!node?.matches?.('img,video,audio')) return;
+        this.queueBatch(scope, {
+          added: [],
+          removed: [],
+          parents: [],
+          text: [],
+          attributes: new Map([[node, new Set(['src'])]]),
+        });
+      };
+      scope.listen(document, 'loadeddata', onMedia, true);
+      scope.listen(document, 'load', onMedia, true);
     }
-    this.runRules(false);
     this.observe();
+    this.runRules();
+    if (scope.disposed) return;
     if (this.enhancementFactory) {
       const enhancementScope = scope.child();
       try {
@@ -214,10 +248,14 @@ export class BaseAdapter implements SiteAdapter {
               getContext,
               session: this.session,
               allows,
+              protects: (element) =>
+                !!this.gate && (this.gate.pending || this.gate.protects(element)),
+              isDeparting: () => this.disposed,
             },
           },
           this.env.features,
         );
+        this.enhancement = enhancement;
         scope.add('dom', () => enhancement.dispose());
         enhancement.start();
       } catch (error) {
@@ -231,37 +269,41 @@ export class BaseAdapter implements SiteAdapter {
     if (this.disposed) return;
     const url = this.env.getUrl();
     if (url !== this.url && this.match(url)) this.changeRoute(url);
-    else this.runRules(false);
+    else this.runRules();
   }
 
   observe(): void {
     const scope = this.routeScope;
     if (!scope || this.observing) return;
     this.observing = true;
-    this.hub.subscribe(
+    this.hub.subscribe(scope, (batch) => this.queueBatch(scope, batch), {
+      attributes: [...OBSERVE_ATTRIBUTES, ...(this.engine?.observedAttributes ?? [])],
+      characterData: true,
+    });
+  }
+
+  private queueBatch(scope: ResourceScope, batch?: MutationBatch): void {
+    if (scope.disposed || scope !== this.routeScope) return;
+    if (batch) {
+      if (!this.context || contextChanged(this.context, batch)) {
+        this.context = resolvePageContext(this.env.document, this.id, this.url, this.generation);
+      }
+      // This subscription runs before any enhancement sees the batch. Close
+      // player access until new restriction evidence has been evaluated.
+      this.gate?.invalidate(batch);
+      this.refreshOnAllow ||= this.gate?.allowsFeature('player') === false;
+      this.refreshProtection ||= this.gate?.pending === true;
+      this.pending.merge(batch);
+    }
+    this.scheduler.schedule(
       scope,
-      (batch) => {
-        if (scope.disposed) return;
-        const context = this.context;
-        if (
-          !context?.root?.isConnected ||
-          [context.content, context.player, context.feed].some(
-            (root) => root && !root.isConnected,
-          ) ||
-          batch.added.some((node) => node.matches('html, body, main, [role="main"]'))
-        ) {
-          this.context = resolvePageContext(this.env.document, this.id, this.url, this.generation);
-        }
-        if (batch.added.length || batch.removed.length || batch.attributes.size) {
-          this.scheduler.schedule(
-            scope,
-            'legacy-apply',
-            () => this.runRules(true),
-            OBSERVE_DEBOUNCE_MS,
-          );
-        }
+      'apply',
+      () => {
+        const merged = this.pending.finish(this.env.document);
+        this.pending = new MutationBuffer();
+        this.runRules(merged);
       },
-      { attributes: OBSERVE_ATTRIBUTES },
+      OBSERVE_DEBOUNCE_MS,
     );
   }
 
@@ -272,6 +314,11 @@ export class BaseAdapter implements SiteAdapter {
       pushError(this.errors, error);
     }
     this.routeScope = null;
+    this.enhancement = null;
+    this.pending = new MutationBuffer();
+    this.lastPolicy = 0;
+    this.refreshOnAllow = false;
+    this.refreshProtection = false;
     this.observing = false;
     this.gate = null;
     this.engine = null;
@@ -283,7 +330,7 @@ export class BaseAdapter implements SiteAdapter {
     this.running = false;
     this.closePage();
     this.scope.dispose();
-    this.session.clear();
+    if (!this.env.session) this.session.clear();
   }
 
   getDiagnostics(): AdapterDiagnostics {
@@ -294,7 +341,8 @@ export class BaseAdapter implements SiteAdapter {
     const counters = {
       ledgerEntries: this.engine?.getOwnedAttributeCount() ?? 0,
       eventListeners: resources.listener,
-      mutationObservers: resources.observer,
+      mutationObservers: this.hub.snapshot().actualObservers,
+      animationFrames: resources.raf,
       observerSubscriptions: resources.subscription,
       timers: resources.timer,
       pendingTasks: resources.task,
@@ -309,21 +357,28 @@ export class BaseAdapter implements SiteAdapter {
       observerActive: this.observing,
       lastRunAt: this.lastRunAt,
       applyCount: this.applyCount,
-      ruleStats: this.engine?.getRuleStats() ?? [],
+      ruleStats: [
+        ...(this.engine?.getRuleStats() ?? []),
+        ...(this.enhancement?.getRuleStats?.() ?? []),
+      ],
       errors: [...this.errors, ...engineErrors].slice(0, 20),
       url: sanitizeUrl(this.env.getUrl()),
       status,
       statusReason: this.statusReason(status, page),
       page,
       gate: this.gate?.getDiagnostics() ?? null,
+      player: this.enhancement?.getDiagnostics?.(),
       degradations: [...this.compatibility, ...(this.engine?.getDegradations() ?? [])],
       performance: this.engine?.getPerformance() ?? { ...EMPTY_PERFORMANCE },
       resourceCounters: counters,
       corePerformance: {
         observation: this.hub.snapshot(),
         scheduler: this.scheduler.snapshot(),
-        legacyFallbackRuns: this.legacyFallbackRuns,
-        legacyFallbackMs: this.legacyFallbackMs,
+        ...(this.engine?.getExecutionMetrics() ?? { legacyFallbackRuns: 0, legacyFallbackMs: 0 }),
+        gatePerformance: this.gate?.getPerformance(),
+        gateAllowed:
+          this.gate?.allowsFeature(this.id === 'douyin' ? 'player' : 'login-wall') ?? true,
+        pageState: this.context?.state ?? 'unknown',
         generation: this.generation,
         pageType: this.context?.pageType ?? 'unknown',
       },
@@ -344,6 +399,7 @@ export class BaseAdapter implements SiteAdapter {
       return 'error';
     }
     if (this.gate) {
+      if (!page.contentDetected && page.restrictionSignal) return 'restricted';
       return this.gate.isRestricted ? 'restricted' : 'running';
     }
     if (page.restrictionSignal || page.loginWallVisible) {
@@ -358,7 +414,7 @@ export class BaseAdapter implements SiteAdapter {
     }
     if (this.gate) {
       if (!this.gate.isRestricted) {
-        return null;
+        return status === 'restricted' ? 'page:restricted' : null;
       }
       const gate = this.gate.getDiagnostics();
       return `gate:${gate.gateType}:${gate.content}`;
@@ -372,32 +428,35 @@ export class BaseAdapter implements SiteAdapter {
     return null;
   }
 
-  private runRules(fallback: boolean): void {
-    if (this.disposed || !this.engine) {
-      return;
-    }
-    // Gate judgement runs before rules so a dialog inserted at runtime is
-    // evidenced before a rule hides it. Later evaluation stays debounced.
-    try {
-      this.gate?.evaluateNow(true);
-    } catch (error) {
-      pushError(this.errors, error);
-    }
+  private runRules(batch?: MutationBatch): void {
     const engine = this.engine;
-    const started = performance.now();
+    const scope = this.routeScope;
+    if (this.disposed || !engine || !scope || scope.disposed) return;
     try {
-      this.hub.write(() => engine.apply());
+      // Only the initial/explicit scan needs unconditional evaluation. Running
+      // this before rules captures initial evidence without a duplicate pass.
+      if (batch) this.gate?.evaluateChanges();
+      else this.gate?.evaluateNow(true);
+      // Native recovery may have navigated synchronously.
+      if (scope.disposed) return;
+      const revision = this.gate?.policyRevision ?? 0;
+      this.hub.write(() => engine.apply(batch, revision !== this.lastPolicy));
+      if (scope.disposed) return;
+      const protectionChanged = this.refreshProtection || revision !== this.lastPolicy;
+      this.refreshProtection = false;
+      this.lastPolicy = revision;
       this.applyCount += 1;
       this.lastRunAt = new Date().toISOString();
+      if (this.id === 'bilibili') {
+        if (protectionChanged) this.enhancement?.refresh?.();
+      } else if (this.gate && !this.gate.allowsFeature('player')) this.refreshOnAllow = true;
+      else if (this.refreshOnAllow) {
+        this.refreshOnAllow = false;
+        this.enhancement?.refresh?.();
+      }
     } catch (error) {
       this.fatalError = sanitizeError(error);
       pushError(this.errors, error);
-    } finally {
-      if (fallback) {
-        this.legacyFallbackRuns += 1;
-        this.legacyFallbackMs += performance.now() - started;
-      }
     }
-    this.gate?.requestEvaluation();
   }
 }
