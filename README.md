@@ -5,11 +5,11 @@ Open the web. Close the noise.
 
 Wumen 是一个本地优先的 Chrome 扩展：在用户授予站点访问后，自动移除登录遮罩、广告和 App 引导，恢复正文复制与视频页体验。v0.4.0 引入 Gate Intelligence：先判断站点在阻止什么、内容是否真的可用，再决定自动恢复还是如实说明。所有修改可逆，暂停即恢复原页面。
 
-> 本分支版本：`v0.5.0-alpha.1`（Core Foundation），manifest 版本为 `0.5.0`。Bilibili 直播推荐和抖音播放器偏好在局部 DOM 变化后只检查受影响区域；旧规则和 Gate 仍保留兼容路径。该版本不改变站点权限，不是 Stable。见 [设计](docs/research/CORE_FOUNDATION_DESIGN.md)与[验收记录](docs/testing/acceptance-v0.5.0-alpha.1.md)。
+> 本分支为 `v0.5.0-alpha.2`，Chrome 版本号为 `0.5.0.2`。开关表示站点设置，下一行说明当前页面的实际效果。抖音沿用原生清屏、弹幕开关，保留用户手动选择。参见[实测记录](docs/testing/douyin-v0.5.0-alpha.2.md)和[六站验收矩阵](docs/testing/PLATFORM_ACCEPTANCE_MATRIX.md)。
 
-![Popup 主界面](docs/testing/screenshots/automated-popup-main.png)
+![Popup 主界面](docs/testing/screenshots/alpha2-popup-main.png)
 
-![信息中心](docs/testing/screenshots/automated-popup-info.png)
+![信息中心](docs/testing/screenshots/alpha2-popup-info.png)
 
 > 截图来自 Playwright 自动化 E2E（340px 视口，测试环境）。覆盖状态与未执行项见 [Gate 测试矩阵](docs/testing/GATE_TEST_MATRIX.md)。
 

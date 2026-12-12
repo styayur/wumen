@@ -1,0 +1,26 @@
+[
+  {
+    "from": "0.4.0",
+    "to": "0.5.0.2",
+    "sameId": true,
+    "sameHostPatterns": true,
+    "paused": true,
+    "copy": false,
+    "player": false,
+    "running": true,
+    "errors": 0,
+    "status": "PASS"
+  },
+  {
+    "from": "0.5.0",
+    "to": "0.5.0.2",
+    "sameId": true,
+    "sameHostPatterns": true,
+    "paused": true,
+    "copy": false,
+    "player": false,
+    "running": true,
+    "errors": 0,
+    "status": "PASS"
+  }
+]

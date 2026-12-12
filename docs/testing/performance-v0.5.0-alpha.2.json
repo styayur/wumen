@@ -1,0 +1,4171 @@
+{
+  "schemaVersion": 1,
+  "measuredAt": "2026-12-12T08:39:24.633Z",
+  "status": "PASS",
+  "mode": "offline paired fixture",
+  "environment": {
+    "node": "v24.24.0",
+    "chromium": "Chrome/159.0.8154.6",
+    "platform": "win32",
+    "cpu": "AMD Ryzen 7 H 255 w/ Radeon 780M Graphics",
+    "parallelism": 16
+  },
+  "builds": {
+    "baseline": {
+      "version": "0.5.0",
+      "versionName": null,
+      "treeSha256": "7d3d176fae6aabec91d8cd306bfe8eb01a48babcffd68e79c2394851d40bd494"
+    },
+    "candidate": {
+      "version": "0.5.0.2",
+      "versionName": "0.5.0-alpha.2",
+      "treeSha256": "6bdaa6a41b32749889310995fb3128d5cbcbaaa4c48b5845e9415f30db946e4d"
+    }
+  },
+  "config": {
+    "appendBatches": 6,
+    "batches": 12,
+    "rows": 12,
+    "cadenceMs": 400,
+    "cyclesPerSite": 9
+  },
+  "method": [
+    "Synthetic top-frame documents, fresh profile per build and site. All network requests blocked except the locally fulfilled navigation. No live acceptance.",
+    "One sample per build/site, alternating build order by site. Delayed plain div after 950 ms. Append adds rows, hot replaces all rows including the active Douyin player. Both check native content and hidden targets every batch. Lifecycle replaces root via pushState, pauses in extension storage, then resumes.",
+    "Status covers candidate behavior and lifecycle checks. Baseline failures remain explicit. Deltas are candidate minus baseline only for phases where both behaviors passed. No timing threshold or statistical significance implied.",
+    "CDP instruments MutationObserver and document/element querySelector(All) in the isolated content-script realm only. Both builds incur probe overhead. documentQueries includes body and documentElement. Excludes matches/closest, fragments and stylesheet matching. Diagnostic reads excluded.",
+    "Mutation records count both callback delivery and takeRecords. uniqueNodes counts distinct targets and added/removed nodes within a phase, including text. duplicateReferenceRatio is 1 - uniqueNodes/nodeReferences, not execution cost.",
+    "RuleExecution incrementalNodes counts candidate visits. uniqueIncrementalNodes is newly seen since the phase started in the same generation. generationDuplicateRatio uses the full generation. enhancementNodeVisits counts scheduler reports by enhancements only.",
+    "Legacy selectorScans in alpha.1 and expanded selectorScans in alpha.2 are not interchangeable. Use trace.documentQueries for cross-build document-level counts. Fallback batches and fallback rule calls are separate. Reason timing is per rule.",
+    "Gate probeQueries counts document lookups, separate from media subtree queries and classification. Rolling p50/p95 include initialization and at most the last 120 generation samples. Scheduler delay includes the intentional delay and is runtime-wide.",
+    "Long tasks, heap and renderer listeners include the page. No forced GC. Resource counters are logical runtime snapshots, activeObservers tracks native observe/disconnect. Null means missing data, no samples, undefined ratio or invalid comparison, never zero."
+  ],
+  "sites": {
+    "bilibili": {
+      "order": ["baseline", "candidate"],
+      "baseline": {
+        "status": "PASS",
+        "delayedRoot": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 1161.4637000000002,
+          "trace": {
+            "observerCallbacks": 1,
+            "callbackRecords": 1,
+            "drainedRecords": 1,
+            "nodeReferences": 4,
+            "uniqueNodes": 4,
+            "documentQueries": 52,
+            "subtreeQueries": 17,
+            "activeObservers": 1,
+            "mutationRecords": 2,
+            "duplicateReferenceRatio": 0,
+            "selectorQueries": 69
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2613728,
+              "rendererListeners": 16
+            },
+            "end": {
+              "heapBytes": 2832004,
+              "rendererListeners": 16
+            },
+            "heapGrowthBytes": 218276
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "home",
+            "pageState": null,
+            "ruleEngine": {
+              "totalRuns": 1,
+              "selectorScans": 8
+            },
+            "ruleExecution": null,
+            "gate": null,
+            "legacyFallbackRuns": 1,
+            "legacyFallbackMs": 0.5999999940395355,
+            "enhancementNodeVisits": 14,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 2,
+                "p50Ms": 0.6,
+                "p95Ms": 0.8
+              },
+              "gateMs": null,
+              "lastQueueDelayMs": 331.20000000298023,
+              "maxQueueDelayMs": 380.5
+            }
+          },
+          "resources": {
+            "ledgerEntries": 1,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "observerSubscriptions": 2,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 4,
+            "released": 12
+          }
+        },
+        "append": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 3274.4026999999996,
+          "trace": {
+            "observerCallbacks": 6,
+            "callbackRecords": 6,
+            "drainedRecords": 0,
+            "nodeReferences": 90,
+            "uniqueNodes": 85,
+            "documentQueries": 312,
+            "subtreeQueries": 264,
+            "activeObservers": 1,
+            "mutationRecords": 6,
+            "duplicateReferenceRatio": 0.05555555555555558,
+            "selectorQueries": 576
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2896676,
+              "rendererListeners": 16
+            },
+            "end": {
+              "heapBytes": 2862304,
+              "rendererListeners": 16
+            },
+            "heapGrowthBytes": -34372
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "home",
+            "pageState": null,
+            "ruleEngine": {
+              "totalRuns": 6,
+              "selectorScans": 48
+            },
+            "ruleExecution": null,
+            "gate": null,
+            "legacyFallbackRuns": 6,
+            "legacyFallbackMs": 3,
+            "enhancementNodeVisits": 84,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 8,
+                "p50Ms": 0.5,
+                "p95Ms": 0.8
+              },
+              "gateMs": null,
+              "lastQueueDelayMs": 323.40000000596046,
+              "maxQueueDelayMs": 380.5
+            }
+          },
+          "resources": {
+            "ledgerEntries": 7,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "observerSubscriptions": 2,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 4,
+            "released": 48
+          }
+        },
+        "hot": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 5775.3115,
+          "trace": {
+            "observerCallbacks": 12,
+            "callbackRecords": 12,
+            "drainedRecords": 0,
+            "nodeReferences": 432,
+            "uniqueNodes": 267,
+            "documentQueries": 624,
+            "subtreeQueries": 360,
+            "activeObservers": 1,
+            "mutationRecords": 12,
+            "duplicateReferenceRatio": 0.3819444444444444,
+            "selectorQueries": 984
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2943532,
+              "rendererListeners": 16
+            },
+            "end": {
+              "heapBytes": 2975348,
+              "rendererListeners": 16
+            },
+            "heapGrowthBytes": 31816
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "home",
+            "pageState": null,
+            "ruleEngine": {
+              "totalRuns": 12,
+              "selectorScans": 96
+            },
+            "ruleExecution": null,
+            "gate": null,
+            "legacyFallbackRuns": 12,
+            "legacyFallbackMs": 3.500000014901161,
+            "enhancementNodeVisits": 204,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 20,
+                "p50Ms": 0.3,
+                "p95Ms": 0.8
+              },
+              "gateMs": null,
+              "lastQueueDelayMs": 328.29999999701977,
+              "maxQueueDelayMs": 380.5
+            }
+          },
+          "resources": {
+            "ledgerEntries": 1,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "observerSubscriptions": 2,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 4,
+            "released": 120
+          }
+        },
+        "lifecycle": {
+          "status": "PASS",
+          "failures": [],
+          "cycles": 9,
+          "routeTrace": {
+            "observerCallbacks": 9,
+            "mutationRecords": 27,
+            "documentQueries": 756,
+            "subtreeQueries": 297
+          },
+          "pauseTrace": {
+            "observerCallbacks": 0,
+            "mutationRecords": 9,
+            "documentQueries": 0,
+            "subtreeQueries": 0
+          },
+          "resumeTrace": {
+            "observerCallbacks": 0,
+            "mutationRecords": 9,
+            "documentQueries": 468,
+            "subtreeQueries": 144
+          },
+          "routeRuleRuns": 18,
+          "routeGateQueries": null,
+          "firstResources": {
+            "ledgerEntries": 1,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "observerSubscriptions": 2,
+            "timers": 1,
+            "pendingTasks": 1,
+            "pageContexts": 1,
+            "domResources": 4,
+            "released": 172
+          },
+          "lastResources": {
+            "ledgerEntries": 1,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "observerSubscriptions": 2,
+            "timers": 1,
+            "pendingTasks": 1,
+            "pageContexts": 1,
+            "domResources": 4,
+            "released": 604
+          },
+          "lastPaused": {
+            "ledgerEntries": 0,
+            "eventListeners": 9,
+            "mutationObservers": 0,
+            "observerSubscriptions": 0,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 0,
+            "domResources": 0,
+            "released": 600
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 3025792,
+              "rendererListeners": 16
+            },
+            "end": {
+              "heapBytes": 3768992,
+              "rendererListeners": 268
+            },
+            "heapGrowthBytes": 743200
+          }
+        }
+      },
+      "candidate": {
+        "status": "PASS",
+        "delayedRoot": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 1176.2754999999997,
+          "trace": {
+            "observerCallbacks": 1,
+            "callbackRecords": 1,
+            "drainedRecords": 1,
+            "nodeReferences": 4,
+            "uniqueNodes": 4,
+            "documentQueries": 26,
+            "subtreeQueries": 41,
+            "activeObservers": 1,
+            "mutationRecords": 2,
+            "duplicateReferenceRatio": 0,
+            "selectorQueries": 67
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2723104,
+              "rendererListeners": 18
+            },
+            "end": {
+              "heapBytes": 2979048,
+              "rendererListeners": 18
+            },
+            "heapGrowthBytes": 255944
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "home",
+            "pageState": "ready",
+            "ruleEngine": {
+              "totalRuns": 1,
+              "selectorScans": 24
+            },
+            "ruleExecution": {
+              "initialRuns": 0,
+              "refreshRuns": 0,
+              "incrementalRuns": 1,
+              "fullPageScans": 1,
+              "subtreeQueries": 23,
+              "incrementalNodes": 15,
+              "uniqueIncrementalNodes": 15,
+              "generationDuplicateRatio": 0,
+              "fallbacks": [
+                {
+                  "reason": "login-or-scroll",
+                  "runs": 1,
+                  "durationMs": 0
+                }
+              ]
+            },
+            "gate": {
+              "evaluations": 1,
+              "probeQueries": 23,
+              "subtreeQueries": 0,
+              "classificationQueries": 2,
+              "totalMs": 1.1000000089406967
+            },
+            "legacyFallbackRuns": 1,
+            "legacyFallbackMs": 0,
+            "enhancementNodeVisits": 14,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 2,
+                "p50Ms": 1,
+                "p95Ms": 1
+              },
+              "gateMs": {
+                "samples": 2,
+                "p50Ms": 1.1000000089406967,
+                "p95Ms": 1.2999999970197678
+              },
+              "lastQueueDelayMs": 213,
+              "maxQueueDelayMs": 213
+            }
+          },
+          "resources": {
+            "ledgerEntries": 1,
+            "eventListeners": 18,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 2,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 4,
+            "released": 4
+          }
+        },
+        "append": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 3346.3911000000007,
+          "trace": {
+            "observerCallbacks": 6,
+            "callbackRecords": 6,
+            "drainedRecords": 0,
+            "nodeReferences": 90,
+            "uniqueNodes": 85,
+            "documentQueries": 6,
+            "subtreeQueries": 324,
+            "activeObservers": 1,
+            "mutationRecords": 6,
+            "duplicateReferenceRatio": 0.05555555555555558,
+            "selectorQueries": 330
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2540000,
+              "rendererListeners": 18
+            },
+            "end": {
+              "heapBytes": 2901400,
+              "rendererListeners": 18
+            },
+            "heapGrowthBytes": 361400
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "home",
+            "pageState": "ready",
+            "ruleEngine": {
+              "totalRuns": 6,
+              "selectorScans": 150
+            },
+            "ruleExecution": {
+              "initialRuns": 0,
+              "refreshRuns": 0,
+              "incrementalRuns": 6,
+              "fullPageScans": 6,
+              "subtreeQueries": 144,
+              "incrementalNodes": 90,
+              "uniqueIncrementalNodes": 90,
+              "generationDuplicateRatio": 0,
+              "fallbacks": [
+                {
+                  "reason": "login-or-scroll",
+                  "runs": 6,
+                  "durationMs": 0.2
+                }
+              ]
+            },
+            "gate": {
+              "evaluations": 0,
+              "probeQueries": 0,
+              "subtreeQueries": 0,
+              "classificationQueries": 6,
+              "totalMs": 0
+            },
+            "legacyFallbackRuns": 6,
+            "legacyFallbackMs": 0.2,
+            "enhancementNodeVisits": 84,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 8,
+                "p50Ms": 0.5,
+                "p95Ms": 1
+              },
+              "gateMs": {
+                "samples": 2,
+                "p50Ms": 1.1000000089406967,
+                "p95Ms": 1.2999999970197678
+              },
+              "lastQueueDelayMs": 217.20000000298023,
+              "maxQueueDelayMs": 217.20000000298023
+            }
+          },
+          "resources": {
+            "ledgerEntries": 7,
+            "eventListeners": 18,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 2,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 4,
+            "released": 28
+          }
+        },
+        "hot": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 5714.1470000000045,
+          "trace": {
+            "observerCallbacks": 12,
+            "callbackRecords": 12,
+            "drainedRecords": 0,
+            "nodeReferences": 432,
+            "uniqueNodes": 267,
+            "documentQueries": 288,
+            "subtreeQueries": 684,
+            "activeObservers": 1,
+            "mutationRecords": 12,
+            "duplicateReferenceRatio": 0.3819444444444444,
+            "selectorQueries": 972
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2985652,
+              "rendererListeners": 18
+            },
+            "end": {
+              "heapBytes": 3217212,
+              "rendererListeners": 18
+            },
+            "heapGrowthBytes": 231560
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "home",
+            "pageState": "ready",
+            "ruleEngine": {
+              "totalRuns": 12,
+              "selectorScans": 300
+            },
+            "ruleExecution": {
+              "initialRuns": 0,
+              "refreshRuns": 0,
+              "incrementalRuns": 12,
+              "fullPageScans": 12,
+              "subtreeQueries": 288,
+              "incrementalNodes": 180,
+              "uniqueIncrementalNodes": 180,
+              "generationDuplicateRatio": 0,
+              "fallbacks": [
+                {
+                  "reason": "login-or-scroll",
+                  "runs": 12,
+                  "durationMs": 0.2
+                }
+              ]
+            },
+            "gate": {
+              "evaluations": 12,
+              "probeQueries": 276,
+              "subtreeQueries": 0,
+              "classificationQueries": 48,
+              "totalMs": 9.499999985098839
+            },
+            "legacyFallbackRuns": 12,
+            "legacyFallbackMs": 0.2,
+            "enhancementNodeVisits": 204,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 20,
+                "p50Ms": 0.3,
+                "p95Ms": 1
+              },
+              "gateMs": {
+                "samples": 14,
+                "p50Ms": 0.5999999940395355,
+                "p95Ms": 3.300000011920929
+              },
+              "lastQueueDelayMs": 203.20000000298023,
+              "maxQueueDelayMs": 217.20000000298023
+            }
+          },
+          "resources": {
+            "ledgerEntries": 1,
+            "eventListeners": 18,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 2,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 4,
+            "released": 76
+          }
+        },
+        "lifecycle": {
+          "status": "PASS",
+          "failures": [],
+          "cycles": 9,
+          "routeTrace": {
+            "observerCallbacks": 9,
+            "mutationRecords": 36,
+            "documentQueries": 540,
+            "subtreeQueries": 648
+          },
+          "pauseTrace": {
+            "observerCallbacks": 0,
+            "mutationRecords": 9,
+            "documentQueries": 0,
+            "subtreeQueries": 0
+          },
+          "resumeTrace": {
+            "observerCallbacks": 0,
+            "mutationRecords": 18,
+            "documentQueries": 306,
+            "subtreeQueries": 270
+          },
+          "routeRuleRuns": 18,
+          "routeGateQueries": 414,
+          "firstResources": {
+            "ledgerEntries": 1,
+            "eventListeners": 18,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 2,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 4,
+            "released": 122
+          },
+          "lastResources": {
+            "ledgerEntries": 1,
+            "eventListeners": 18,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 2,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 4,
+            "released": 490
+          },
+          "lastPaused": {
+            "ledgerEntries": 0,
+            "eventListeners": 9,
+            "mutationObservers": 0,
+            "animationFrames": 0,
+            "observerSubscriptions": 0,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 0,
+            "domResources": 0,
+            "released": 490
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 3272172,
+              "rendererListeners": 18
+            },
+            "end": {
+              "heapBytes": 3523276,
+              "rendererListeners": 342
+            },
+            "heapGrowthBytes": 251104
+          }
+        }
+      },
+      "delta": {
+        "delayedRoot": {
+          "observerCallbacks": 0,
+          "mutationRecords": 0,
+          "uniqueNodes": 0,
+          "documentQueries": -26,
+          "subtreeQueries": 24,
+          "selectorQueries": -2,
+          "ruleRuns": 0
+        },
+        "append": {
+          "observerCallbacks": 0,
+          "mutationRecords": 0,
+          "uniqueNodes": 0,
+          "documentQueries": -306,
+          "subtreeQueries": 60,
+          "selectorQueries": -246,
+          "ruleRuns": 0
+        },
+        "hot": {
+          "observerCallbacks": 0,
+          "mutationRecords": 0,
+          "uniqueNodes": 0,
+          "documentQueries": -336,
+          "subtreeQueries": 324,
+          "selectorQueries": -12,
+          "ruleRuns": 0
+        }
+      }
+    },
+    "douyin": {
+      "order": ["candidate", "baseline"],
+      "candidate": {
+        "status": "PASS",
+        "delayedRoot": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 1174.0547000000006,
+          "trace": {
+            "observerCallbacks": 2,
+            "callbackRecords": 3,
+            "drainedRecords": 0,
+            "nodeReferences": 4,
+            "uniqueNodes": 4,
+            "documentQueries": 26,
+            "subtreeQueries": 12,
+            "activeObservers": 1,
+            "mutationRecords": 3,
+            "duplicateReferenceRatio": 0,
+            "selectorQueries": 38
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2670352,
+              "rendererListeners": 16
+            },
+            "end": {
+              "heapBytes": 3017640,
+              "rendererListeners": 19
+            },
+            "heapGrowthBytes": 347288
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "player",
+            "pageState": "ready",
+            "ruleEngine": {
+              "totalRuns": 1,
+              "selectorScans": 7
+            },
+            "ruleExecution": {
+              "initialRuns": 0,
+              "refreshRuns": 0,
+              "incrementalRuns": 1,
+              "fullPageScans": 1,
+              "subtreeQueries": 6,
+              "incrementalNodes": 1,
+              "uniqueIncrementalNodes": 1,
+              "generationDuplicateRatio": 0,
+              "fallbacks": [
+                {
+                  "reason": "login-or-scroll",
+                  "runs": 1,
+                  "durationMs": 0
+                }
+              ]
+            },
+            "gate": {
+              "evaluations": 1,
+              "probeQueries": 22,
+              "subtreeQueries": 0,
+              "classificationQueries": 2,
+              "totalMs": 1
+            },
+            "legacyFallbackRuns": 1,
+            "legacyFallbackMs": 0,
+            "enhancementNodeVisits": 4,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 2,
+                "p50Ms": 0.9,
+                "p95Ms": 1.1
+              },
+              "gateMs": {
+                "samples": 2,
+                "p50Ms": 1,
+                "p95Ms": 1.5
+              },
+              "lastQueueDelayMs": 256.5,
+              "maxQueueDelayMs": 263.20000000298023
+            }
+          },
+          "resources": {
+            "ledgerEntries": 1,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 2,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 4,
+            "released": 6
+          }
+        },
+        "append": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 3319.5117000000027,
+          "trace": {
+            "observerCallbacks": 6,
+            "callbackRecords": 6,
+            "drainedRecords": 0,
+            "nodeReferences": 84,
+            "uniqueNodes": 79,
+            "documentQueries": 24,
+            "subtreeQueries": 174,
+            "activeObservers": 1,
+            "mutationRecords": 6,
+            "duplicateReferenceRatio": 0.059523809523809534,
+            "selectorQueries": 198
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2568612,
+              "rendererListeners": 19
+            },
+            "end": {
+              "heapBytes": 2904628,
+              "rendererListeners": 19
+            },
+            "heapGrowthBytes": 336016
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "player",
+            "pageState": "ready",
+            "ruleEngine": {
+              "totalRuns": 6,
+              "selectorScans": 18
+            },
+            "ruleExecution": {
+              "initialRuns": 0,
+              "refreshRuns": 0,
+              "incrementalRuns": 6,
+              "fullPageScans": 6,
+              "subtreeQueries": 12,
+              "incrementalNodes": 6,
+              "uniqueIncrementalNodes": 6,
+              "generationDuplicateRatio": 0,
+              "fallbacks": [
+                {
+                  "reason": "login-or-scroll",
+                  "runs": 6,
+                  "durationMs": 0.4
+                }
+              ]
+            },
+            "gate": {
+              "evaluations": 0,
+              "probeQueries": 0,
+              "subtreeQueries": 0,
+              "classificationQueries": 0,
+              "totalMs": 0
+            },
+            "legacyFallbackRuns": 6,
+            "legacyFallbackMs": 0.4,
+            "enhancementNodeVisits": 0,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 8,
+                "p50Ms": 0.4,
+                "p95Ms": 1.1
+              },
+              "gateMs": {
+                "samples": 2,
+                "p50Ms": 1,
+                "p95Ms": 1.5
+              },
+              "lastQueueDelayMs": 125.5,
+              "maxQueueDelayMs": 263.20000000298023
+            }
+          },
+          "resources": {
+            "ledgerEntries": 7,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 2,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 4,
+            "released": 18
+          }
+        },
+        "hot": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 5733.147700000001,
+          "trace": {
+            "observerCallbacks": 24,
+            "callbackRecords": 36,
+            "drainedRecords": 0,
+            "nodeReferences": 450,
+            "uniqueNodes": 285,
+            "documentQueries": 312,
+            "subtreeQueries": 456,
+            "activeObservers": 1,
+            "mutationRecords": 36,
+            "duplicateReferenceRatio": 0.3666666666666667,
+            "selectorQueries": 768
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2990260,
+              "rendererListeners": 19
+            },
+            "end": {
+              "heapBytes": 3346436,
+              "rendererListeners": 55
+            },
+            "heapGrowthBytes": 356176
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "player",
+            "pageState": "ready",
+            "ruleEngine": {
+              "totalRuns": 12,
+              "selectorScans": 96
+            },
+            "ruleExecution": {
+              "initialRuns": 0,
+              "refreshRuns": 0,
+              "incrementalRuns": 12,
+              "fullPageScans": 12,
+              "subtreeQueries": 84,
+              "incrementalNodes": 12,
+              "uniqueIncrementalNodes": 12,
+              "generationDuplicateRatio": 0,
+              "fallbacks": [
+                {
+                  "reason": "login-or-scroll",
+                  "runs": 12,
+                  "durationMs": 0.19999999999999996
+                }
+              ]
+            },
+            "gate": {
+              "evaluations": 12,
+              "probeQueries": 264,
+              "subtreeQueries": 0,
+              "classificationQueries": 24,
+              "totalMs": 7.100000008940697
+            },
+            "legacyFallbackRuns": 12,
+            "legacyFallbackMs": 0.19999999999999996,
+            "enhancementNodeVisits": 48,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 20,
+                "p50Ms": 0.3,
+                "p95Ms": 0.9
+              },
+              "gateMs": {
+                "samples": 14,
+                "p50Ms": 0.5999999940395355,
+                "p95Ms": 1.5
+              },
+              "lastQueueDelayMs": 258.79999999701977,
+              "maxQueueDelayMs": 263.3999999910593
+            }
+          },
+          "resources": {
+            "ledgerEntries": 1,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 2,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 4,
+            "released": 78
+          }
+        },
+        "lifecycle": {
+          "status": "PASS",
+          "failures": [],
+          "cycles": 9,
+          "routeTrace": {
+            "observerCallbacks": 18,
+            "mutationRecords": 36,
+            "documentQueries": 522,
+            "subtreeQueries": 135
+          },
+          "pauseTrace": {
+            "observerCallbacks": 0,
+            "mutationRecords": 0,
+            "documentQueries": 0,
+            "subtreeQueries": 0
+          },
+          "resumeTrace": {
+            "observerCallbacks": 9,
+            "mutationRecords": 27,
+            "documentQueries": 288,
+            "subtreeQueries": 27
+          },
+          "routeRuleRuns": 18,
+          "routeGateQueries": 396,
+          "firstResources": {
+            "ledgerEntries": 1,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 2,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 4,
+            "released": 124
+          },
+          "lastResources": {
+            "ledgerEntries": 1,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 2,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 4,
+            "released": 492
+          },
+          "lastPaused": {
+            "ledgerEntries": 0,
+            "eventListeners": 9,
+            "mutationObservers": 0,
+            "animationFrames": 0,
+            "observerSubscriptions": 0,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 0,
+            "domResources": 0,
+            "released": 490
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 3394120,
+              "rendererListeners": 55
+            },
+            "end": {
+              "heapBytes": 4202388,
+              "rendererListeners": 334
+            },
+            "heapGrowthBytes": 808268
+          }
+        }
+      },
+      "baseline": {
+        "status": "FAIL",
+        "delayedRoot": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 1170.0785000000033,
+          "trace": {
+            "observerCallbacks": 2,
+            "callbackRecords": 3,
+            "drainedRecords": 0,
+            "nodeReferences": 4,
+            "uniqueNodes": 4,
+            "documentQueries": 51,
+            "subtreeQueries": 3,
+            "activeObservers": 1,
+            "mutationRecords": 3,
+            "duplicateReferenceRatio": 0,
+            "selectorQueries": 54
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2315208,
+              "rendererListeners": 13
+            },
+            "end": {
+              "heapBytes": 2850168,
+              "rendererListeners": 16
+            },
+            "heapGrowthBytes": 534960
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "player",
+            "pageState": null,
+            "ruleEngine": {
+              "totalRuns": 1,
+              "selectorScans": 5
+            },
+            "ruleExecution": null,
+            "gate": null,
+            "legacyFallbackRuns": 1,
+            "legacyFallbackMs": 0.5999999940395355,
+            "enhancementNodeVisits": 4,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 2,
+                "p50Ms": 0.4,
+                "p95Ms": 0.7
+              },
+              "gateMs": null,
+              "lastQueueDelayMs": 258.09999999403954,
+              "maxQueueDelayMs": 396.8999999910593
+            }
+          },
+          "resources": {
+            "ledgerEntries": 1,
+            "eventListeners": 13,
+            "mutationObservers": 1,
+            "observerSubscriptions": 2,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 4,
+            "released": 14
+          }
+        },
+        "append": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 3231.3877000000066,
+          "trace": {
+            "observerCallbacks": 6,
+            "callbackRecords": 6,
+            "drainedRecords": 0,
+            "nodeReferences": 84,
+            "uniqueNodes": 79,
+            "documentQueries": 306,
+            "subtreeQueries": 174,
+            "activeObservers": 1,
+            "mutationRecords": 6,
+            "duplicateReferenceRatio": 0.059523809523809534,
+            "selectorQueries": 480
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2909736,
+              "rendererListeners": 16
+            },
+            "end": {
+              "heapBytes": 2889064,
+              "rendererListeners": 16
+            },
+            "heapGrowthBytes": -20672
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "player",
+            "pageState": null,
+            "ruleEngine": {
+              "totalRuns": 6,
+              "selectorScans": 30
+            },
+            "ruleExecution": null,
+            "gate": null,
+            "legacyFallbackRuns": 6,
+            "legacyFallbackMs": 1.5999999940395355,
+            "enhancementNodeVisits": 0,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 8,
+                "p50Ms": 0.3,
+                "p95Ms": 0.7
+              },
+              "gateMs": null,
+              "lastQueueDelayMs": 324.6000000089407,
+              "maxQueueDelayMs": 396.8999999910593
+            }
+          },
+          "resources": {
+            "ledgerEntries": 7,
+            "eventListeners": 13,
+            "mutationObservers": 1,
+            "observerSubscriptions": 2,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 4,
+            "released": 38
+          }
+        },
+        "hot": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 5690.4695000000065,
+          "trace": {
+            "observerCallbacks": 24,
+            "callbackRecords": 36,
+            "drainedRecords": 0,
+            "nodeReferences": 450,
+            "uniqueNodes": 285,
+            "documentQueries": 612,
+            "subtreeQueries": 192,
+            "activeObservers": 1,
+            "mutationRecords": 36,
+            "duplicateReferenceRatio": 0.3666666666666667,
+            "selectorQueries": 804
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2955076,
+              "rendererListeners": 16
+            },
+            "end": {
+              "heapBytes": 3079416,
+              "rendererListeners": 52
+            },
+            "heapGrowthBytes": 124340
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "player",
+            "pageState": null,
+            "ruleEngine": {
+              "totalRuns": 12,
+              "selectorScans": 60
+            },
+            "ruleExecution": null,
+            "gate": null,
+            "legacyFallbackRuns": 12,
+            "legacyFallbackMs": 2.3000000417232513,
+            "enhancementNodeVisits": 48,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 20,
+                "p50Ms": 0.2,
+                "p95Ms": 0.4
+              },
+              "gateMs": null,
+              "lastQueueDelayMs": 330.09999999403954,
+              "maxQueueDelayMs": 396.8999999910593
+            }
+          },
+          "resources": {
+            "ledgerEntries": 1,
+            "eventListeners": 13,
+            "mutationObservers": 1,
+            "observerSubscriptions": 2,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 4,
+            "released": 122
+          }
+        },
+        "lifecycle": {
+          "status": "FAIL",
+          "failures": [
+            {
+              "cycle": 1,
+              "failures": ["pause-clear-screen", "pause-danmaku"]
+            },
+            {
+              "cycle": 2,
+              "failures": ["pause-clear-screen", "pause-danmaku"]
+            },
+            {
+              "cycle": 3,
+              "failures": ["pause-clear-screen", "pause-danmaku"]
+            },
+            {
+              "cycle": 4,
+              "failures": ["pause-clear-screen", "pause-danmaku"]
+            },
+            {
+              "cycle": 5,
+              "failures": ["pause-clear-screen", "pause-danmaku"]
+            },
+            {
+              "cycle": 6,
+              "failures": ["pause-clear-screen", "pause-danmaku"]
+            },
+            {
+              "cycle": 7,
+              "failures": ["pause-clear-screen", "pause-danmaku"]
+            },
+            {
+              "cycle": 8,
+              "failures": ["pause-clear-screen", "pause-danmaku"]
+            },
+            {
+              "cycle": 9,
+              "failures": ["pause-clear-screen", "pause-danmaku"]
+            }
+          ],
+          "cycles": 9,
+          "routeTrace": {
+            "observerCallbacks": 18,
+            "mutationRecords": 27,
+            "documentQueries": 729,
+            "subtreeQueries": 63
+          },
+          "pauseTrace": {
+            "observerCallbacks": 0,
+            "mutationRecords": 0,
+            "documentQueries": 0,
+            "subtreeQueries": 0
+          },
+          "resumeTrace": {
+            "observerCallbacks": 0,
+            "mutationRecords": 0,
+            "documentQueries": 450,
+            "subtreeQueries": 27
+          },
+          "routeRuleRuns": 18,
+          "routeGateQueries": null,
+          "firstResources": {
+            "ledgerEntries": 1,
+            "eventListeners": 13,
+            "mutationObservers": 1,
+            "observerSubscriptions": 2,
+            "timers": 1,
+            "pendingTasks": 1,
+            "pageContexts": 1,
+            "domResources": 4,
+            "released": 170
+          },
+          "lastResources": {
+            "ledgerEntries": 1,
+            "eventListeners": 13,
+            "mutationObservers": 1,
+            "observerSubscriptions": 2,
+            "timers": 1,
+            "pendingTasks": 1,
+            "pageContexts": 1,
+            "domResources": 4,
+            "released": 570
+          },
+          "lastPaused": {
+            "ledgerEntries": 0,
+            "eventListeners": 9,
+            "mutationObservers": 0,
+            "observerSubscriptions": 0,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 0,
+            "domResources": 0,
+            "released": 566
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 3122392,
+              "rendererListeners": 52
+            },
+            "end": {
+              "heapBytes": 3743292,
+              "rendererListeners": 223
+            },
+            "heapGrowthBytes": 620900
+          }
+        }
+      },
+      "delta": {
+        "delayedRoot": {
+          "observerCallbacks": 0,
+          "mutationRecords": 0,
+          "uniqueNodes": 0,
+          "documentQueries": -25,
+          "subtreeQueries": 9,
+          "selectorQueries": -16,
+          "ruleRuns": 0
+        },
+        "append": {
+          "observerCallbacks": 0,
+          "mutationRecords": 0,
+          "uniqueNodes": 0,
+          "documentQueries": -282,
+          "subtreeQueries": 0,
+          "selectorQueries": -282,
+          "ruleRuns": 0
+        },
+        "hot": {
+          "observerCallbacks": 0,
+          "mutationRecords": 0,
+          "uniqueNodes": 0,
+          "documentQueries": -300,
+          "subtreeQueries": 264,
+          "selectorQueries": -36,
+          "ruleRuns": 0
+        }
+      }
+    },
+    "rednote": {
+      "order": ["baseline", "candidate"],
+      "baseline": {
+        "status": "PASS",
+        "delayedRoot": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 1171.345599999986,
+          "trace": {
+            "observerCallbacks": 1,
+            "callbackRecords": 1,
+            "drainedRecords": 0,
+            "nodeReferences": 2,
+            "uniqueNodes": 2,
+            "documentQueries": 65,
+            "subtreeQueries": 2,
+            "activeObservers": 1,
+            "mutationRecords": 1,
+            "duplicateReferenceRatio": 0,
+            "selectorQueries": 67
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2305204,
+              "rendererListeners": 16
+            },
+            "end": {
+              "heapBytes": 2755440,
+              "rendererListeners": 16
+            },
+            "heapGrowthBytes": 450236
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "home",
+            "pageState": null,
+            "ruleEngine": {
+              "totalRuns": 1,
+              "selectorScans": 7
+            },
+            "ruleExecution": null,
+            "gate": null,
+            "legacyFallbackRuns": 1,
+            "legacyFallbackMs": 1,
+            "enhancementNodeVisits": 0,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 2,
+                "p50Ms": 0.9,
+                "p95Ms": 1
+              },
+              "gateMs": null,
+              "lastQueueDelayMs": 320.40000000596046,
+              "maxQueueDelayMs": 386.90000000596046
+            }
+          },
+          "resources": {
+            "ledgerEntries": 13,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 10
+          }
+        },
+        "append": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 3253.7834999999905,
+          "trace": {
+            "observerCallbacks": 6,
+            "callbackRecords": 6,
+            "drainedRecords": 0,
+            "nodeReferences": 84,
+            "uniqueNodes": 79,
+            "documentQueries": 390,
+            "subtreeQueries": 96,
+            "activeObservers": 1,
+            "mutationRecords": 6,
+            "duplicateReferenceRatio": 0.059523809523809534,
+            "selectorQueries": 486
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2815304,
+              "rendererListeners": 16
+            },
+            "end": {
+              "heapBytes": 2977592,
+              "rendererListeners": 16
+            },
+            "heapGrowthBytes": 162288
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "home",
+            "pageState": null,
+            "ruleEngine": {
+              "totalRuns": 6,
+              "selectorScans": 42
+            },
+            "ruleExecution": null,
+            "gate": null,
+            "legacyFallbackRuns": 6,
+            "legacyFallbackMs": 3.7000000029802322,
+            "enhancementNodeVisits": 0,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 8,
+                "p50Ms": 0.6,
+                "p95Ms": 1
+              },
+              "gateMs": null,
+              "lastQueueDelayMs": 322.59999999403954,
+              "maxQueueDelayMs": 386.90000000596046
+            }
+          },
+          "resources": {
+            "ledgerEntries": 91,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 34
+          }
+        },
+        "hot": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 5859.161800000002,
+          "trace": {
+            "observerCallbacks": 12,
+            "callbackRecords": 12,
+            "drainedRecords": 0,
+            "nodeReferences": 402,
+            "uniqueNodes": 248,
+            "documentQueries": 780,
+            "subtreeQueries": 24,
+            "activeObservers": 1,
+            "mutationRecords": 12,
+            "duplicateReferenceRatio": 0.3830845771144279,
+            "selectorQueries": 804
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 3050292,
+              "rendererListeners": 16
+            },
+            "end": {
+              "heapBytes": 3210216,
+              "rendererListeners": 16
+            },
+            "heapGrowthBytes": 159924
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "home",
+            "pageState": null,
+            "ruleEngine": {
+              "totalRuns": 12,
+              "selectorScans": 84
+            },
+            "ruleExecution": null,
+            "gate": null,
+            "legacyFallbackRuns": 12,
+            "legacyFallbackMs": 4.1999999433755875,
+            "enhancementNodeVisits": 0,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 20,
+                "p50Ms": 0.4,
+                "p95Ms": 0.9
+              },
+              "gateMs": null,
+              "lastQueueDelayMs": 321.29999999701977,
+              "maxQueueDelayMs": 386.90000000596046
+            }
+          },
+          "resources": {
+            "ledgerEntries": 13,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 82
+          }
+        },
+        "lifecycle": {
+          "status": "PASS",
+          "failures": [],
+          "cycles": 9,
+          "routeTrace": {
+            "observerCallbacks": 9,
+            "mutationRecords": 9,
+            "documentQueries": 918,
+            "subtreeQueries": 36
+          },
+          "pauseTrace": {
+            "observerCallbacks": 0,
+            "mutationRecords": 0,
+            "documentQueries": 0,
+            "subtreeQueries": 0
+          },
+          "resumeTrace": {
+            "observerCallbacks": 0,
+            "mutationRecords": 0,
+            "documentQueries": 576,
+            "subtreeQueries": 18
+          },
+          "routeRuleRuns": 18,
+          "routeGateQueries": null,
+          "firstResources": {
+            "ledgerEntries": 13,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "observerSubscriptions": 1,
+            "timers": 1,
+            "pendingTasks": 1,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 122
+          },
+          "lastResources": {
+            "ledgerEntries": 13,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "observerSubscriptions": 1,
+            "timers": 1,
+            "pendingTasks": 1,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 458
+          },
+          "lastPaused": {
+            "ledgerEntries": 0,
+            "eventListeners": 9,
+            "mutationObservers": 0,
+            "observerSubscriptions": 0,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 0,
+            "domResources": 0,
+            "released": 454
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 3252952,
+              "rendererListeners": 16
+            },
+            "end": {
+              "heapBytes": 3272280,
+              "rendererListeners": 268
+            },
+            "heapGrowthBytes": 19328
+          }
+        }
+      },
+      "candidate": {
+        "status": "PASS",
+        "delayedRoot": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 1176.9332999999897,
+          "trace": {
+            "observerCallbacks": 1,
+            "callbackRecords": 1,
+            "drainedRecords": 0,
+            "nodeReferences": 2,
+            "uniqueNodes": 2,
+            "documentQueries": 35,
+            "subtreeQueries": 8,
+            "activeObservers": 1,
+            "mutationRecords": 1,
+            "duplicateReferenceRatio": 0,
+            "selectorQueries": 43
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2607236,
+              "rendererListeners": 18
+            },
+            "end": {
+              "heapBytes": 2863092,
+              "rendererListeners": 18
+            },
+            "heapGrowthBytes": 255856
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "home",
+            "pageState": "ready",
+            "ruleEngine": {
+              "totalRuns": 1,
+              "selectorScans": 9
+            },
+            "ruleExecution": {
+              "initialRuns": 0,
+              "refreshRuns": 0,
+              "incrementalRuns": 1,
+              "fullPageScans": 4,
+              "subtreeQueries": 5,
+              "incrementalNodes": 13,
+              "uniqueIncrementalNodes": 13,
+              "generationDuplicateRatio": 0,
+              "fallbacks": [
+                {
+                  "reason": "login-or-scroll",
+                  "runs": 1,
+                  "durationMs": 0
+                },
+                {
+                  "reason": "context-evidence",
+                  "runs": 1,
+                  "durationMs": 0
+                }
+              ]
+            },
+            "gate": {
+              "evaluations": 1,
+              "probeQueries": 29,
+              "subtreeQueries": 0,
+              "classificationQueries": 2,
+              "totalMs": 0.9000000059604645
+            },
+            "legacyFallbackRuns": 1,
+            "legacyFallbackMs": 0,
+            "enhancementNodeVisits": 0,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 2,
+                "p50Ms": 0.6,
+                "p95Ms": 1.6
+              },
+              "gateMs": {
+                "samples": 2,
+                "p50Ms": 0.9000000059604645,
+                "p95Ms": 2.2000000029802322
+              },
+              "lastQueueDelayMs": 125,
+              "maxQueueDelayMs": 125
+            }
+          },
+          "resources": {
+            "ledgerEntries": 13,
+            "eventListeners": 18,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 2
+          }
+        },
+        "append": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 3232.2678999999916,
+          "trace": {
+            "observerCallbacks": 6,
+            "callbackRecords": 6,
+            "drainedRecords": 0,
+            "nodeReferences": 84,
+            "uniqueNodes": 79,
+            "documentQueries": 24,
+            "subtreeQueries": 444,
+            "activeObservers": 1,
+            "mutationRecords": 6,
+            "duplicateReferenceRatio": 0.059523809523809534,
+            "selectorQueries": 468
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2930264,
+              "rendererListeners": 18
+            },
+            "end": {
+              "heapBytes": 2751788,
+              "rendererListeners": 18
+            },
+            "heapGrowthBytes": -178476
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "home",
+            "pageState": "ready",
+            "ruleEngine": {
+              "totalRuns": 6,
+              "selectorScans": 324
+            },
+            "ruleExecution": {
+              "initialRuns": 0,
+              "refreshRuns": 0,
+              "incrementalRuns": 6,
+              "fullPageScans": 24,
+              "subtreeQueries": 300,
+              "incrementalNodes": 78,
+              "uniqueIncrementalNodes": 78,
+              "generationDuplicateRatio": 0,
+              "fallbacks": [
+                {
+                  "reason": "login-or-scroll",
+                  "runs": 6,
+                  "durationMs": 1.2
+                },
+                {
+                  "reason": "context-evidence",
+                  "runs": 6,
+                  "durationMs": 0
+                }
+              ]
+            },
+            "gate": {
+              "evaluations": 0,
+              "probeQueries": 0,
+              "subtreeQueries": 0,
+              "classificationQueries": 72,
+              "totalMs": 0
+            },
+            "legacyFallbackRuns": 6,
+            "legacyFallbackMs": 1.2,
+            "enhancementNodeVisits": 0,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 8,
+                "p50Ms": 0.6,
+                "p95Ms": 2.9
+              },
+              "gateMs": {
+                "samples": 2,
+                "p50Ms": 0.9000000059604645,
+                "p95Ms": 2.2000000029802322
+              },
+              "lastQueueDelayMs": 133.20000000298023,
+              "maxQueueDelayMs": 133.29999999701977
+            }
+          },
+          "resources": {
+            "ledgerEntries": 91,
+            "eventListeners": 18,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 14
+          }
+        },
+        "hot": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 5702.796199999997,
+          "trace": {
+            "observerCallbacks": 12,
+            "callbackRecords": 12,
+            "drainedRecords": 0,
+            "nodeReferences": 402,
+            "uniqueNodes": 248,
+            "documentQueries": 396,
+            "subtreeQueries": 1104,
+            "activeObservers": 1,
+            "mutationRecords": 12,
+            "duplicateReferenceRatio": 0.3830845771144279,
+            "selectorQueries": 1500
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2833064,
+              "rendererListeners": 18
+            },
+            "end": {
+              "heapBytes": 3185052,
+              "rendererListeners": 18
+            },
+            "heapGrowthBytes": 351988
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "home",
+            "pageState": "ready",
+            "ruleEngine": {
+              "totalRuns": 12,
+              "selectorScans": 648
+            },
+            "ruleExecution": {
+              "initialRuns": 0,
+              "refreshRuns": 0,
+              "incrementalRuns": 12,
+              "fullPageScans": 48,
+              "subtreeQueries": 600,
+              "incrementalNodes": 156,
+              "uniqueIncrementalNodes": 156,
+              "generationDuplicateRatio": 0,
+              "fallbacks": [
+                {
+                  "reason": "login-or-scroll",
+                  "runs": 12,
+                  "durationMs": 0
+                },
+                {
+                  "reason": "context-evidence",
+                  "runs": 12,
+                  "durationMs": 0
+                }
+              ]
+            },
+            "gate": {
+              "evaluations": 12,
+              "probeQueries": 348,
+              "subtreeQueries": 0,
+              "classificationQueries": 360,
+              "totalMs": 7.4000000059604645
+            },
+            "legacyFallbackRuns": 12,
+            "legacyFallbackMs": 0,
+            "enhancementNodeVisits": 0,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 20,
+                "p50Ms": 0.5,
+                "p95Ms": 1.6
+              },
+              "gateMs": {
+                "samples": 14,
+                "p50Ms": 0.5999999940395355,
+                "p95Ms": 2.2000000029802322
+              },
+              "lastQueueDelayMs": 129.20000000298023,
+              "maxQueueDelayMs": 133.29999999701977
+            }
+          },
+          "resources": {
+            "ledgerEntries": 13,
+            "eventListeners": 18,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 38
+          }
+        },
+        "lifecycle": {
+          "status": "PASS",
+          "failures": [],
+          "cycles": 9,
+          "routeTrace": {
+            "observerCallbacks": 9,
+            "mutationRecords": 18,
+            "documentQueries": 657,
+            "subtreeQueries": 90
+          },
+          "pauseTrace": {
+            "observerCallbacks": 0,
+            "mutationRecords": 0,
+            "documentQueries": 0,
+            "subtreeQueries": 0
+          },
+          "resumeTrace": {
+            "observerCallbacks": 0,
+            "mutationRecords": 9,
+            "documentQueries": 342,
+            "subtreeQueries": 18
+          },
+          "routeRuleRuns": 18,
+          "routeGateQueries": 522,
+          "firstResources": {
+            "ledgerEntries": 13,
+            "eventListeners": 18,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 72
+          },
+          "lastResources": {
+            "ledgerEntries": 13,
+            "eventListeners": 18,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 344
+          },
+          "lastPaused": {
+            "ledgerEntries": 0,
+            "eventListeners": 9,
+            "mutationObservers": 0,
+            "animationFrames": 0,
+            "observerSubscriptions": 0,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 0,
+            "domResources": 0,
+            "released": 344
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 3232268,
+              "rendererListeners": 18
+            },
+            "end": {
+              "heapBytes": 3686952,
+              "rendererListeners": 342
+            },
+            "heapGrowthBytes": 454684
+          }
+        }
+      },
+      "delta": {
+        "delayedRoot": {
+          "observerCallbacks": 0,
+          "mutationRecords": 0,
+          "uniqueNodes": 0,
+          "documentQueries": -30,
+          "subtreeQueries": 6,
+          "selectorQueries": -24,
+          "ruleRuns": 0
+        },
+        "append": {
+          "observerCallbacks": 0,
+          "mutationRecords": 0,
+          "uniqueNodes": 0,
+          "documentQueries": -366,
+          "subtreeQueries": 348,
+          "selectorQueries": -18,
+          "ruleRuns": 0
+        },
+        "hot": {
+          "observerCallbacks": 0,
+          "mutationRecords": 0,
+          "uniqueNodes": 0,
+          "documentQueries": -384,
+          "subtreeQueries": 1080,
+          "selectorQueries": 696,
+          "ruleRuns": 0
+        }
+      }
+    },
+    "zhihu": {
+      "order": ["candidate", "baseline"],
+      "candidate": {
+        "status": "PASS",
+        "delayedRoot": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 1174.5227000000014,
+          "trace": {
+            "observerCallbacks": 1,
+            "callbackRecords": 1,
+            "drainedRecords": 0,
+            "nodeReferences": 2,
+            "uniqueNodes": 2,
+            "documentQueries": 32,
+            "subtreeQueries": 11,
+            "activeObservers": 1,
+            "mutationRecords": 1,
+            "duplicateReferenceRatio": 0,
+            "selectorQueries": 43
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2540172,
+              "rendererListeners": 18
+            },
+            "end": {
+              "heapBytes": 2471468,
+              "rendererListeners": 18
+            },
+            "heapGrowthBytes": -68704
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "detail",
+            "pageState": "ready",
+            "ruleEngine": {
+              "totalRuns": 1,
+              "selectorScans": 12
+            },
+            "ruleExecution": {
+              "initialRuns": 0,
+              "refreshRuns": 0,
+              "incrementalRuns": 1,
+              "fullPageScans": 4,
+              "subtreeQueries": 8,
+              "incrementalNodes": 13,
+              "uniqueIncrementalNodes": 13,
+              "generationDuplicateRatio": 0,
+              "fallbacks": [
+                {
+                  "reason": "login-or-scroll",
+                  "runs": 2,
+                  "durationMs": 0
+                },
+                {
+                  "reason": "context-evidence",
+                  "runs": 2,
+                  "durationMs": 0.2
+                }
+              ]
+            },
+            "gate": {
+              "evaluations": 1,
+              "probeQueries": 26,
+              "subtreeQueries": 0,
+              "classificationQueries": 2,
+              "totalMs": 1.0999999940395355
+            },
+            "legacyFallbackRuns": 1,
+            "legacyFallbackMs": 0.2,
+            "enhancementNodeVisits": 0,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 2,
+                "p50Ms": 0.9,
+                "p95Ms": 1
+              },
+              "gateMs": {
+                "samples": 2,
+                "p50Ms": 1.0999999940395355,
+                "p95Ms": 1.0999999940395355
+              },
+              "lastQueueDelayMs": 123.90000000596046,
+              "maxQueueDelayMs": 123.90000000596046
+            }
+          },
+          "resources": {
+            "ledgerEntries": 13,
+            "eventListeners": 18,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 2
+          }
+        },
+        "append": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 3266.199800000002,
+          "trace": {
+            "observerCallbacks": 6,
+            "callbackRecords": 6,
+            "drainedRecords": 0,
+            "nodeReferences": 84,
+            "uniqueNodes": 79,
+            "documentQueries": 36,
+            "subtreeQueries": 12,
+            "activeObservers": 1,
+            "mutationRecords": 6,
+            "duplicateReferenceRatio": 0.059523809523809534,
+            "selectorQueries": 48
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2546024,
+              "rendererListeners": 18
+            },
+            "end": {
+              "heapBytes": 2863008,
+              "rendererListeners": 18
+            },
+            "heapGrowthBytes": 316984
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "detail",
+            "pageState": "ready",
+            "ruleEngine": {
+              "totalRuns": 6,
+              "selectorScans": 36
+            },
+            "ruleExecution": {
+              "initialRuns": 0,
+              "refreshRuns": 0,
+              "incrementalRuns": 6,
+              "fullPageScans": 24,
+              "subtreeQueries": 12,
+              "incrementalNodes": 78,
+              "uniqueIncrementalNodes": 78,
+              "generationDuplicateRatio": 0,
+              "fallbacks": [
+                {
+                  "reason": "login-or-scroll",
+                  "runs": 12,
+                  "durationMs": 0.1
+                },
+                {
+                  "reason": "context-evidence",
+                  "runs": 12,
+                  "durationMs": 0
+                }
+              ]
+            },
+            "gate": {
+              "evaluations": 0,
+              "probeQueries": 0,
+              "subtreeQueries": 0,
+              "classificationQueries": 0,
+              "totalMs": 0
+            },
+            "legacyFallbackRuns": 6,
+            "legacyFallbackMs": 0.09999999999999998,
+            "enhancementNodeVisits": 0,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 8,
+                "p50Ms": 0.4,
+                "p95Ms": 1
+              },
+              "gateMs": {
+                "samples": 2,
+                "p50Ms": 1.0999999940395355,
+                "p95Ms": 1.0999999940395355
+              },
+              "lastQueueDelayMs": 124.09999999403954,
+              "maxQueueDelayMs": 133.69999998807907
+            }
+          },
+          "resources": {
+            "ledgerEntries": 91,
+            "eventListeners": 18,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 14
+          }
+        },
+        "hot": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 5757.614600000001,
+          "trace": {
+            "observerCallbacks": 12,
+            "callbackRecords": 12,
+            "drainedRecords": 0,
+            "nodeReferences": 402,
+            "uniqueNodes": 248,
+            "documentQueries": 384,
+            "subtreeQueries": 24,
+            "activeObservers": 1,
+            "mutationRecords": 12,
+            "duplicateReferenceRatio": 0.3830845771144279,
+            "selectorQueries": 408
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2955648,
+              "rendererListeners": 18
+            },
+            "end": {
+              "heapBytes": 3312696,
+              "rendererListeners": 18
+            },
+            "heapGrowthBytes": 357048
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "detail",
+            "pageState": "ready",
+            "ruleEngine": {
+              "totalRuns": 12,
+              "selectorScans": 72
+            },
+            "ruleExecution": {
+              "initialRuns": 0,
+              "refreshRuns": 0,
+              "incrementalRuns": 12,
+              "fullPageScans": 48,
+              "subtreeQueries": 24,
+              "incrementalNodes": 156,
+              "uniqueIncrementalNodes": 156,
+              "generationDuplicateRatio": 0,
+              "fallbacks": [
+                {
+                  "reason": "login-or-scroll",
+                  "runs": 24,
+                  "durationMs": 0.1
+                },
+                {
+                  "reason": "context-evidence",
+                  "runs": 24,
+                  "durationMs": 0
+                }
+              ]
+            },
+            "gate": {
+              "evaluations": 12,
+              "probeQueries": 312,
+              "subtreeQueries": 0,
+              "classificationQueries": 0,
+              "totalMs": 6.600000008940697
+            },
+            "legacyFallbackRuns": 12,
+            "legacyFallbackMs": 0.10000000000000003,
+            "enhancementNodeVisits": 0,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 20,
+                "p50Ms": 0.4,
+                "p95Ms": 1
+              },
+              "gateMs": {
+                "samples": 14,
+                "p50Ms": 0.5,
+                "p95Ms": 1.0999999940395355
+              },
+              "lastQueueDelayMs": 123.40000000596046,
+              "maxQueueDelayMs": 133.69999998807907
+            }
+          },
+          "resources": {
+            "ledgerEntries": 13,
+            "eventListeners": 18,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 38
+          }
+        },
+        "lifecycle": {
+          "status": "PASS",
+          "failures": [],
+          "cycles": 9,
+          "routeTrace": {
+            "observerCallbacks": 9,
+            "mutationRecords": 18,
+            "documentQueries": 630,
+            "subtreeQueries": 126
+          },
+          "pauseTrace": {
+            "observerCallbacks": 0,
+            "mutationRecords": 0,
+            "documentQueries": 0,
+            "subtreeQueries": 0
+          },
+          "resumeTrace": {
+            "observerCallbacks": 0,
+            "mutationRecords": 9,
+            "documentQueries": 342,
+            "subtreeQueries": 18
+          },
+          "routeRuleRuns": 18,
+          "routeGateQueries": 468,
+          "firstResources": {
+            "ledgerEntries": 13,
+            "eventListeners": 18,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 72
+          },
+          "lastResources": {
+            "ledgerEntries": 13,
+            "eventListeners": 18,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 344
+          },
+          "lastPaused": {
+            "ledgerEntries": 0,
+            "eventListeners": 9,
+            "mutationObservers": 0,
+            "animationFrames": 0,
+            "observerSubscriptions": 0,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 0,
+            "domResources": 0,
+            "released": 344
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 3375504,
+              "rendererListeners": 18
+            },
+            "end": {
+              "heapBytes": 3524384,
+              "rendererListeners": 342
+            },
+            "heapGrowthBytes": 148880
+          }
+        }
+      },
+      "baseline": {
+        "status": "PASS",
+        "delayedRoot": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 1165.2163,
+          "trace": {
+            "observerCallbacks": 1,
+            "callbackRecords": 1,
+            "drainedRecords": 0,
+            "nodeReferences": 2,
+            "uniqueNodes": 2,
+            "documentQueries": 62,
+            "subtreeQueries": 1,
+            "activeObservers": 1,
+            "mutationRecords": 1,
+            "duplicateReferenceRatio": 0,
+            "selectorQueries": 63
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2428616,
+              "rendererListeners": 16
+            },
+            "end": {
+              "heapBytes": 2865452,
+              "rendererListeners": 16
+            },
+            "heapGrowthBytes": 436836
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "detail",
+            "pageState": null,
+            "ruleEngine": {
+              "totalRuns": 1,
+              "selectorScans": 10
+            },
+            "ruleExecution": null,
+            "gate": null,
+            "legacyFallbackRuns": 1,
+            "legacyFallbackMs": 0.5,
+            "enhancementNodeVisits": 0,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 2,
+                "p50Ms": 0.4,
+                "p95Ms": 1
+              },
+              "gateMs": null,
+              "lastQueueDelayMs": 334.5,
+              "maxQueueDelayMs": 396.80000001192093
+            }
+          },
+          "resources": {
+            "ledgerEntries": 13,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 10
+          }
+        },
+        "append": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 3245.1765000000014,
+          "trace": {
+            "observerCallbacks": 6,
+            "callbackRecords": 6,
+            "drainedRecords": 0,
+            "nodeReferences": 84,
+            "uniqueNodes": 79,
+            "documentQueries": 372,
+            "subtreeQueries": 48,
+            "activeObservers": 1,
+            "mutationRecords": 6,
+            "duplicateReferenceRatio": 0.059523809523809534,
+            "selectorQueries": 420
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2401364,
+              "rendererListeners": 16
+            },
+            "end": {
+              "heapBytes": 2959708,
+              "rendererListeners": 16
+            },
+            "heapGrowthBytes": 558344
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "detail",
+            "pageState": null,
+            "ruleEngine": {
+              "totalRuns": 6,
+              "selectorScans": 60
+            },
+            "ruleExecution": null,
+            "gate": null,
+            "legacyFallbackRuns": 6,
+            "legacyFallbackMs": 2.499999985098839,
+            "enhancementNodeVisits": 0,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 8,
+                "p50Ms": 0.4,
+                "p95Ms": 1
+              },
+              "gateMs": null,
+              "lastQueueDelayMs": 333.3999999910593,
+              "maxQueueDelayMs": 396.80000001192093
+            }
+          },
+          "resources": {
+            "ledgerEntries": 91,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 34
+          }
+        },
+        "hot": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 5884.362599999993,
+          "trace": {
+            "observerCallbacks": 12,
+            "callbackRecords": 12,
+            "drainedRecords": 0,
+            "nodeReferences": 402,
+            "uniqueNodes": 248,
+            "documentQueries": 744,
+            "subtreeQueries": 12,
+            "activeObservers": 1,
+            "mutationRecords": 12,
+            "duplicateReferenceRatio": 0.3830845771144279,
+            "selectorQueries": 756
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 3043204,
+              "rendererListeners": 16
+            },
+            "end": {
+              "heapBytes": 3184756,
+              "rendererListeners": 16
+            },
+            "heapGrowthBytes": 141552
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "detail",
+            "pageState": null,
+            "ruleEngine": {
+              "totalRuns": 12,
+              "selectorScans": 120
+            },
+            "ruleExecution": null,
+            "gate": null,
+            "legacyFallbackRuns": 12,
+            "legacyFallbackMs": 5.499999955296516,
+            "enhancementNodeVisits": 0,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 20,
+                "p50Ms": 0.3,
+                "p95Ms": 1
+              },
+              "gateMs": null,
+              "lastQueueDelayMs": 330.20000000298023,
+              "maxQueueDelayMs": 396.80000001192093
+            }
+          },
+          "resources": {
+            "ledgerEntries": 13,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 82
+          }
+        },
+        "lifecycle": {
+          "status": "PASS",
+          "failures": [],
+          "cycles": 9,
+          "routeTrace": {
+            "observerCallbacks": 9,
+            "mutationRecords": 9,
+            "documentQueries": 873,
+            "subtreeQueries": 18
+          },
+          "pauseTrace": {
+            "observerCallbacks": 0,
+            "mutationRecords": 0,
+            "documentQueries": 0,
+            "subtreeQueries": 0
+          },
+          "resumeTrace": {
+            "observerCallbacks": 0,
+            "mutationRecords": 0,
+            "documentQueries": 531,
+            "subtreeQueries": 9
+          },
+          "routeRuleRuns": 18,
+          "routeGateQueries": null,
+          "firstResources": {
+            "ledgerEntries": 13,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "observerSubscriptions": 1,
+            "timers": 1,
+            "pendingTasks": 1,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 122
+          },
+          "lastResources": {
+            "ledgerEntries": 13,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "observerSubscriptions": 1,
+            "timers": 1,
+            "pendingTasks": 1,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 458
+          },
+          "lastPaused": {
+            "ledgerEntries": 0,
+            "eventListeners": 9,
+            "mutationObservers": 0,
+            "observerSubscriptions": 0,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 0,
+            "domResources": 0,
+            "released": 454
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 3242748,
+              "rendererListeners": 16
+            },
+            "end": {
+              "heapBytes": 3555520,
+              "rendererListeners": 268
+            },
+            "heapGrowthBytes": 312772
+          }
+        }
+      },
+      "delta": {
+        "delayedRoot": {
+          "observerCallbacks": 0,
+          "mutationRecords": 0,
+          "uniqueNodes": 0,
+          "documentQueries": -30,
+          "subtreeQueries": 10,
+          "selectorQueries": -20,
+          "ruleRuns": 0
+        },
+        "append": {
+          "observerCallbacks": 0,
+          "mutationRecords": 0,
+          "uniqueNodes": 0,
+          "documentQueries": -336,
+          "subtreeQueries": -36,
+          "selectorQueries": -372,
+          "ruleRuns": 0
+        },
+        "hot": {
+          "observerCallbacks": 0,
+          "mutationRecords": 0,
+          "uniqueNodes": 0,
+          "documentQueries": -360,
+          "subtreeQueries": 12,
+          "selectorQueries": -348,
+          "ruleRuns": 0
+        }
+      }
+    },
+    "weibo": {
+      "order": ["baseline", "candidate"],
+      "baseline": {
+        "status": "PASS",
+        "delayedRoot": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 1161.1963000000105,
+          "trace": {
+            "observerCallbacks": 1,
+            "callbackRecords": 1,
+            "drainedRecords": 0,
+            "nodeReferences": 2,
+            "uniqueNodes": 2,
+            "documentQueries": 51,
+            "subtreeQueries": 2,
+            "activeObservers": 1,
+            "mutationRecords": 1,
+            "duplicateReferenceRatio": 0,
+            "selectorQueries": 53
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2537260,
+              "rendererListeners": 16
+            },
+            "end": {
+              "heapBytes": 2745768,
+              "rendererListeners": 16
+            },
+            "heapGrowthBytes": 208508
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "home",
+            "pageState": null,
+            "ruleEngine": {
+              "totalRuns": 1,
+              "selectorScans": 5
+            },
+            "ruleExecution": null,
+            "gate": null,
+            "legacyFallbackRuns": 1,
+            "legacyFallbackMs": 0.7000000029802322,
+            "enhancementNodeVisits": 0,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 2,
+                "p50Ms": 0.7,
+                "p95Ms": 1.1
+              },
+              "gateMs": null,
+              "lastQueueDelayMs": 326.59999999403954,
+              "maxQueueDelayMs": 385.40000000596046
+            }
+          },
+          "resources": {
+            "ledgerEntries": 13,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 10
+          }
+        },
+        "append": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 3239.2803999999887,
+          "trace": {
+            "observerCallbacks": 6,
+            "callbackRecords": 6,
+            "drainedRecords": 0,
+            "nodeReferences": 84,
+            "uniqueNodes": 79,
+            "documentQueries": 306,
+            "subtreeQueries": 96,
+            "activeObservers": 1,
+            "mutationRecords": 6,
+            "duplicateReferenceRatio": 0.059523809523809534,
+            "selectorQueries": 402
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2805040,
+              "rendererListeners": 16
+            },
+            "end": {
+              "heapBytes": 2713472,
+              "rendererListeners": 16
+            },
+            "heapGrowthBytes": -91568
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "home",
+            "pageState": null,
+            "ruleEngine": {
+              "totalRuns": 6,
+              "selectorScans": 30
+            },
+            "ruleExecution": null,
+            "gate": null,
+            "legacyFallbackRuns": 6,
+            "legacyFallbackMs": 3.000000014901161,
+            "enhancementNodeVisits": 0,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 8,
+                "p50Ms": 0.4,
+                "p95Ms": 1.1
+              },
+              "gateMs": null,
+              "lastQueueDelayMs": 327.29999999701977,
+              "maxQueueDelayMs": 385.40000000596046
+            }
+          },
+          "resources": {
+            "ledgerEntries": 91,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 34
+          }
+        },
+        "hot": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 5762.157299999992,
+          "trace": {
+            "observerCallbacks": 12,
+            "callbackRecords": 12,
+            "drainedRecords": 0,
+            "nodeReferences": 402,
+            "uniqueNodes": 248,
+            "documentQueries": 612,
+            "subtreeQueries": 24,
+            "activeObservers": 1,
+            "mutationRecords": 12,
+            "duplicateReferenceRatio": 0.3830845771144279,
+            "selectorQueries": 636
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2779544,
+              "rendererListeners": 16
+            },
+            "end": {
+              "heapBytes": 2839788,
+              "rendererListeners": 16
+            },
+            "heapGrowthBytes": 60244
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "home",
+            "pageState": null,
+            "ruleEngine": {
+              "totalRuns": 12,
+              "selectorScans": 60
+            },
+            "ruleExecution": null,
+            "gate": null,
+            "legacyFallbackRuns": 12,
+            "legacyFallbackMs": 4.0999999940395355,
+            "enhancementNodeVisits": 0,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 20,
+                "p50Ms": 0.3,
+                "p95Ms": 0.7
+              },
+              "gateMs": null,
+              "lastQueueDelayMs": 332.5,
+              "maxQueueDelayMs": 385.40000000596046
+            }
+          },
+          "resources": {
+            "ledgerEntries": 13,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 82
+          }
+        },
+        "lifecycle": {
+          "status": "PASS",
+          "failures": [],
+          "cycles": 9,
+          "routeTrace": {
+            "observerCallbacks": 9,
+            "mutationRecords": 9,
+            "documentQueries": 720,
+            "subtreeQueries": 36
+          },
+          "pauseTrace": {
+            "observerCallbacks": 0,
+            "mutationRecords": 0,
+            "documentQueries": 0,
+            "subtreeQueries": 0
+          },
+          "resumeTrace": {
+            "observerCallbacks": 0,
+            "mutationRecords": 0,
+            "documentQueries": 450,
+            "subtreeQueries": 18
+          },
+          "routeRuleRuns": 18,
+          "routeGateQueries": null,
+          "firstResources": {
+            "ledgerEntries": 13,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "observerSubscriptions": 1,
+            "timers": 1,
+            "pendingTasks": 1,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 122
+          },
+          "lastResources": {
+            "ledgerEntries": 13,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "observerSubscriptions": 1,
+            "timers": 1,
+            "pendingTasks": 1,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 458
+          },
+          "lastPaused": {
+            "ledgerEntries": 0,
+            "eventListeners": 9,
+            "mutationObservers": 0,
+            "observerSubscriptions": 0,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 0,
+            "domResources": 0,
+            "released": 454
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2883040,
+              "rendererListeners": 16
+            },
+            "end": {
+              "heapBytes": 3363880,
+              "rendererListeners": 268
+            },
+            "heapGrowthBytes": 480840
+          }
+        }
+      },
+      "candidate": {
+        "status": "PASS",
+        "delayedRoot": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 1173.6412999999884,
+          "trace": {
+            "observerCallbacks": 1,
+            "callbackRecords": 1,
+            "drainedRecords": 0,
+            "nodeReferences": 2,
+            "uniqueNodes": 2,
+            "documentQueries": 3,
+            "subtreeQueries": 9,
+            "activeObservers": 1,
+            "mutationRecords": 1,
+            "duplicateReferenceRatio": 0,
+            "selectorQueries": 12
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2601692,
+              "rendererListeners": 18
+            },
+            "end": {
+              "heapBytes": 2826272,
+              "rendererListeners": 18
+            },
+            "heapGrowthBytes": 224580
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "home",
+            "pageState": "ready",
+            "ruleEngine": {
+              "totalRuns": 1,
+              "selectorScans": 7
+            },
+            "ruleExecution": {
+              "initialRuns": 0,
+              "refreshRuns": 0,
+              "incrementalRuns": 1,
+              "fullPageScans": 1,
+              "subtreeQueries": 6,
+              "incrementalNodes": 13,
+              "uniqueIncrementalNodes": 13,
+              "generationDuplicateRatio": 0,
+              "fallbacks": [
+                {
+                  "reason": "login-or-scroll",
+                  "runs": 1,
+                  "durationMs": 0.1
+                }
+              ]
+            },
+            "gate": {
+              "evaluations": 0,
+              "probeQueries": 0,
+              "subtreeQueries": 0,
+              "classificationQueries": 2,
+              "totalMs": 0
+            },
+            "legacyFallbackRuns": 1,
+            "legacyFallbackMs": 0.1,
+            "enhancementNodeVisits": 0,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 2,
+                "p50Ms": 1,
+                "p95Ms": 1.3
+              },
+              "gateMs": {
+                "samples": 1,
+                "p50Ms": 1.7000000029802322,
+                "p95Ms": 1.7000000029802322
+              },
+              "lastQueueDelayMs": 123.5,
+              "maxQueueDelayMs": 123.5
+            }
+          },
+          "resources": {
+            "ledgerEntries": 13,
+            "eventListeners": 18,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 2
+          }
+        },
+        "append": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 3253.695699999982,
+          "trace": {
+            "observerCallbacks": 6,
+            "callbackRecords": 6,
+            "drainedRecords": 0,
+            "nodeReferences": 84,
+            "uniqueNodes": 79,
+            "documentQueries": 6,
+            "subtreeQueries": 12,
+            "activeObservers": 1,
+            "mutationRecords": 6,
+            "duplicateReferenceRatio": 0.059523809523809534,
+            "selectorQueries": 18
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2894208,
+              "rendererListeners": 18
+            },
+            "end": {
+              "heapBytes": 2692608,
+              "rendererListeners": 18
+            },
+            "heapGrowthBytes": -201600
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "home",
+            "pageState": "ready",
+            "ruleEngine": {
+              "totalRuns": 6,
+              "selectorScans": 18
+            },
+            "ruleExecution": {
+              "initialRuns": 0,
+              "refreshRuns": 0,
+              "incrementalRuns": 6,
+              "fullPageScans": 6,
+              "subtreeQueries": 12,
+              "incrementalNodes": 78,
+              "uniqueIncrementalNodes": 78,
+              "generationDuplicateRatio": 0,
+              "fallbacks": [
+                {
+                  "reason": "login-or-scroll",
+                  "runs": 6,
+                  "durationMs": 0.4
+                }
+              ]
+            },
+            "gate": {
+              "evaluations": 0,
+              "probeQueries": 0,
+              "subtreeQueries": 0,
+              "classificationQueries": 0,
+              "totalMs": 0
+            },
+            "legacyFallbackRuns": 6,
+            "legacyFallbackMs": 0.4,
+            "enhancementNodeVisits": 0,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 8,
+                "p50Ms": 0.5,
+                "p95Ms": 1.3
+              },
+              "gateMs": {
+                "samples": 1,
+                "p50Ms": 1.7000000029802322,
+                "p95Ms": 1.7000000029802322
+              },
+              "lastQueueDelayMs": 124.09999999403954,
+              "maxQueueDelayMs": 132.29999999701977
+            }
+          },
+          "resources": {
+            "ledgerEntries": 91,
+            "eventListeners": 18,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 14
+          }
+        },
+        "hot": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 5699.416599999997,
+          "trace": {
+            "observerCallbacks": 12,
+            "callbackRecords": 12,
+            "drainedRecords": 0,
+            "nodeReferences": 402,
+            "uniqueNodes": 248,
+            "documentQueries": 12,
+            "subtreeQueries": 24,
+            "activeObservers": 1,
+            "mutationRecords": 12,
+            "duplicateReferenceRatio": 0.3830845771144279,
+            "selectorQueries": 36
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2767092,
+              "rendererListeners": 18
+            },
+            "end": {
+              "heapBytes": 2865220,
+              "rendererListeners": 18
+            },
+            "heapGrowthBytes": 98128
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "home",
+            "pageState": "ready",
+            "ruleEngine": {
+              "totalRuns": 12,
+              "selectorScans": 36
+            },
+            "ruleExecution": {
+              "initialRuns": 0,
+              "refreshRuns": 0,
+              "incrementalRuns": 12,
+              "fullPageScans": 12,
+              "subtreeQueries": 24,
+              "incrementalNodes": 156,
+              "uniqueIncrementalNodes": 156,
+              "generationDuplicateRatio": 0,
+              "fallbacks": [
+                {
+                  "reason": "login-or-scroll",
+                  "runs": 12,
+                  "durationMs": 0.4
+                }
+              ]
+            },
+            "gate": {
+              "evaluations": 0,
+              "probeQueries": 0,
+              "subtreeQueries": 0,
+              "classificationQueries": 0,
+              "totalMs": 0
+            },
+            "legacyFallbackRuns": 12,
+            "legacyFallbackMs": 0.4,
+            "enhancementNodeVisits": 0,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 20,
+                "p50Ms": 0.4,
+                "p95Ms": 1.1
+              },
+              "gateMs": {
+                "samples": 1,
+                "p50Ms": 1.7000000029802322,
+                "p95Ms": 1.7000000029802322
+              },
+              "lastQueueDelayMs": 136.29999999701977,
+              "maxQueueDelayMs": 136.29999999701977
+            }
+          },
+          "resources": {
+            "ledgerEntries": 13,
+            "eventListeners": 18,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 38
+          }
+        },
+        "lifecycle": {
+          "status": "PASS",
+          "failures": [],
+          "cycles": 9,
+          "routeTrace": {
+            "observerCallbacks": 9,
+            "mutationRecords": 18,
+            "documentQueries": 297,
+            "subtreeQueries": 117
+          },
+          "pauseTrace": {
+            "observerCallbacks": 0,
+            "mutationRecords": 0,
+            "documentQueries": 0,
+            "subtreeQueries": 0
+          },
+          "resumeTrace": {
+            "observerCallbacks": 0,
+            "mutationRecords": 9,
+            "documentQueries": 270,
+            "subtreeQueries": 18
+          },
+          "routeRuleRuns": 18,
+          "routeGateQueries": 207,
+          "firstResources": {
+            "ledgerEntries": 13,
+            "eventListeners": 18,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 72
+          },
+          "lastResources": {
+            "ledgerEntries": 13,
+            "eventListeners": 18,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 344
+          },
+          "lastPaused": {
+            "ledgerEntries": 0,
+            "eventListeners": 9,
+            "mutationObservers": 0,
+            "animationFrames": 0,
+            "observerSubscriptions": 0,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 0,
+            "domResources": 0,
+            "released": 344
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2911228,
+              "rendererListeners": 18
+            },
+            "end": {
+              "heapBytes": 3913464,
+              "rendererListeners": 342
+            },
+            "heapGrowthBytes": 1002236
+          }
+        }
+      },
+      "delta": {
+        "delayedRoot": {
+          "observerCallbacks": 0,
+          "mutationRecords": 0,
+          "uniqueNodes": 0,
+          "documentQueries": -48,
+          "subtreeQueries": 7,
+          "selectorQueries": -41,
+          "ruleRuns": 0
+        },
+        "append": {
+          "observerCallbacks": 0,
+          "mutationRecords": 0,
+          "uniqueNodes": 0,
+          "documentQueries": -300,
+          "subtreeQueries": -84,
+          "selectorQueries": -384,
+          "ruleRuns": 0
+        },
+        "hot": {
+          "observerCallbacks": 0,
+          "mutationRecords": 0,
+          "uniqueNodes": 0,
+          "documentQueries": -600,
+          "subtreeQueries": 0,
+          "selectorQueries": -600,
+          "ruleRuns": 0
+        }
+      }
+    },
+    "xiaohongshu": {
+      "order": ["candidate", "baseline"],
+      "candidate": {
+        "status": "PASS",
+        "delayedRoot": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 1169.526200000022,
+          "trace": {
+            "observerCallbacks": 1,
+            "callbackRecords": 1,
+            "drainedRecords": 0,
+            "nodeReferences": 2,
+            "uniqueNodes": 2,
+            "documentQueries": 32,
+            "subtreeQueries": 8,
+            "activeObservers": 1,
+            "mutationRecords": 1,
+            "duplicateReferenceRatio": 0,
+            "selectorQueries": 40
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2380780,
+              "rendererListeners": 18
+            },
+            "end": {
+              "heapBytes": 2853976,
+              "rendererListeners": 18
+            },
+            "heapGrowthBytes": 473196
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "feed",
+            "pageState": "ready",
+            "ruleEngine": {
+              "totalRuns": 1,
+              "selectorScans": 8
+            },
+            "ruleExecution": {
+              "initialRuns": 0,
+              "refreshRuns": 0,
+              "incrementalRuns": 1,
+              "fullPageScans": 3,
+              "subtreeQueries": 5,
+              "incrementalNodes": 13,
+              "uniqueIncrementalNodes": 13,
+              "generationDuplicateRatio": 0,
+              "fallbacks": [
+                {
+                  "reason": "login-or-scroll",
+                  "runs": 1,
+                  "durationMs": 0
+                },
+                {
+                  "reason": "context-evidence",
+                  "runs": 1,
+                  "durationMs": 0
+                }
+              ]
+            },
+            "gate": {
+              "evaluations": 1,
+              "probeQueries": 27,
+              "subtreeQueries": 0,
+              "classificationQueries": 2,
+              "totalMs": 1.0999999940395355
+            },
+            "legacyFallbackRuns": 1,
+            "legacyFallbackMs": 0,
+            "enhancementNodeVisits": 0,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 2,
+                "p50Ms": 1,
+                "p95Ms": 1.3
+              },
+              "gateMs": {
+                "samples": 2,
+                "p50Ms": 1.0999999940395355,
+                "p95Ms": 1.199999988079071
+              },
+              "lastQueueDelayMs": 128.40000000596046,
+              "maxQueueDelayMs": 128.40000000596046
+            }
+          },
+          "resources": {
+            "ledgerEntries": 13,
+            "eventListeners": 18,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 2
+          }
+        },
+        "append": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 3225.4249999999884,
+          "trace": {
+            "observerCallbacks": 6,
+            "callbackRecords": 6,
+            "drainedRecords": 0,
+            "nodeReferences": 84,
+            "uniqueNodes": 79,
+            "documentQueries": 18,
+            "subtreeQueries": 444,
+            "activeObservers": 1,
+            "mutationRecords": 6,
+            "duplicateReferenceRatio": 0.059523809523809534,
+            "selectorQueries": 462
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2921760,
+              "rendererListeners": 18
+            },
+            "end": {
+              "heapBytes": 2742724,
+              "rendererListeners": 18
+            },
+            "heapGrowthBytes": -179036
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "feed",
+            "pageState": "ready",
+            "ruleEngine": {
+              "totalRuns": 6,
+              "selectorScans": 318
+            },
+            "ruleExecution": {
+              "initialRuns": 0,
+              "refreshRuns": 0,
+              "incrementalRuns": 6,
+              "fullPageScans": 18,
+              "subtreeQueries": 300,
+              "incrementalNodes": 78,
+              "uniqueIncrementalNodes": 78,
+              "generationDuplicateRatio": 0,
+              "fallbacks": [
+                {
+                  "reason": "login-or-scroll",
+                  "runs": 6,
+                  "durationMs": 0
+                },
+                {
+                  "reason": "context-evidence",
+                  "runs": 6,
+                  "durationMs": 0
+                }
+              ]
+            },
+            "gate": {
+              "evaluations": 0,
+              "probeQueries": 0,
+              "subtreeQueries": 0,
+              "classificationQueries": 72,
+              "totalMs": 0
+            },
+            "legacyFallbackRuns": 6,
+            "legacyFallbackMs": 0,
+            "enhancementNodeVisits": 0,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 8,
+                "p50Ms": 0.4,
+                "p95Ms": 1.3
+              },
+              "gateMs": {
+                "samples": 2,
+                "p50Ms": 1.0999999940395355,
+                "p95Ms": 1.199999988079071
+              },
+              "lastQueueDelayMs": 128.20000000298023,
+              "maxQueueDelayMs": 129.70000000298023
+            }
+          },
+          "resources": {
+            "ledgerEntries": 91,
+            "eventListeners": 18,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 14
+          }
+        },
+        "hot": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 5710.014900000009,
+          "trace": {
+            "observerCallbacks": 12,
+            "callbackRecords": 12,
+            "drainedRecords": 0,
+            "nodeReferences": 402,
+            "uniqueNodes": 248,
+            "documentQueries": 360,
+            "subtreeQueries": 1104,
+            "activeObservers": 1,
+            "mutationRecords": 12,
+            "duplicateReferenceRatio": 0.3830845771144279,
+            "selectorQueries": 1464
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2826560,
+              "rendererListeners": 18
+            },
+            "end": {
+              "heapBytes": 3174624,
+              "rendererListeners": 18
+            },
+            "heapGrowthBytes": 348064
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "feed",
+            "pageState": "ready",
+            "ruleEngine": {
+              "totalRuns": 12,
+              "selectorScans": 636
+            },
+            "ruleExecution": {
+              "initialRuns": 0,
+              "refreshRuns": 0,
+              "incrementalRuns": 12,
+              "fullPageScans": 36,
+              "subtreeQueries": 600,
+              "incrementalNodes": 156,
+              "uniqueIncrementalNodes": 156,
+              "generationDuplicateRatio": 0,
+              "fallbacks": [
+                {
+                  "reason": "login-or-scroll",
+                  "runs": 12,
+                  "durationMs": 0.4
+                },
+                {
+                  "reason": "context-evidence",
+                  "runs": 12,
+                  "durationMs": 0
+                }
+              ]
+            },
+            "gate": {
+              "evaluations": 12,
+              "probeQueries": 324,
+              "subtreeQueries": 0,
+              "classificationQueries": 360,
+              "totalMs": 6.299999982118607
+            },
+            "legacyFallbackRuns": 12,
+            "legacyFallbackMs": 0.4,
+            "enhancementNodeVisits": 0,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 20,
+                "p50Ms": 0.4,
+                "p95Ms": 1
+              },
+              "gateMs": {
+                "samples": 14,
+                "p50Ms": 0.5,
+                "p95Ms": 1.199999988079071
+              },
+              "lastQueueDelayMs": 133.79999999701977,
+              "maxQueueDelayMs": 134
+            }
+          },
+          "resources": {
+            "ledgerEntries": 13,
+            "eventListeners": 18,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 38
+          }
+        },
+        "lifecycle": {
+          "status": "PASS",
+          "failures": [],
+          "cycles": 9,
+          "routeTrace": {
+            "observerCallbacks": 9,
+            "mutationRecords": 18,
+            "documentQueries": 603,
+            "subtreeQueries": 90
+          },
+          "pauseTrace": {
+            "observerCallbacks": 0,
+            "mutationRecords": 0,
+            "documentQueries": 0,
+            "subtreeQueries": 0
+          },
+          "resumeTrace": {
+            "observerCallbacks": 0,
+            "mutationRecords": 9,
+            "documentQueries": 315,
+            "subtreeQueries": 18
+          },
+          "routeRuleRuns": 18,
+          "routeGateQueries": 486,
+          "firstResources": {
+            "ledgerEntries": 13,
+            "eventListeners": 18,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 72
+          },
+          "lastResources": {
+            "ledgerEntries": 13,
+            "eventListeners": 18,
+            "mutationObservers": 1,
+            "animationFrames": 0,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 344
+          },
+          "lastPaused": {
+            "ledgerEntries": 0,
+            "eventListeners": 9,
+            "mutationObservers": 0,
+            "animationFrames": 0,
+            "observerSubscriptions": 0,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 0,
+            "domResources": 0,
+            "released": 344
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 3222228,
+              "rendererListeners": 18
+            },
+            "end": {
+              "heapBytes": 3686936,
+              "rendererListeners": 342
+            },
+            "heapGrowthBytes": 464708
+          }
+        }
+      },
+      "baseline": {
+        "status": "PASS",
+        "delayedRoot": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 1164.3845999999903,
+          "trace": {
+            "observerCallbacks": 1,
+            "callbackRecords": 1,
+            "drainedRecords": 0,
+            "nodeReferences": 2,
+            "uniqueNodes": 2,
+            "documentQueries": 60,
+            "subtreeQueries": 2,
+            "activeObservers": 1,
+            "mutationRecords": 1,
+            "duplicateReferenceRatio": 0,
+            "selectorQueries": 62
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2298888,
+              "rendererListeners": 16
+            },
+            "end": {
+              "heapBytes": 2747620,
+              "rendererListeners": 16
+            },
+            "heapGrowthBytes": 448732
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "feed",
+            "pageState": null,
+            "ruleEngine": {
+              "totalRuns": 1,
+              "selectorScans": 6
+            },
+            "ruleExecution": null,
+            "gate": null,
+            "legacyFallbackRuns": 1,
+            "legacyFallbackMs": 0.800000011920929,
+            "enhancementNodeVisits": 0,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 2,
+                "p50Ms": 0.7,
+                "p95Ms": 1.2
+              },
+              "gateMs": null,
+              "lastQueueDelayMs": 324.20000000298023,
+              "maxQueueDelayMs": 388.79999999701977
+            }
+          },
+          "resources": {
+            "ledgerEntries": 13,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 10
+          }
+        },
+        "append": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 3231.215599999996,
+          "trace": {
+            "observerCallbacks": 6,
+            "callbackRecords": 6,
+            "drainedRecords": 0,
+            "nodeReferences": 84,
+            "uniqueNodes": 79,
+            "documentQueries": 360,
+            "subtreeQueries": 96,
+            "activeObservers": 1,
+            "mutationRecords": 6,
+            "duplicateReferenceRatio": 0.059523809523809534,
+            "selectorQueries": 456
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 2806664,
+              "rendererListeners": 16
+            },
+            "end": {
+              "heapBytes": 2947796,
+              "rendererListeners": 16
+            },
+            "heapGrowthBytes": 141132
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "feed",
+            "pageState": null,
+            "ruleEngine": {
+              "totalRuns": 6,
+              "selectorScans": 36
+            },
+            "ruleExecution": null,
+            "gate": null,
+            "legacyFallbackRuns": 6,
+            "legacyFallbackMs": 2.199999988079071,
+            "enhancementNodeVisits": 0,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 8,
+                "p50Ms": 0.4,
+                "p95Ms": 1.2
+              },
+              "gateMs": null,
+              "lastQueueDelayMs": 328.59999999403954,
+              "maxQueueDelayMs": 388.79999999701977
+            }
+          },
+          "resources": {
+            "ledgerEntries": 91,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 34
+          }
+        },
+        "hot": {
+          "status": "PASS",
+          "failures": [],
+          "elapsedMs": 5664.017099999997,
+          "trace": {
+            "observerCallbacks": 12,
+            "callbackRecords": 12,
+            "drainedRecords": 0,
+            "nodeReferences": 402,
+            "uniqueNodes": 248,
+            "documentQueries": 720,
+            "subtreeQueries": 24,
+            "activeObservers": 1,
+            "mutationRecords": 12,
+            "duplicateReferenceRatio": 0.3830845771144279,
+            "selectorQueries": 744
+          },
+          "longTasks": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 3017628,
+              "rendererListeners": 16
+            },
+            "end": {
+              "heapBytes": 3141984,
+              "rendererListeners": 16
+            },
+            "heapGrowthBytes": 124356
+          },
+          "diagnostics": {
+            "generation": 1,
+            "pageType": "feed",
+            "pageState": null,
+            "ruleEngine": {
+              "totalRuns": 12,
+              "selectorScans": 72
+            },
+            "ruleExecution": null,
+            "gate": null,
+            "legacyFallbackRuns": 12,
+            "legacyFallbackMs": 3.299999952316284,
+            "enhancementNodeVisits": 0,
+            "rollingAtEnd": {
+              "ruleMs": {
+                "samples": 20,
+                "p50Ms": 0.2,
+                "p95Ms": 0.7
+              },
+              "gateMs": null,
+              "lastQueueDelayMs": 325,
+              "maxQueueDelayMs": 388.79999999701977
+            }
+          },
+          "resources": {
+            "ledgerEntries": 13,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "observerSubscriptions": 1,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 82
+          }
+        },
+        "lifecycle": {
+          "status": "PASS",
+          "failures": [],
+          "cycles": 9,
+          "routeTrace": {
+            "observerCallbacks": 9,
+            "mutationRecords": 9,
+            "documentQueries": 846,
+            "subtreeQueries": 36
+          },
+          "pauseTrace": {
+            "observerCallbacks": 0,
+            "mutationRecords": 0,
+            "documentQueries": 0,
+            "subtreeQueries": 0
+          },
+          "resumeTrace": {
+            "observerCallbacks": 0,
+            "mutationRecords": 0,
+            "documentQueries": 531,
+            "subtreeQueries": 18
+          },
+          "routeRuleRuns": 18,
+          "routeGateQueries": null,
+          "firstResources": {
+            "ledgerEntries": 13,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "observerSubscriptions": 1,
+            "timers": 1,
+            "pendingTasks": 1,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 122
+          },
+          "lastResources": {
+            "ledgerEntries": 13,
+            "eventListeners": 16,
+            "mutationObservers": 1,
+            "observerSubscriptions": 1,
+            "timers": 1,
+            "pendingTasks": 1,
+            "pageContexts": 1,
+            "domResources": 2,
+            "released": 458
+          },
+          "lastPaused": {
+            "ledgerEntries": 0,
+            "eventListeners": 9,
+            "mutationObservers": 0,
+            "observerSubscriptions": 0,
+            "timers": 0,
+            "pendingTasks": 0,
+            "pageContexts": 0,
+            "domResources": 0,
+            "released": 454
+          },
+          "browser": {
+            "start": {
+              "heapBytes": 3184520,
+              "rendererListeners": 16
+            },
+            "end": {
+              "heapBytes": 3646448,
+              "rendererListeners": 268
+            },
+            "heapGrowthBytes": 461928
+          }
+        }
+      },
+      "delta": {
+        "delayedRoot": {
+          "observerCallbacks": 0,
+          "mutationRecords": 0,
+          "uniqueNodes": 0,
+          "documentQueries": -28,
+          "subtreeQueries": 6,
+          "selectorQueries": -22,
+          "ruleRuns": 0
+        },
+        "append": {
+          "observerCallbacks": 0,
+          "mutationRecords": 0,
+          "uniqueNodes": 0,
+          "documentQueries": -342,
+          "subtreeQueries": 348,
+          "selectorQueries": 6,
+          "ruleRuns": 0
+        },
+        "hot": {
+          "observerCallbacks": 0,
+          "mutationRecords": 0,
+          "uniqueNodes": 0,
+          "documentQueries": -360,
+          "subtreeQueries": 1080,
+          "selectorQueries": 720,
+          "ruleRuns": 0
+        }
+      }
+    }
+  }
+}

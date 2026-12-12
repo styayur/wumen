@@ -2,6 +2,14 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 的结构，版本号遵循 SemVer。
 
+## [0.5.0-alpha.2]
+
+- 抖音精选使用活动播放器的实际清屏状态和弹幕开关。识别无效点击，保留用户选择，暂停时还原仍由扩展控制的状态。
+- Popup 分开展示设置、脚本响应、页面识别、访问保护和生效情况。限制诊断中可输出的路径与错误。
+- 44 条目录规则中 33 条支持局部更新，11 条登录和跨节点规则保留兼容路径。记录全页扫描、回退和 Gate 查询。
+- 保护六站正文、原生播放器、登录、验证码、地区与付费提示。维持原有 13 条站点匹配模式和三项权限。
+- [验收](docs/testing/acceptance-v0.5.0-alpha.2.md) · [问题总账](docs/audit/PROJECT_FINDINGS.md) · [技术评审](docs/research/MODERN_EXTENSION_TECHNOLOGY_REVIEW.md)
+
 ## [0.5.0-alpha.1]
 
 Core Foundation：统一页面上下文、DOM 观察和资源生命周期。manifest 版本为 `0.5.0`；本版为预发布候选，不是 Stable。
