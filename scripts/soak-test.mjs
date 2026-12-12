@@ -83,7 +83,7 @@ const worker =
 
 await context.route('**/*', async (route) => {
   const url = new URL(route.request().url());
-  if (url.hostname.endsWith('zhihu.com')) {
+  if (url.origin === 'https://www.zhihu.com') {
     await route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: FIXTURE });
     return;
   }
@@ -138,14 +138,14 @@ async function longTaskCount() {
 
 async function contentDiagnostics() {
   try {
-    const response = await worker.evaluate(async () => {
+    const response = await worker.evaluate(async (fixtureUrl) => {
       const tabs = await globalThis.chrome.tabs.query({});
-      const tab = tabs.find((candidate) => (candidate.url ?? '').includes('zhihu.com'));
+      const tab = tabs.find((candidate) => candidate.url === fixtureUrl);
       if (typeof tab?.id !== 'number') {
         return null;
       }
       return globalThis.chrome.tabs.sendMessage(tab.id, { type: 'wumen:get-diagnostics' });
-    });
+    }, page.url());
     const diagnostics = response?.diagnostics ?? null;
     if (!diagnostics) {
       return null;

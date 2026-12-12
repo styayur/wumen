@@ -42,7 +42,7 @@ const worker =
 
 await context.route('**/*', async (route) => {
   const url = new URL(route.request().url());
-  if (url.hostname.endsWith('zhihu.com')) {
+  if (url.origin === 'https://www.zhihu.com') {
     await route.fulfill({
       status: 200,
       contentType: 'text/html; charset=utf-8',
@@ -270,15 +270,15 @@ try {
 
   let diagnostics = null;
   try {
-    diagnostics = await worker.evaluate(async () => {
+    diagnostics = await worker.evaluate(async (fixtureUrl) => {
       const api = globalThis.chrome;
       const tabs = await api.tabs.query({});
-      const tab = tabs.find((candidate) => (candidate.url ?? '').includes('zhihu.com'));
+      const tab = tabs.find((candidate) => candidate.url === fixtureUrl);
       if (typeof tab?.id !== 'number') {
         return null;
       }
       return api.tabs.sendMessage(tab.id, { type: 'wumen:get-diagnostics' });
-    });
+    }, page.url());
   } catch {
     diagnostics = null;
   }
