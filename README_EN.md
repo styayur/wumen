@@ -5,11 +5,11 @@
 
 Wumen is a local-first Chrome extension that removes login walls, ads and app prompts on supported sites, restores text copying and improves video pages. v0.4.0 adds Gate Intelligence: it first determines what the site is blocking and whether content is actually available, then either recovers the page or explains the restriction truthfully. Once installed and site access is granted, all six supported sites enhance automatically. Every DOM change is reversible: pause Wumen and the original page returns.
 
-> Current release: `v0.4.0-rc.2` (Release Candidate). The manifest version is `0.4.0`. This release focuses on localized RedNote routes with reversible login-modal handling, gate evidence captured before legacy rules, Douyin picked-feed player preferences and Bilibili live recommendation filtering. Anonymous manual acceptance on all six sites is not complete, so this is not marked Stable.
+> This branch targets `v0.5.0-alpha.2` (Chrome `0.5.0.2`). The switch shows the site preference. The line below it reports what the adapter actually observed. See the [Douyin evidence](docs/testing/douyin-v0.5.0-alpha.2.md) and [six-site matrix](docs/testing/PLATFORM_ACCEPTANCE_MATRIX.md).
 
-![Popup](docs/testing/screenshots/automated-popup-main.png)
+![Popup](docs/testing/screenshots/alpha2-popup-main.png)
 
-![Info center](docs/testing/screenshots/automated-popup-info.png)
+![Info center](docs/testing/screenshots/alpha2-popup-info.png)
 
 > Screenshots come from Playwright E2E runs (340px viewport, test environment). Coverage and unexecuted items: [Gate test matrix](docs/testing/GATE_TEST_MATRIX.md).
 

@@ -1,3 +1,4 @@
+import type { GateProbes } from './probes';
 import type { Confidence } from '@/shared/types';
 import type { ContentAvailability, ContentProbeResult, GateEvidence } from './types';
 
@@ -42,7 +43,10 @@ export function nowStamp(): number {
  * are walked because a login container hidden by `display: none` on a wrapper
  * is invisible even when its own computed style is normal.
  */
-export function isElementRendered(element: Element): boolean {
+export function isElementRendered(
+  element: Element,
+  options?: { ignoreOwnedHides: boolean },
+): boolean {
   const view = element.ownerDocument.defaultView;
   for (let node: Element | null = element; node !== null; node = node.parentElement) {
     if (node.hasAttribute('hidden') || node.getAttribute('aria-hidden') === 'true') {
@@ -51,9 +55,17 @@ export function isElementRendered(element: Element): boolean {
     if (!view) {
       continue;
     }
+    // A challenge may arrive inside a previously hidden soft-login surface.
+    // Treat that surface as visible for hard-gate evidence so it can be released.
+    const ownedHide =
+      options?.ignoreOwnedHides &&
+      node.matches(
+        '[data-wumen-gate-login], [data-wumen-hidden], [data-wumen-gate-promo], [data-wumen-live-hidden], [data-wumen-player-hidden]',
+      ) &&
+      (node as HTMLElement).style?.display !== 'none';
     const style = view.getComputedStyle(node);
     if (
-      style.display === 'none' ||
+      (!ownedHide && style.display === 'none') ||
       style.visibility === 'hidden' ||
       style.visibility === 'collapse'
     ) {
@@ -74,16 +86,17 @@ export function textLength(element: Element): number {
   return (element.textContent ?? '').replace(/\s+/g, '').length;
 }
 
-function queryAll(doc: Document, selectors: readonly string[]): Element[] {
-  const found: Element[] = [];
+function queryAll(doc: Document, selectors: readonly string[], probes?: GateProbes): Element[] {
+  const found = new Set<Element>();
   for (const selector of selectors) {
     try {
-      found.push(...Array.from(doc.querySelectorAll(selector)));
+      const results = probes ? probes.read(doc, selector, true) : doc.querySelectorAll(selector);
+      for (const node of results) found.add(node);
     } catch {
       // Invalid selectors are ignored here; they are reported by the rule engine.
     }
   }
-  return found;
+  return [...found];
 }
 
 function evidence(
@@ -114,17 +127,22 @@ function mediaReady(element: Element): boolean {
   );
 }
 
-function containsLoadedMedia(element: Element): boolean {
+function containsLoadedMedia(element: Element, probes?: GateProbes): boolean {
   if (loadedImage(element) || mediaReady(element)) {
     return true;
   }
-  return Array.from(element.querySelectorAll('img, video')).some(
+  return Array.from(probes ? probes.media(element) : element.querySelectorAll('img, video')).some(
     (child) => loadedImage(child) || mediaReady(child),
   );
 }
 
-export function probeText(doc: Document, check: TextCheck, label: string): ProbeOutcome {
-  const elements = queryAll(doc, check.selectors).filter(isElementRendered);
+export function probeText(
+  doc: Document,
+  check: TextCheck,
+  label: string,
+  probes?: GateProbes,
+): ProbeOutcome {
+  const elements = queryAll(doc, check.selectors, probes).filter((el) => isElementRendered(el));
   if (elements.length === 0) {
     return {
       availability: 'empty',
@@ -167,8 +185,13 @@ export function probeText(doc: Document, check: TextCheck, label: string): Probe
   };
 }
 
-export function probeImages(doc: Document, check: ImageCheck, label: string): ProbeOutcome {
-  const images = queryAll(doc, check.selectors).filter(isElementRendered);
+export function probeImages(
+  doc: Document,
+  check: ImageCheck,
+  label: string,
+  probes?: GateProbes,
+): ProbeOutcome {
+  const images = queryAll(doc, check.selectors, probes).filter((el) => isElementRendered(el));
   if (images.length === 0) {
     return {
       availability: 'empty',
@@ -192,8 +215,13 @@ export function probeImages(doc: Document, check: ImageCheck, label: string): Pr
   };
 }
 
-export function probeVideo(doc: Document, check: VideoCheck, label: string): ProbeOutcome {
-  const videos = queryAll(doc, check.selectors).filter(isElementRendered);
+export function probeVideo(
+  doc: Document,
+  check: VideoCheck,
+  label: string,
+  probes?: GateProbes,
+): ProbeOutcome {
+  const videos = queryAll(doc, check.selectors, probes).filter((el) => isElementRendered(el));
   if (videos.length === 0) {
     return {
       availability: 'empty',
@@ -215,8 +243,13 @@ export function probeVideo(doc: Document, check: VideoCheck, label: string): Pro
   };
 }
 
-export function probeCards(doc: Document, check: CardCheck, label: string): ProbeOutcome {
-  const cards = queryAll(doc, check.selectors).filter(isElementRendered);
+export function probeCards(
+  doc: Document,
+  check: CardCheck,
+  label: string,
+  probes?: GateProbes,
+): ProbeOutcome {
+  const cards = queryAll(doc, check.selectors, probes).filter((el) => isElementRendered(el));
   if (cards.length === 0) {
     return {
       availability: 'empty',
@@ -227,7 +260,7 @@ export function probeCards(doc: Document, check: CardCheck, label: string): Prob
 
   let valid = 0;
   for (const card of cards) {
-    if (textLength(card) >= check.minText || containsLoadedMedia(card)) {
+    if (textLength(card) >= check.minText || containsLoadedMedia(card, probes)) {
       valid += 1;
     }
   }

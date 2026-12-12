@@ -1,4 +1,8 @@
+import type { MutationBatch } from '@/core/observation';
+import { adaptLegacyRule, isBilibiliProceduralHideRule, type RuleSpec } from '@/core/rule-spec';
+import { compilePlan, matchesPredicate, MutationTargets, type DomPlan } from './plan';
 import { pushError, sanitizeError } from '@/core/diagnostics';
+import type { ResourceScope } from '@/core/runtime';
 import type {
   EnginePerformance,
   FeatureFlags,
@@ -65,9 +69,15 @@ let instanceCounter = 0;
 
 export interface RuleEngineOptions {
   document: Document;
-  rules: readonly Rule[];
+  rules?: readonly Rule[];
+  specs?: readonly RuleSpec[];
+  scheduleContinuation?: () => void;
+  intentChanged?: () => void;
   features: FeatureFlags;
   site?: SiteDefinition;
+  scope?: ResourceScope;
+  allows?: (feature: Rule['feature']) => boolean;
+  protects?: (element: Element) => boolean;
 }
 
 export interface RuleRunReport {
@@ -83,7 +93,7 @@ export interface ApplyReport {
 }
 
 interface AppliedEntry {
-  rule: Rule;
+  rule: DomPlan;
   elements: Set<Element>;
 }
 
@@ -94,12 +104,20 @@ function isElement(node: unknown): node is Element {
 export class RuleEngine {
   readonly instanceId: string;
   private readonly doc: Document;
-  private readonly rules: readonly Rule[];
+  private readonly rules: readonly DomPlan[];
+  readonly observedAttributes: string[];
+  private readonly scheduleContinuation?: () => void;
+  private readonly intentChanged?: () => void;
+  private readonly deferred = new Map<DomPlan, Element[]>();
+  private readonly enabled = new Set<DomPlan>();
   private readonly features: FeatureFlags;
   private readonly site: SiteDefinition | null;
+  private readonly scope: ResourceScope | undefined;
+  private readonly allows: NonNullable<RuleEngineOptions['allows']>;
+  private readonly protects: NonNullable<RuleEngineOptions['protects']>;
   private readonly ledger = new DomLedger();
   private readonly metrics = new EngineMetrics();
-  private readonly applied = new Map<string, AppliedEntry>();
+  private readonly applied = new Map<DomPlan, AppliedEntry>();
   private readonly errors: string[] = [];
   private readonly errorSet = new Set<string>();
   private degradations: RuleDegradation[] = [];
@@ -117,9 +135,27 @@ export class RuleEngine {
 
   constructor(options: RuleEngineOptions) {
     this.doc = options.document;
-    this.rules = options.rules;
+    const specs = [...(options.specs ?? [])];
+    // Older direct callers can still submit Rules. The adapter already
+    // validated its registry, so production execution uses those specs as-is.
+    for (const rule of options.rules ?? []) {
+      try {
+        specs.push(adaptLegacyRule(rule, { document: this.doc }));
+      } catch (error) {
+        this.reportError(`规则 ${rule.id} 选择器无效: ${sanitizeError(error)}`);
+      }
+    }
+    this.rules = specs.flatMap((spec) =>
+      isBilibiliProceduralHideRule(spec) ? [] : [compilePlan(spec)],
+    );
+    this.observedAttributes = [...new Set(this.rules.flatMap((rule) => rule.attributes))];
+    this.scheduleContinuation = options.scheduleContinuation;
+    this.intentChanged = options.intentChanged;
     this.features = options.features;
     this.site = options.site ?? null;
+    this.scope = options.scope;
+    this.allows = options.allows ?? (() => true);
+    this.protects = options.protects ?? (() => false);
     instanceCounter += 1;
     this.instanceId = `w${instanceCounter.toString(36)}-${Date.now().toString(36)}`;
     this.baseCss = scopedBaseCss(this.instanceId);
@@ -146,12 +182,19 @@ export class RuleEngine {
     return (this.copyCleanup ? COPY_EVENTS.length : 0) + (this.intentCleanup ? 3 : 0);
   }
 
-  apply(): ApplyReport {
+  getExecutionMetrics() {
+    return this.metrics.execution();
+  }
+
+  apply(batch?: MutationBatch, gateChanged = false): ApplyReport {
     if (this.disposed) {
       return { applied: 0, matchedByRule: [], errors: [], degradations: [] };
     }
 
     const startedAt = this.now();
+    this.metrics.begin(!!batch);
+    const changes = batch ? new MutationTargets(batch) : null;
+    let firstFallback = true;
     this.applying = true;
     this.loginModalPresent = null;
     this.unlockRequested = false;
@@ -162,22 +205,58 @@ export class RuleEngine {
     try {
       this.ensureIntentListeners();
       this.ensureStyle();
-      this.ledger.pruneDisconnected();
-      this.revalidate();
-
+      if (!batch || batch.removed.length) this.ledger.pruneDisconnected();
       const activeRules = this.activeRules();
+      for (const previous of this.enabled) {
+        if (activeRules.includes(previous)) continue;
+        this.enabled.delete(previous);
+        this.deferred.delete(previous);
+        this.revalidate(previous, null, false);
+      }
       this.refreshCopyGuard(activeRules);
 
-      for (const rule of activeRules) {
+      // Release obsolete ownership before applying by priority. A recycled card
+      // can change from one rule to another in the same mutation batch.
+      const prepared = activeRules.map((rule) => {
+        const started = this.now();
+        const fallback =
+          changes &&
+          (rule.fallback ??
+            (gateChanged ? 'gate-transition' : !this.enabled.has(rule) ? 'feature-enabled' : null));
+        const targets = fallback ? null : changes;
+        this.enabled.add(rule);
+        const eligible = this.guardContextPresent(rule);
+        this.revalidate(rule, targets, eligible);
+        return { rule, fallback, targets, eligible, validationMs: this.now() - started };
+      });
+      for (const { rule, fallback, targets, eligible, validationMs } of prepared) {
         const ruleStartedAt = this.now();
-        const matched = this.applyRule(rule, runDegradations);
-        newApplied += matched;
-
-        if (this.unlockRequested && HIDE_ACTIONS.has(rule.action) && rule.unlockScroll) {
-          this.forceUnlock = this.forceUnlock || rule.action === 'removeOverlay';
+        let matched = 0;
+        try {
+          if (eligible) matched = this.applyRule(rule, runDegradations, targets);
+          else this.deferred.delete(rule);
+          newApplied += matched;
+        } finally {
+          const duration = validationMs + this.now() - ruleStartedAt;
+          if (fallback) {
+            this.metrics.recordFallback(fallback, duration, firstFallback);
+            firstFallback = false;
+          }
+          this.metrics.recordRule(rule.id, duration, matched);
         }
-        this.metrics.recordRule(rule.id, this.now() - ruleStartedAt, matched);
       }
+
+      // Derive scroll ownership from surviving overlays on every pass. An
+      // unrelated feed append must not relock the page or prolong a stale lock.
+      for (const { rule, elements } of this.applied.values()) {
+        if (!elements.size) continue;
+        if (rule.action.action === 'restoreScroll' || rule.action.unlockScroll) {
+          this.unlockRequested = true;
+          this.forceUnlock ||=
+            rule.action.action === 'removeOverlay' || rule.action.action === 'restoreScroll';
+        }
+      }
+      if (this.deferred.size) this.scheduleContinuation?.();
 
       this.syncScroll();
     } finally {
@@ -189,7 +268,7 @@ export class RuleEngine {
 
     return {
       applied: newApplied,
-      matchedByRule: this.getRuleStats(),
+      matchedByRule: this.ruleStats(false),
       errors: [...this.errors],
       degradations: [...this.degradations],
     };
@@ -203,6 +282,8 @@ export class RuleEngine {
 
     this.ledger.releaseAll();
     this.applied.clear();
+    this.deferred.clear();
+    this.enabled.clear();
 
     this.copyCleanup?.();
     this.copyCleanup = null;
@@ -221,8 +302,18 @@ export class RuleEngine {
   }
 
   getRuleStats(): RuleRunReport[] {
-    return [...this.applied.entries()]
-      .map(([ruleId, entry]) => ({ ruleId, matched: entry.elements.size }))
+    return this.ruleStats(true);
+  }
+
+  private ruleStats(verify: boolean): RuleRunReport[] {
+    return [...this.applied.values()]
+      .map(({ rule, elements }) => ({
+        ruleId: rule.id,
+        matched: verify
+          ? [...elements].filter((element) => element.isConnected && this.ownsAction(element, rule))
+              .length
+          : elements.size,
+      }))
       .filter((stat) => stat.matched > 0);
   }
 
@@ -237,7 +328,11 @@ export class RuleEngine {
   /** A deliberate login interaction is active; gate actions must stand down. */
   hasActiveLoginIntent(): boolean {
     const intent = this.loginIntent;
-    return intent !== null && this.now() < intent.until;
+    return (
+      intent !== null &&
+      (intent.root === null || intent.root.isConnected) &&
+      this.now() < intent.until
+    );
   }
 
   getPerformance(): EnginePerformance {
@@ -248,21 +343,31 @@ export class RuleEngine {
     return this.doc.defaultView?.performance?.now() ?? Date.now();
   }
 
-  private activeRules(): Rule[] {
+  private activeRules(): DomPlan[] {
     return this.rules
-      .filter((rule) => this.features[rule.feature] === true && rule.confidence !== 'low')
+      .filter(
+        (rule) =>
+          this.features[rule.featureId] === true &&
+          rule.confidence !== 'low' &&
+          this.allows(rule.featureId),
+      )
       .sort((left, right) => right.priority - left.priority);
   }
 
-  private applyRule(rule: Rule, degradations: RuleDegradation[]): number {
-    if (!this.guardContextPresent(rule)) {
-      return 0;
-    }
-
+  private applyRule(
+    rule: DomPlan,
+    degradations: RuleDegradation[],
+    changes: MutationTargets | null,
+  ): number {
+    const deferred = this.deferred.get(rule) ?? [];
+    this.deferred.delete(rule);
     let elements: Element[];
     try {
-      this.metrics.countScan();
-      elements = Array.from(this.doc.querySelectorAll(rule.selector));
+      if (changes) elements = changes.candidates(rule, this.metrics, deferred);
+      else {
+        this.metrics.countScan();
+        elements = Array.from(this.doc.querySelectorAll(rule.match.selector));
+      }
     } catch (error) {
       this.reportError(`规则 ${rule.id} 选择器无效: ${sanitizeError(error)}`);
       return 0;
@@ -286,6 +391,7 @@ export class RuleEngine {
       // Process a bounded batch and let later observer runs continue. A rare
       // page-wide match is a safety downgrade, not a runtime error.
       batch = pending.slice(0, maxMatches);
+      this.deferred.set(rule, pending.slice(maxMatches));
       degradations.push({
         ruleId: rule.id,
         kind: 'limit',
@@ -302,7 +408,7 @@ export class RuleEngine {
     return applied;
   }
 
-  private guardContextPresent(rule: Rule): boolean {
+  private guardContextPresent(rule: DomPlan): boolean {
     const requireAny = rule.guard?.requireAny;
     if (!requireAny || requireAny.length === 0) {
       return true;
@@ -321,12 +427,17 @@ export class RuleEngine {
     return false;
   }
 
-  private shouldSkip(element: Element, rule: Rule): boolean {
+  private shouldSkip(element: Element, rule: DomPlan): boolean {
     if (element === this.doc.documentElement || element === this.doc.body) {
       return true;
     }
 
-    for (const exception of rule.exceptions ?? []) {
+    if (
+      this.applied.get(rule)?.elements.has(element) ||
+      !matchesPredicate(element, rule, this.metrics)
+    )
+      return true;
+    for (const exception of rule.match.exceptions ?? []) {
       try {
         if (element.matches(exception)) {
           return true;
@@ -336,12 +447,12 @@ export class RuleEngine {
       }
     }
 
-    if (HIDE_ACTIONS.has(rule.action) && this.isProtected(element, rule)) {
+    if (HIDE_ACTIONS.has(rule.action.action) && this.isProtected(element, rule)) {
       return true;
     }
 
     if (
-      rule.feature === 'login-wall' &&
+      rule.featureId === 'login-wall' &&
       (this.hasLoginIntentFor(element) || this.hasFocusedInput(element))
     ) {
       return true;
@@ -351,12 +462,7 @@ export class RuleEngine {
       return true;
     }
 
-    const entry = this.applied.get(rule.id);
-    if (entry?.elements.has(element)) {
-      return true;
-    }
-
-    if (HIDE_ACTIONS.has(rule.action)) {
+    if (HIDE_ACTIONS.has(rule.action.action)) {
       // Never touch a hidden marker we do not own; it may belong to the site
       // or to another Wumen instance.
       const owned = this.ledger.owns(element, 'data-wumen-hidden', rule.id);
@@ -365,7 +471,7 @@ export class RuleEngine {
       }
     }
 
-    if (rule.action === 'restoreCopy' || rule.action === 'restoreSelection') {
+    if (rule.action.action === 'restoreCopy' || rule.action.action === 'restoreSelection') {
       const owned = this.ledger.owns(element, 'data-wumen-copy', rule.id);
       if (element.hasAttribute('data-wumen-copy') && !owned) {
         return true;
@@ -375,10 +481,11 @@ export class RuleEngine {
     return false;
   }
 
-  private isProtected(element: Element, rule: Rule): boolean {
-    if (element.matches('video, audio, canvas')) {
+  private isProtected(element: Element, rule: DomPlan): boolean {
+    if (this.protects(element) || element.matches('video, audio, canvas')) {
       return true;
     }
+    this.metrics.countScan(element);
     if (element.querySelector('video, audio, canvas')) {
       return true;
     }
@@ -389,7 +496,9 @@ export class RuleEngine {
     }
     const selector = protect.join(',');
     try {
-      return element.matches(selector) || element.querySelector(selector) !== null;
+      if (element.matches(selector)) return true;
+      this.metrics.countScan(element);
+      return element.querySelector(selector) !== null;
     } catch (error) {
       this.reportError(`规则 ${rule.id} 保护选择器无效: ${sanitizeError(error)}`);
       return true;
@@ -416,6 +525,7 @@ export class RuleEngine {
     }
     return this.site.loginSelectors.some((selector) => {
       try {
+        this.metrics.countScan(element);
         return Array.from(element.querySelectorAll(selector)).some((candidate) =>
           this.looksLikeLogin(candidate),
         );
@@ -448,11 +558,12 @@ export class RuleEngine {
     // intent window must protect them, but a banner alone must not keep a
     // page-wide mask hidden.
     this.loginModalPresent = this.activeRules().some((rule) => {
-      if (rule.feature !== 'login-wall' || rule.action !== 'removeOverlay') {
+      if (rule.featureId !== 'login-wall' || rule.action.action !== 'removeOverlay') {
         return false;
       }
       try {
-        return Array.from(this.doc.querySelectorAll(rule.selector)).some((candidate) =>
+        this.metrics.countScan();
+        return Array.from(this.doc.querySelectorAll(rule.match.selector)).some((candidate) =>
           this.looksLikeLogin(candidate),
         );
       } catch {
@@ -545,27 +656,17 @@ export class RuleEngine {
     );
   }
 
-  private applyToElement(element: Element, rule: Rule): boolean {
-    if (rule.action === 'filterSponsoredContent') {
-      const patterns = rule.textPatterns ?? [];
-      if (patterns.length > 0) {
-        const text = (element.textContent ?? '').toLowerCase();
-        if (!patterns.some((pattern) => text.includes(pattern.toLowerCase()))) {
-          return false;
-        }
-      }
-    }
-
-    let entry = this.applied.get(rule.id);
+  private applyToElement(element: Element, rule: DomPlan): boolean {
+    let entry = this.applied.get(rule);
     if (!entry) {
       entry = { rule, elements: new Set() };
-      this.applied.set(rule.id, entry);
+      this.applied.set(rule, entry);
     }
     if (entry.elements.has(element)) {
       return false;
     }
 
-    if (HIDE_ACTIONS.has(rule.action)) {
+    if (HIDE_ACTIONS.has(rule.action.action)) {
       const ledgerEntry = this.ledger.write(
         element,
         'data-wumen-hidden',
@@ -575,48 +676,49 @@ export class RuleEngine {
       if (!ledgerEntry) {
         return false;
       }
-      if (rule.action === 'removeOverlay' || rule.unlockScroll) {
-        this.unlockRequested = true;
-      }
-    } else if (rule.action === 'restoreCopy' || rule.action === 'restoreSelection') {
+    } else if (rule.action.action === 'restoreCopy' || rule.action.action === 'restoreSelection') {
       const ledgerEntry = this.ledger.write(element, 'data-wumen-copy', this.instanceId, rule.id);
       if (!ledgerEntry) {
         return false;
       }
-    } else if (rule.action === 'restoreScroll') {
-      this.unlockRequested = true;
-      this.forceUnlock = true;
     }
 
     entry.elements.add(element);
     return true;
   }
 
-  private revalidate(): void {
-    for (const [ruleId, entry] of [...this.applied]) {
-      const featureOn = this.features[entry.rule.feature] === true;
-      for (const element of [...entry.elements]) {
-        if (!element.isConnected || !featureOn || !this.elementStillMatches(element, entry.rule)) {
-          this.ledger.releaseElement(element, entry.rule.id);
-          entry.elements.delete(element);
-        }
-      }
-      if (entry.elements.size === 0) {
-        this.applied.delete(ruleId);
-      }
+  private revalidate(rule: DomPlan, changes: MutationTargets | null, eligible: boolean): void {
+    const entry = this.applied.get(rule);
+    if (!entry) return;
+    const affected =
+      changes && eligible ? changes.affected(rule, entry.elements, this.metrics) : entry.elements;
+    for (const element of affected) {
+      if (eligible && element.isConnected && this.elementStillMatches(element, rule)) continue;
+      this.ledger.releaseElement(element, rule.id);
+      entry.elements.delete(element);
     }
+    if (!entry.elements.size) this.applied.delete(rule);
   }
 
-  private elementStillMatches(element: Element, rule: Rule): boolean {
+  private ownsAction(element: Element, rule: DomPlan): boolean {
+    if (HIDE_ACTIONS.has(rule.action.action))
+      return element.getAttribute('data-wumen-hidden') === `${this.instanceId}:${rule.id}`;
+    if (rule.action.action === 'restoreCopy' || rule.action.action === 'restoreSelection')
+      return element.getAttribute('data-wumen-copy') === this.instanceId;
+    return true;
+  }
+
+  private elementStillMatches(element: Element, rule: DomPlan): boolean {
+    if (!this.ownsAction(element, rule)) return false;
     try {
-      if (!element.matches(rule.selector)) {
+      if (!element.matches(rule.match.selector)) {
         return false;
       }
     } catch {
       return false;
     }
 
-    for (const exception of rule.exceptions ?? []) {
+    for (const exception of rule.match.exceptions ?? []) {
       try {
         if (element.matches(exception)) {
           return false;
@@ -626,12 +728,12 @@ export class RuleEngine {
       }
     }
 
-    if (HIDE_ACTIONS.has(rule.action) && this.isProtected(element, rule)) {
+    if (HIDE_ACTIONS.has(rule.action.action) && this.isProtected(element, rule)) {
       return false;
     }
 
     if (
-      rule.feature === 'login-wall' &&
+      rule.featureId === 'login-wall' &&
       (this.hasLoginIntentFor(element) || this.hasFocusedInput(element))
     ) {
       return false;
@@ -641,15 +743,7 @@ export class RuleEngine {
       return false;
     }
 
-    const patterns = rule.textPatterns ?? [];
-    if (rule.action === 'filterSponsoredContent' && patterns.length > 0) {
-      const text = (element.textContent ?? '').toLowerCase();
-      if (!patterns.some((pattern) => text.includes(pattern.toLowerCase()))) {
-        return false;
-      }
-    }
-
-    return true;
+    return matchesPredicate(element, rule, this.metrics);
   }
 
   private syncScroll(): void {
@@ -733,14 +827,17 @@ export class RuleEngine {
     style.id = existing ? `${STYLE_ID}-${this.instanceId}` : STYLE_ID;
     style.textContent = this.baseCss;
     const parent = this.doc.head ?? this.doc.documentElement;
+    if (!parent) return;
     parent.appendChild(style);
     this.styleEl = style;
   }
 
-  private refreshCopyGuard(rules: Rule[]): void {
+  private refreshCopyGuard(rules: DomPlan[]): void {
     const selectors = rules
-      .filter((rule) => rule.action === 'restoreCopy' || rule.action === 'restoreSelection')
-      .map((rule) => rule.selector);
+      .filter(
+        (rule) => rule.action.action === 'restoreCopy' || rule.action.action === 'restoreSelection',
+      )
+      .map((rule) => rule.match.selector);
 
     const selector = selectors.join(',');
     if (selector === this.copySelector) {
@@ -777,15 +874,8 @@ export class RuleEngine {
       }
     };
 
-    for (const type of COPY_EVENTS) {
-      view.addEventListener(type, handler, true);
-    }
-
-    this.copyCleanup = () => {
-      for (const type of COPY_EVENTS) {
-        view.removeEventListener(type, handler, true);
-      }
-    };
+    const releases = COPY_EVENTS.map((type) => this.listen(view, type, handler));
+    this.copyCleanup = () => releases.forEach((release) => release());
   }
 
   private ensureIntentListeners(): void {
@@ -808,7 +898,13 @@ export class RuleEngine {
       } catch {
         trigger = null;
       }
-      if (!trigger) {
+      // A click on the close icon can bubble through a whole panel whose
+      // text contains login prompts. It is not a request to open another one.
+      if (
+        !trigger ||
+        target.closest('[id^="login-full-panel-"]') ||
+        (!trigger.matches('button,a,[role="button"]') && trigger.querySelector('form,input'))
+      ) {
         return;
       }
       const text = (trigger.textContent ?? '').replace(/\s+/g, ' ').slice(0, 40);
@@ -816,6 +912,7 @@ export class RuleEngine {
         // The user deliberately opened login: keep every login surface intact
         // for the window, including the one that is about to appear.
         this.loginIntent = { until: this.now() + LOGIN_INTENT_MS, root: null };
+        this.intentChanged?.();
       }
     };
 
@@ -833,16 +930,21 @@ export class RuleEngine {
         return;
       }
       this.loginIntent = { until: this.now() + LOGIN_INTENT_MS, root };
+      this.intentChanged?.();
     };
 
-    view.addEventListener('pointerdown', markIntent, true);
-    view.addEventListener('click', markIntent, true);
-    view.addEventListener('focusin', markTyping, true);
-    this.intentCleanup = () => {
-      view.removeEventListener('pointerdown', markIntent, true);
-      view.removeEventListener('click', markIntent, true);
-      view.removeEventListener('focusin', markTyping, true);
-    };
+    const releases = [
+      this.listen(view, 'pointerdown', markIntent),
+      this.listen(view, 'click', markIntent),
+      this.listen(view, 'focusin', markTyping),
+    ];
+    this.intentCleanup = () => releases.forEach((release) => release());
+  }
+
+  private listen(view: Window, type: string, handler: EventListener): () => void {
+    if (this.scope) return this.scope.listen(view, type, handler, true);
+    view.addEventListener(type, handler, true);
+    return () => view.removeEventListener(type, handler, true);
   }
 
   private reportError(message: string): void {

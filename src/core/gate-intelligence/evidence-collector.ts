@@ -1,3 +1,4 @@
+import type { GateProbes } from './probes';
 import type { Confidence } from '@/shared/types';
 import { isElementRendered, nowStamp, sanitizePathname } from './content-verifier';
 import type {
@@ -59,6 +60,7 @@ function collectGroup(
   requireRendered: boolean,
   evidence: GateEvidence[],
   matched: MatchedGateSignal[],
+  probes?: GateProbes,
 ): Element[] {
   const hits: Element[] = [];
   const seen = new Set<Element>();
@@ -68,12 +70,17 @@ function collectGroup(
     for (const query of signal.selectors) {
       let found: Element[] = [];
       try {
-        found = Array.from(doc.querySelectorAll(query));
+        found = Array.from(probes ? probes.read(doc, query) : doc.querySelectorAll(query));
       } catch {
         // Invalid selectors stay silent here; the rule engine reports them.
       }
       for (const element of found) {
-        if (requireRendered && !isElementRendered(element)) {
+        if (
+          requireRendered &&
+          !isElementRendered(element, {
+            ignoreOwnedHides: group !== 'login' && group !== 'app-promo',
+          })
+        ) {
           continue;
         }
         if (seen.has(element)) {
@@ -124,16 +131,42 @@ export function collectGateEvidence(
   doc: Document,
   url: string,
   profile: GateProfile,
+  probes?: GateProbes,
 ): GateEvidenceCollection {
   const evidence: GateEvidence[] = [];
   const matched: MatchedGateSignal[] = [];
   const hits: Partial<Record<GateSignalGroup, Element[]>> = {};
 
-  hits.login = collectGroup(doc, 'login', profile.loginSignals, true, evidence, matched);
-  const captchaHits = collectGroup(doc, 'captcha', profile.captchaSignals, true, evidence, matched);
-  const riskHits = collectGroup(doc, 'risk', profile.riskSignals, true, evidence, matched);
-  const paywallHits = collectGroup(doc, 'paywall', profile.paywallSignals, true, evidence, matched);
-  const geoHits = collectGroup(doc, 'geo', profile.geoSignals, true, evidence, matched);
+  hits['blocking-login'] = collectGroup(
+    doc,
+    'blocking-login',
+    profile.blockingLoginSignals ?? [],
+    true,
+    evidence,
+    matched,
+    probes,
+  );
+  hits.login = collectGroup(doc, 'login', profile.loginSignals, true, evidence, matched, probes);
+  const captchaHits = collectGroup(
+    doc,
+    'captcha',
+    profile.captchaSignals,
+    true,
+    evidence,
+    matched,
+    probes,
+  );
+  const riskHits = collectGroup(doc, 'risk', profile.riskSignals, true, evidence, matched, probes);
+  const paywallHits = collectGroup(
+    doc,
+    'paywall',
+    profile.paywallSignals,
+    true,
+    evidence,
+    matched,
+    probes,
+  );
+  const geoHits = collectGroup(doc, 'geo', profile.geoSignals, true, evidence, matched, probes);
   hits['app-promo'] = collectGroup(
     doc,
     'app-promo',
@@ -141,6 +174,7 @@ export function collectGateEvidence(
     true,
     evidence,
     matched,
+    probes,
   );
   hits.captcha = captchaHits;
   hits.risk = riskHits;

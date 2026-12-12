@@ -1,3 +1,4 @@
+import type { GateProbes } from './probes';
 import type { Confidence, SiteId } from '@/shared/types';
 
 export type GateType =
@@ -34,6 +35,7 @@ export interface GateObservation {
   userInitiated: boolean;
   /** A login page with its own usable sign-in form must not be covered. */
   loginFormUsable?: boolean;
+  blockingLogin?: boolean;
   observedAt: number;
 }
 
@@ -91,7 +93,8 @@ export interface GateSelectorSignal {
   confidence: Confidence;
 }
 
-export type GateSignalGroup = 'login' | 'captcha' | 'risk' | 'paywall' | 'geo' | 'app-promo';
+export type GateSignalGroup =
+  'login' | 'blocking-login' | 'captcha' | 'risk' | 'paywall' | 'geo' | 'app-promo';
 
 export interface MatchedGateSignal {
   group: GateSignalGroup;
@@ -109,12 +112,14 @@ export interface ContentProbeResult {
 /** Platform-specific content verifier. Never decides availability from one DOM node. */
 export interface ContentProbe {
   detectPageType(doc: Document, url: string): string;
-  inspect(doc: Document, url: string, pageType: string): ContentProbeResult;
+  inspect(doc: Document, url: string, pageType: string, probes?: GateProbes): ContentProbeResult;
 }
 
 export interface GateProfile {
   siteId: SiteId;
   loginSignals: readonly GateSelectorSignal[];
+  /** Blocking native auth surfaces must remain accessible, even over a loaded video. */
+  blockingLoginSignals?: readonly GateSelectorSignal[];
   captchaSignals: readonly GateSelectorSignal[];
   riskSignals: readonly GateSelectorSignal[];
   paywallSignals: readonly GateSelectorSignal[];

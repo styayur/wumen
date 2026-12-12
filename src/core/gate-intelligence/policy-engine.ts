@@ -43,6 +43,7 @@ export function decidePolicy(
   context: PolicyContext,
 ): GatePolicyDecision {
   const { gateType, content, confidence } = observation;
+  if (observation.blockingLogin) return decision(observation, 'none', 'native-blocking-login');
 
   if (observation.userInitiated && (gateType === 'soft-login' || gateType === 'auth-required')) {
     return decision(observation, 'none', 'user-initiated-login');

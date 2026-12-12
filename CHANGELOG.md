@@ -2,6 +2,23 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 的结构，版本号遵循 SemVer。
 
+## [0.5.0-alpha.2]
+
+- 抖音精选使用活动播放器的实际清屏状态和弹幕开关。识别无效点击，保留用户选择，暂停时还原仍由扩展控制的状态。
+- Popup 分开展示设置、脚本响应、页面识别、访问保护和生效情况。限制诊断中可输出的路径与错误。
+- 44 条目录规则中 33 条支持局部更新，11 条登录和跨节点规则保留兼容路径。记录全页扫描、回退和 Gate 查询。
+- 保护六站正文、原生播放器、登录、验证码、地区与付费提示。维持原有 13 条站点匹配模式和三项权限。
+- [验收](docs/testing/acceptance-v0.5.0-alpha.2.md) · [问题总账](docs/audit/PROJECT_FINDINGS.md) · [技术评审](docs/research/MODERN_EXTENSION_TECHNOLOGY_REVIEW.md)
+
+## [0.5.0-alpha.1]
+
+Core Foundation：统一页面上下文、DOM 观察和资源生命周期。manifest 版本为 `0.5.0`；本版为预发布候选，不是 Stable。
+
+- 新增可验证的 RuleSpec；旧规则无损转换后仍由原引擎执行，记录不兼容规则与全文档回退。
+- 按已提交路由切换 PageContext，取消旧任务，释放 DOM 修改和监听资源；诊断公开活动资源、观察批次与调度数据。
+- Bilibili 直播推荐通过声明式试点检查受影响卡片；抖音播放器仅处理受影响控件，并保留主动选择。Gate 保持先取证后修改，并把访问保护结果送入执行层。
+- 不新增权限、CSS 编译后端或 DNR 后端。实际门禁与性能见 [alpha.1 验收](docs/testing/acceptance-v0.5.0-alpha.1.md)。
+
 ## [0.4.0-rc.2] - 2026-12-11
 
 Practical Integrity：RedNote 本地化路由与可逆登录弹窗、Gate 证据先于规则采集、抖音精选播放器偏好、Bilibili 直播推荐过滤。`manifest.version` 仍为 `0.4.0`，GitHub Release 标记为 `v0.4.0-rc.2`。

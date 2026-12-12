@@ -22,13 +22,29 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const RELEASE_DIR = path.join(root, '.output', 'release-verify-040rc2');
-const RELEASE_ZIP = path.join(RELEASE_DIR, 'wumen-0.4.0-rc.2-chrome-mv3.zip');
-const SOURCE_ZIP = path.join(RELEASE_DIR, 'wumen-0.4.0-rc.2-source.zip');
+const versionArg = process.argv.find((arg) => arg.startsWith('--version='))?.slice(10);
+const version = versionArg ?? '0.4.0-rc.2';
+if (!/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(version)) throw new Error('Invalid release version');
+const manifestTarget = version === '0.5.0-alpha.2' ? '0.5.0.2' : version.split('-')[0];
+const candidate = process.argv.includes('--candidate');
+if (candidate && !versionArg) throw new Error('--candidate requires --version');
+const releaseEvidence = path.join(root, '.cache', `release-${version}`);
+const assetOrigin = candidate ? 'local-candidate' : 'downloaded';
+const freshScenario = `fresh-install-${assetOrigin}`;
+const migrateScenario = `migrate-v1-${assetOrigin}`;
+const RELEASE_DIR = versionArg
+  ? path.join(releaseEvidence, assetOrigin)
+  : path.join(root, '.output', 'release-verify-040rc2');
+const RELEASE_ZIP = path.join(RELEASE_DIR, `wumen-${version}-chrome-mv3.zip`);
+const SOURCE_ZIP = path.join(RELEASE_DIR, `wumen-${version}-source.zip`);
 const SUMS_FILE = path.join(RELEASE_DIR, 'SHA256SUMS');
 const V020_ZIP = path.join(root, 'release', 'download-verify', 'wumen-0.2.0-rc.1-chrome-mv3.zip');
-const WORK_DIR = path.join(root, '.cache', 'release-verify');
-const OUTPUT = path.join(root, 'docs', 'testing', 'release-verify-v0.4.0-rc.2.json');
+const WORK_DIR = versionArg
+  ? path.join(releaseEvidence, `work-${assetOrigin}`)
+  : path.join(root, '.cache', 'release-verify');
+const OUTPUT = versionArg
+  ? path.join(releaseEvidence, `verification-${assetOrigin}.json`)
+  : path.join(root, 'docs', 'testing', 'release-verify-v0.4.0-rc.2.json');
 
 const FIXTURES = path.join(root, 'tests', 'fixtures');
 const STORAGE_KEY = 'wumen.settings.v2';
@@ -122,14 +138,14 @@ async function pageEvaluateRetry(page, fn, arg) {
 function extractZip(zip, destination) {
   mkdirSync(destination, { recursive: true });
   if (process.platform === 'win32') {
-    const windowsZip = zip.replace(/\//g, '\\');
-    const windowsDest = destination.replace(/\//g, '\\');
+    const windowsZip = zip.replace(/\//g, '\\').replaceAll("'", "''");
+    const windowsDest = destination.replace(/\//g, '\\').replaceAll("'", "''");
     execFileSync(
       'powershell',
       [
         '-NoProfile',
         '-Command',
-        `Expand-Archive -LiteralPath '${windowsZip}' -DestinationPath '${windowsDest}' -Force`,
+        `$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::ExtractToDirectory('${windowsZip}', '${windowsDest}')`,
       ],
       { stdio: 'pipe' },
     );
@@ -349,16 +365,18 @@ async function openPopup(context, extensionId) {
 /** Verifies the SHA256SUMS file against the downloaded archives. */
 function verifySums() {
   const lines = readFileSync(SUMS_FILE, 'utf8').trim().split('\n');
+  const paths = new Map([RELEASE_ZIP, SOURCE_ZIP].map((file) => [path.basename(file), file]));
   for (const line of lines) {
-    const [expected, filename] = line.trim().split(/\s+/);
-    const file = filename.replace(/^\*/, '');
-    const actual = createHash('sha256')
-      .update(readFileSync(path.join(RELEASE_DIR, file)))
-      .digest('hex');
-    expectTrue(actual === expected, 'checksums', `sha256-${file}`, `${actual.slice(0, 16)}…`);
+    const entry = /^([\da-f]{64})\s+\*?(\S+)$/i.exec(line.trim());
+    const file = entry?.[2];
+    const archive = file && paths.get(file);
+    if (!archive) throw new Error('Unexpected or duplicate archive in SHA256SUMS');
+    paths.delete(file);
+    const actual = createHash('sha256').update(readFileSync(archive)).digest('hex');
+    expectTrue(actual === entry[1].toLowerCase(), 'checksums', `sha256-${file}`, actual);
   }
   expectTrue(
-    lines.length === 2,
+    paths.size === 0,
     'checksums',
     'sha256sums-covers-both-archives',
     `${lines.length} entries`,
@@ -367,7 +385,7 @@ function verifySums() {
 
 /** Scenario 1: the downloaded rc.2 ZIP installs and enhances on a clean profile. */
 async function scenarioFreshInstall() {
-  const scenario = 'fresh-install-downloaded';
+  const scenario = freshScenario;
   log(scenario);
   const extensionDir = path.join(WORK_DIR, 'ext-downloaded');
   const profileDir = path.join(WORK_DIR, 'profiles', scenario);
@@ -376,7 +394,7 @@ async function scenarioFreshInstall() {
   extractZip(RELEASE_ZIP, extensionDir);
 
   const manifestVersion = readManifestVersion(extensionDir);
-  expectTrue(manifestVersion === '0.4.0', scenario, 'manifest-version-040', manifestVersion);
+  expectTrue(manifestVersion === manifestTarget, scenario, 'manifest-version', manifestVersion);
 
   const manifest = JSON.parse(readFileSync(path.join(extensionDir, 'manifest.json'), 'utf8'));
   expectTrue(
@@ -603,7 +621,7 @@ async function scenarioFreshInstall() {
     }
   });
   const infoText = (await popupPage.locator('.info').textContent()) ?? '';
-  expectTrue(infoText.includes('v0.4.0-rc.2'), scenario, 'popup-info-shows-release-notes');
+  expectTrue(infoText.includes(`v${version}`), scenario, 'popup-info-shows-release-notes');
   await popupPage.close();
 
   await context.close();
@@ -612,7 +630,7 @@ async function scenarioFreshInstall() {
 
 /** Scenario 2: v0.2.0-rc.1 upgrade to the downloaded rc.2 ZIP, v1 → v2 migration. */
 async function scenarioMigrateFromV020() {
-  const scenario = 'migrate-v1-downloaded';
+  const scenario = migrateScenario;
   log(scenario);
   const extensionDir = path.join(WORK_DIR, 'ext');
   const profileDir = path.join(WORK_DIR, 'profiles', scenario);
@@ -628,6 +646,8 @@ async function scenarioMigrateFromV020() {
 
   const oldContext = await launchWithExtension(profileDir, extensionDir);
   const oldWorker = await getWorker(oldContext);
+  // Let the old worker finish its install-time reconciliation before seeding the migration fixture.
+  await sleep(1000);
   const v1Seed = { schemaVersion: 1, sites: seedFeatures };
   await storageSet(oldWorker, LEGACY_STORAGE_KEY, v1Seed);
   await sleep(500);
@@ -639,8 +659,11 @@ async function scenarioMigrateFromV020() {
   );
   await oldWorker.evaluate(
     async (specs) => {
+      const registered = await globalThis.chrome.scripting.getRegisteredContentScripts();
       for (const spec of specs) {
-        await globalThis.chrome.scripting.registerContentScripts([spec]);
+        if (!registered.some(({ id }) => id === spec.id)) {
+          await globalThis.chrome.scripting.registerContentScripts([spec]);
+        }
       }
     },
     LEGACY_DYNAMIC_SCRIPTS.map(({ siteId, pattern }) => ({
@@ -662,7 +685,7 @@ async function scenarioMigrateFromV020() {
   rmSync(extensionDir, { recursive: true, force: true });
   extractZip(RELEASE_ZIP, extensionDir);
   const newVersion = readManifestVersion(extensionDir);
-  expectTrue(newVersion === '0.4.0', scenario, 'upgraded-to-downloaded-rc2', newVersion);
+  expectTrue(newVersion === manifestTarget, scenario, 'upgraded-to-target-version', newVersion);
   clearServiceWorkerCache(profileDir);
 
   const context = await launchWithExtension(profileDir, extensionDir, {
@@ -703,7 +726,7 @@ async function scenarioMigrateFromV020() {
   expectTrue(
     Object.values(permissions.contains).every(Boolean),
     scenario,
-    'legacy-grant-covers-legacy-origins',
+    'upgraded-manifest-covers-legacy-origins',
     JSON.stringify(permissions.origins),
   );
 
@@ -760,13 +783,14 @@ async function main() {
   const failed = CHECKS.filter((check) => !check.passed);
   const result = {
     generatedAt: new Date().toISOString(),
-    release: 'v0.4.0-rc.2',
+    release: `v${version}`,
+    assetOrigin,
     sources: {
       extensionZip: path.relative(root, RELEASE_ZIP),
       sourceZip: path.relative(root, SOURCE_ZIP),
       v020: path.relative(root, V020_ZIP),
     },
-    scenarios: { 'fresh-install-downloaded': fresh, 'migrate-v1-downloaded': migrated },
+    scenarios: { [freshScenario]: fresh, [migrateScenario]: migrated },
     summary: { total: CHECKS.length, passed: CHECKS.length - failed.length, failed: failed.length },
     checks: CHECKS,
     manualOnly: [

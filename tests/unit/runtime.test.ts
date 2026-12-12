@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createAdapterForSite } from '@/adapters';
 import {
   ContentRuntime,
   type ContentContextLike,
@@ -8,7 +9,7 @@ import {
 import { getSiteSettings } from '@/core/settings';
 import type { RuntimeMessage } from '@/shared/messages';
 import { requireSiteById } from '@/shared/sites';
-import type { SiteId, WumenSettings } from '@/shared/types';
+import type { AdapterDiagnostics, SiteId, WumenSettings } from '@/shared/types';
 
 const ZHIHU_URL = 'https://www.zhihu.com/question/1';
 
@@ -71,6 +72,13 @@ function createFakeBridge(initial: WumenSettings) {
   };
 }
 
+function getDiagnostics(env: ReturnType<typeof createFakeBridge>): AdapterDiagnostics {
+  const response = env.send({ type: 'wumen:get-diagnostics' }) as {
+    diagnostics: AdapterDiagnostics;
+  };
+  return response.diagnostics;
+}
+
 function mountFixture(): void {
   document.head.innerHTML = '';
   document.body.innerHTML = `
@@ -87,7 +95,7 @@ function hiddenCount(): number {
 }
 
 describe('content runtime lifecycle', () => {
-  it('survives 25 pause/resume cycles without accumulating listeners or DOM state', async () => {
+  it('survives 50 pause/resume and route cycles without accumulating resources or DOM state', async () => {
     mountFixture();
     const env = createFakeBridge(initialSettings(true));
     const hooks: { invalidate: (() => void) | null } = { invalidate: null };
@@ -100,11 +108,14 @@ describe('content runtime lifecycle', () => {
     };
     const addSpy = vi.spyOn(window, 'addEventListener');
     const removeSpy = vi.spyOn(window, 'removeEventListener');
+    const createAdapter = vi.fn(createAdapterForSite);
+    let url = ZHIHU_URL;
 
     const runtime = new ContentRuntime(requireSiteById('zhihu'), ctx, {
       bridge: env.bridge,
       document,
-      getUrl: () => ZHIHU_URL,
+      getUrl: () => url,
+      createAdapter,
     });
     await runtime.start();
 
@@ -117,16 +128,47 @@ describe('content runtime lifecycle', () => {
     expect(env.settingsListenerCount()).toBe(1);
     expect(env.messageListenerCount()).toBe(1);
 
-    for (let cycle = 0; cycle < 25; cycle += 1) {
+    const initialEnvironment = createAdapter.mock.calls[0]?.[1];
+    const registry = initialEnvironment?.scope?.registry;
+    expect(registry).toBeDefined();
+    expect(initialEnvironment?.scheduler).toBeDefined();
+    const activeCounters = getDiagnostics(env).resourceCounters;
+    expect(activeCounters).toMatchObject({ mutationObservers: 1, pageContexts: 1 });
+
+    for (let cycle = 0; cycle < 50; cycle += 1) {
       await env.setEnabled('zhihu', false);
       expect(hiddenCount()).toBe(0);
       expect(document.getElementById('wumen-style')).toBeNull();
+      expect(getDiagnostics(env).resourceCounters).toMatchObject({
+        ledgerEntries: 0,
+        eventListeners: 5, // Bridge pair, invalidation, popstate and hashchange.
+        mutationObservers: 0,
+        observerSubscriptions: 0,
+        timers: 0,
+        pendingTasks: 0,
+        pageContexts: 0,
+        domResources: 0,
+      });
 
       await env.setEnabled('zhihu', true);
       await Promise.resolve();
       expect(hiddenCount()).toBeGreaterThan(0);
       expect(document.querySelectorAll('#wumen-style')).toHaveLength(1);
+      expect(createAdapter.mock.lastCall?.[1].scope?.registry).toBe(registry);
+      expect(createAdapter.mock.lastCall?.[1].scheduler).toBe(initialEnvironment?.scheduler);
+
+      url = `https://www.zhihu.com/question/${cycle + 2}`;
+      window.dispatchEvent(new Event('popstate'));
+      const diagnostics = getDiagnostics(env);
+      expect(diagnostics.url).toBe(url);
+      expect(diagnostics.corePerformance?.generation).toBe(2);
+      expect(diagnostics.resourceCounters).toEqual({
+        ...activeCounters,
+        released: expect.any(Number),
+      });
+      expect(document.querySelectorAll('#wumen-style')).toHaveLength(1);
     }
+    expect(createAdapter).toHaveBeenCalledTimes(51);
 
     expect(env.settingsListenerCount()).toBe(1);
     expect(env.messageListenerCount()).toBe(1);
@@ -140,6 +182,18 @@ describe('content runtime lifecycle', () => {
     expect(env.settingsListenerCount()).toBe(0);
     expect(env.messageListenerCount()).toBe(0);
     expect(removeInvalidatedListener).toHaveBeenCalledTimes(1);
+    expect(registry?.snapshot()).toEqual({
+      observer: 0,
+      subscription: 0,
+      listener: 0,
+      timer: 0,
+      raf: 0,
+      task: 0,
+      context: 0,
+      dom: 0,
+      other: 0,
+      released: expect.any(Number),
+    });
     expect(removeSpy.mock.calls.filter(([type]) => type === 'popstate')).toHaveLength(1);
     expect(hiddenCount()).toBe(0);
     expect(document.getElementById('wumen-style')).toBeNull();
@@ -212,7 +266,7 @@ describe('content runtime lifecycle', () => {
     runtime.dispose();
   });
 
-  it('reacts to Navigation API navigate events using the destination URL', async () => {
+  it('suspends on a cross-site proposal and resumes only at the supported committed URL', async () => {
     mountFixture();
     const env = createFakeBridge(initialSettings(true));
     const navigation = new EventTarget();
@@ -233,22 +287,119 @@ describe('content runtime lifecycle', () => {
       await runtime.start();
       expect(hiddenCount()).toBeGreaterThan(0);
       expect(addSpy.mock.calls.filter(([type]) => type === 'navigate')).toHaveLength(1);
+      const baseline = getDiagnostics(env);
+      const proposal = Object.assign(new Event('navigate'), {
+        destination: { url: 'https://www.zhihu.com/search?q=proposed' },
+      });
+      navigation.dispatchEvent(proposal);
+      expect(getDiagnostics(env).applyCount).toBe(baseline.applyCount);
+      expect(getDiagnostics(env).corePerformance?.generation).toBe(1);
 
       const leave = new Event('navigate') as Event & { destination?: { url: string } };
       leave.destination = { url: 'https://example.com/' };
       navigation.dispatchEvent(leave);
       expect(hiddenCount()).toBe(0);
+      expect(getDiagnostics(env).resourceCounters).toMatchObject({
+        eventListeners: 8, // Bridge pair, two window events and four Navigation API events.
+        pendingTasks: 0,
+        pageContexts: 0,
+      });
+      await env.setEnabled('zhihu', false);
+      await env.setEnabled('zhihu', true);
+      expect(hiddenCount()).toBe(0);
 
+      navigation.dispatchEvent(new Event('navigateerror'));
+      expect(hiddenCount()).toBeGreaterThan(0);
+      expect(getDiagnostics(env)).toMatchObject({
+        url: ZHIHU_URL,
+        corePerformance: { generation: 1, pageType: 'detail' },
+      });
+
+      navigation.dispatchEvent(leave);
+      expect(hiddenCount()).toBe(0);
       const back = new Event('navigate') as Event & { destination?: { url: string } };
       back.destination = { url: 'https://www.zhihu.com/question/2' };
       navigation.dispatchEvent(back);
       await Promise.resolve();
       expect(hiddenCount()).toBeGreaterThan(0);
+      expect(getDiagnostics(env).url).toBe(ZHIHU_URL);
 
       runtime.dispose();
       expect(removeSpy.mock.calls.filter(([type]) => type === 'navigate')).toHaveLength(1);
     } finally {
       delete (window as unknown as Record<string, unknown>).navigation;
+    }
+  });
+
+  it('keeps the latest generation and its DOM after rapid committed routes', async () => {
+    mountFixture();
+    vi.useFakeTimers();
+    const env = createFakeBridge(initialSettings(true));
+    const navigation = new EventTarget();
+    const originalNavigation = Object.getOwnPropertyDescriptor(window, 'navigation');
+    Object.defineProperty(window, 'navigation', { configurable: true, value: navigation });
+    let url = ZHIHU_URL;
+    const runtime = new ContentRuntime(
+      requireSiteById('zhihu'),
+      {},
+      {
+        bridge: env.bridge,
+        document,
+        getUrl: () => url,
+      },
+    );
+
+    try {
+      await runtime.start();
+      const commit = (next: string, event: string, target: EventTarget): void => {
+        document.body.innerHTML = '<main><article class="RichText">正文内容</article></main>';
+        url = next;
+        target.dispatchEvent(new Event(event));
+      };
+      commit('https://www.zhihu.com/search?q=one', 'currententrychange', navigation);
+      navigation.dispatchEvent(new Event('navigatesuccess')); // Same commit, not a new generation.
+      commit('https://www.zhihu.com/hot', 'navigatesuccess', navigation);
+      commit('https://www.zhihu.com/question/3#latest', 'hashchange', window);
+      const latest = document.querySelector('.RichText');
+      expect(latest?.hasAttribute('data-wumen-copy')).toBe(true);
+
+      const committed = getDiagnostics(env);
+      document.body.insertAdjacentHTML('beforeend', '<div data-ad="1">广告</div>');
+      await vi.advanceTimersByTimeAsync(1500);
+
+      expect(getDiagnostics(env)).toMatchObject({
+        url: 'https://www.zhihu.com/question/3',
+        applyCount: committed.applyCount + 1,
+        corePerformance: { generation: 4, pageType: 'detail', legacyFallbackRuns: 1 },
+        resourceCounters: { mutationObservers: 1, observerSubscriptions: 1, pageContexts: 1 },
+      });
+      expect(latest?.hasAttribute('data-wumen-copy')).toBe(true);
+      expect(document.querySelector('[data-ad]')?.hasAttribute('data-wumen-hidden')).toBe(true);
+      expect(document.querySelectorAll('#wumen-style')).toHaveLength(1);
+    } finally {
+      runtime.dispose();
+      vi.useRealTimers();
+      if (originalNavigation) Object.defineProperty(window, 'navigation', originalNavigation);
+      else Reflect.deleteProperty(window, 'navigation');
+    }
+  });
+
+  it('does not count route listeners on a document without a window', async () => {
+    const env = createFakeBridge(initialSettings(false));
+    const runtime = new ContentRuntime(
+      requireSiteById('zhihu'),
+      {},
+      {
+        bridge: env.bridge,
+        document: document.implementation.createHTMLDocument(),
+        getUrl: () => ZHIHU_URL,
+      },
+    );
+    try {
+      await runtime.start();
+      expect(getDiagnostics(env).resourceCounters?.eventListeners).toBe(2);
+    } finally {
+      runtime.dispose();
     }
   });
 

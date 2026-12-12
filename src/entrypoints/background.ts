@@ -8,8 +8,9 @@ import {
   type PermissionLifecycleDeps,
 } from '@/core/permission-manager';
 import type { StorageAreaLike } from '@/core/settings';
+import type { SiteId } from '@/shared/types';
 import type { RuntimeMessage } from '@/shared/messages';
-import { getSiteById } from '@/shared/sites';
+import { getSiteById, matchSiteUrl } from '@/shared/sites';
 
 const EXECUTE_SCRIPT_FILE = '/content-scripts/wumen.js';
 const HANDLED_MESSAGES = new Set<string>([
@@ -57,9 +58,9 @@ async function injectIntoCurrentTab(tabId: number): Promise<{ ok: boolean; error
   }
 }
 
-async function disposeInTab(tabId: number): Promise<void> {
+async function pauseInTab(tabId: number, siteId: SiteId): Promise<void> {
   try {
-    await browser.tabs.sendMessage(tabId, { type: 'wumen:dispose' });
+    await browser.tabs.sendMessage(tabId, { type: 'wumen:pause', siteId });
   } catch {
     // No content script is running in this tab.
   }
@@ -74,10 +75,14 @@ async function handleMessage(message: RuntimeMessage): Promise<unknown> {
       if (!(await hasSiteAccess(message.siteId))) {
         return { ok: false, error: 'permission-not-granted' };
       }
+      const tab = await browser.tabs.get(message.tabId);
+      if (matchSiteUrl(tab.url ?? '')?.id !== message.siteId) {
+        return { ok: false, error: 'site-mismatch' };
+      }
       return injectIntoCurrentTab(message.tabId);
     }
     case 'wumen:disable-site': {
-      await disposeInTab(message.tabId);
+      await pauseInTab(message.tabId, message.siteId);
       return { ok: true };
     }
     case 'wumen:get-diagnostics-for-tab': {

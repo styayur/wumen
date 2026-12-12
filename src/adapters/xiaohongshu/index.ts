@@ -57,7 +57,7 @@ export const XIAOHONGSHU_RULES: readonly Rule[] = Object.freeze([
     confidence: 'high',
     priority: 80,
     enabledByDefault: true,
-    guard: { maxMatches: 10 },
+    guard: { maxMatches: 10, protect: NOTE_SAFE },
     source: SOURCE,
     version: '0.4.0',
     sideEffects: '无',

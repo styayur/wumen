@@ -40,7 +40,7 @@ export const SITE_DEFINITIONS: readonly SiteDefinition[] = Object.freeze([
       '[data-e2e="feed-active-video"]',
       '[data-e2e="video-desc"]',
       '#sliderVideo',
-      'video',
+      'video:not(header *, .header-ui *, [data-e2e="live-player"] *, [data-e2e="feed-live"] *)',
     ],
     loginSelectors: ['#login-panel', '.login-mask', '[class*="login-panel"]'],
   },
@@ -146,5 +146,12 @@ export function matchSiteUrl(url: URL | string): SiteDefinition | null {
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     return null;
   }
-  return getSiteByHostname(parsed.hostname);
+  // Site ownership alone does not imply permission to inject here.
+  const site = getSiteByHostname(parsed.hostname);
+  const hostPath = '://' + parsed.hostname + '/*';
+  return site?.matchPatterns.some(
+    (pattern) => pattern === '*' + hostPath || pattern === parsed.protocol.slice(0, -1) + hostPath,
+  )
+    ? site
+    : null;
 }

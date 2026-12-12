@@ -98,7 +98,7 @@ function deriveStatus(state: ViewState): StatusKind {
   if (!state.diagnostics) {
     return 'not-running';
   }
-  if (state.diagnostics.status === 'error') {
+  if (state.diagnostics.status === 'error' || state.diagnostics.errors.length > 0) {
     return 'adapter-error';
   }
   if (state.diagnostics.status === 'restricted') {
@@ -142,6 +142,27 @@ function statusHint(kind: StatusKind): string {
     default:
       return '';
   }
+}
+
+function effectHint(state: ViewState): string {
+  const d = state.diagnostics;
+  if (!d?.running) return '';
+  const core = d.corePerformance;
+  if (state.site?.id === 'douyin') {
+    if (!state.features.player || d.player?.enabled === false) return messages.playerOff;
+    if (core?.gateAllowed === false || d.player?.immersive === 'blocked')
+      return messages.playerBlocked;
+    if (core?.pageState === 'pending') return messages.checking;
+    const verified =
+      d.player &&
+      [d.player.immersive, d.player.danmaku].every((s) =>
+        ['matched', 'applied', 'user'].includes(s),
+      );
+    return verified ? messages.playerOK : messages.playerPending;
+  }
+  if (core?.pageState === 'pending') return messages.checking;
+  if (d.ruleStats.some((rule) => rule.matched > 0)) return messages.applied;
+  return core?.pageState === 'ready' ? messages.noEffect : messages.runtimeReady;
 }
 
 function statusTone(kind: StatusKind): string {
@@ -237,6 +258,7 @@ export function App() {
     }));
     try {
       await updateFeature(site, feature, enabled);
+      await refresh();
     } catch {
       setNotice(messages.actionFailed);
       await refresh();
@@ -267,7 +289,7 @@ export function App() {
 
   const site = state.site;
   const status = deriveStatus(state);
-  const hint = statusHint(status);
+  const hint = status === 'running' ? effectHint(state) : statusHint(status);
   const checked = status !== 'unsupported' && state.granted && state.enabled;
 
   return (
@@ -382,6 +404,34 @@ function InfoPanel(props: InfoPanelProps) {
               value={site ? site.adapterVersion : messages.none}
             />
             <Row label={messages.currentStatus} value={statusText(props.status)} />
+            <Row label={messages.hostMatch} value={site ? messages.yes : messages.no} />
+            <Row label={messages.scriptResponds} value={diagnostics ? messages.yes : messages.no} />
+            <Row
+              label={messages.contextState}
+              value={diagnostics?.corePerformance?.pageState ?? messages.none}
+            />
+            <Row
+              label={messages.gateAllows}
+              value={
+                diagnostics?.corePerformance
+                  ? diagnostics.corePerformance.gateAllowed
+                    ? messages.yes
+                    : messages.no
+                  : messages.none
+              }
+            />
+            {diagnostics?.player && (
+              <>
+                <Row
+                  label={messages.screen}
+                  value={messages.playerStates[diagnostics.player.immersive]}
+                />
+                <Row
+                  label={messages.barrage}
+                  value={messages.playerStates[diagnostics.player.danmaku]}
+                />
+              </>
+            )}
             <Row label={messages.lastRun} value={diagnostics?.lastRunAt ?? messages.none} />
             <Row
               label={messages.capabilities}
@@ -562,6 +612,7 @@ function InfoPanel(props: InfoPanelProps) {
 
         <details>
           <summary>{messages.sectionChangelog}</summary>
+          <p class="body-text">{messages.currentRelease}</p>
           <p class="body-text">{messages.releaseNotes}</p>
           <p class="body-text">{messages.releaseNotesPrev}</p>
         </details>

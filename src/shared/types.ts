@@ -1,4 +1,9 @@
+import type { GateController } from '@/core/gate-intelligence';
+import type { RuleEngine } from '@/core/rule-engine';
 import type { GateDiagnostics } from '@/core/gate-intelligence/types';
+import type { ObserverHub } from '@/core/observation';
+import type { PageType } from '@/core/page-context';
+import type { TaskScheduler } from '@/core/runtime';
 
 export type SiteId = 'zhihu' | 'xiaohongshu' | 'douyin' | 'bilibili' | 'weibo' | 'rednote';
 
@@ -26,7 +31,8 @@ export interface RuleGuard {
   requireAny?: string[];
   /** Only hide elements that carry explicit login semantics. */
   requireLoginSignal?: boolean;
-  /** If the selector matches more elements than this, the rule is considered anomalous and skipped. */
+  destination?: 'bilibili-commercial' | 'ad-tracker';
+  /** Maximum matches applied per batch. */
   maxMatches?: number;
   /** Never hide an element that matches or contains one of these selectors. */
   protect?: string[];
@@ -131,6 +137,13 @@ export interface ResourceCounters {
   eventListeners: number;
   /** MutationObservers held by the adapter. */
   mutationObservers: number;
+  observerSubscriptions?: number;
+  timers?: number;
+  animationFrames?: number;
+  pendingTasks?: number;
+  pageContexts?: number;
+  domResources?: number;
+  released?: number;
 }
 
 export interface PageReport {
@@ -139,7 +152,25 @@ export interface PageReport {
   restrictionSignal: string | null;
 }
 
+export type PlayerState =
+  | 'disabled'
+  | 'blocked'
+  | 'missing'
+  | 'ambiguous'
+  | 'unreadable'
+  | 'unconfirmed'
+  | 'matched'
+  | 'applied'
+  | 'user';
+export interface PlayerDiagnostics {
+  enabled: boolean;
+  immersive: PlayerState;
+  danmaku: PlayerState;
+}
+
 export interface AdapterDiagnostics {
+  player?: PlayerDiagnostics;
+  siteEnabled?: boolean;
   siteId: SiteId;
   adapterVersion: string;
   running: boolean;
@@ -158,6 +189,18 @@ export interface AdapterDiagnostics {
   degradations: RuleDegradation[];
   performance: EnginePerformance;
   resourceCounters?: ResourceCounters;
+  corePerformance?: {
+    observation: ReturnType<ObserverHub['snapshot']>;
+    scheduler: ReturnType<TaskScheduler['snapshot']>;
+    legacyFallbackRuns: number;
+    legacyFallbackMs: number;
+    generation: number;
+    pageType: PageType;
+    pageState: 'unknown' | 'pending' | 'ready';
+    gateAllowed: boolean;
+    gatePerformance?: ReturnType<GateController['getPerformance']>;
+    ruleExecution?: ReturnType<RuleEngine['getExecutionMetrics']>['ruleExecution'];
+  };
 }
 
 export interface PopupSiteState {

@@ -1,0 +1,800 @@
+{
+  "first": {
+    "measuredAt": "2026-12-12T08:39:22.377Z",
+    "manifest": "0.5.0-alpha.2",
+    "contentScriptSha256": "006021b4d4cd1d5e39c1a9e2a400156976d1219483608c7252df2151f826df29",
+    "browser": "159.0.8154.6",
+    "samples": [
+      {
+        "site": "zhihu",
+        "surface": "home",
+        "status": "BLOCKED",
+        "http": 200,
+        "dom": {
+          "loginRoute": true,
+          "controls": 0,
+          "restriction": false,
+          "content": 0,
+          "visibleVideos": 0,
+          "playing": 0,
+          "hidden": 0,
+          "liveFiltered": 0,
+          "selectable": 0,
+          "marked": 0
+        },
+        "adapter": {
+          "running": true,
+          "generation": 1,
+          "gate": "auth-required",
+          "restricted": true,
+          "ready": false,
+          "errors": 0,
+          "matched": 0,
+          "adMatches": 0,
+          "loginMatches": 0,
+          "promoMatches": 0,
+          "observers": 1
+        },
+        "reason": "restriction"
+      },
+      {
+        "site": "xiaohongshu",
+        "surface": "home",
+        "status": "BLOCKED",
+        "http": 200,
+        "dom": {
+          "loginRoute": true,
+          "controls": 0,
+          "restriction": true,
+          "content": 0,
+          "visibleVideos": 0,
+          "playing": 0,
+          "hidden": 0,
+          "liveFiltered": 0,
+          "selectable": 0,
+          "marked": 1
+        },
+        "adapter": {
+          "running": true,
+          "generation": 1,
+          "gate": "auth-required",
+          "restricted": true,
+          "ready": false,
+          "errors": 0,
+          "matched": 0,
+          "adMatches": 0,
+          "loginMatches": 0,
+          "promoMatches": 0,
+          "observers": 1
+        },
+        "reason": "restriction"
+      },
+      {
+        "site": "zhihu",
+        "surface": "feed",
+        "status": "BLOCKED",
+        "http": 403,
+        "dom": {
+          "loginRoute": true,
+          "controls": 0,
+          "restriction": false,
+          "content": 0,
+          "visibleVideos": 0,
+          "playing": 0,
+          "hidden": 0,
+          "liveFiltered": 0,
+          "selectable": 0,
+          "marked": 0
+        },
+        "adapter": {
+          "running": true,
+          "generation": 1,
+          "gate": "auth-required",
+          "restricted": true,
+          "ready": false,
+          "errors": 0,
+          "matched": 0,
+          "adMatches": 0,
+          "loginMatches": 0,
+          "promoMatches": 0,
+          "observers": 1
+        },
+        "reason": "http"
+      },
+      {
+        "site": "xiaohongshu",
+        "surface": "feed",
+        "status": "BLOCKED",
+        "http": 200,
+        "dom": {
+          "loginRoute": true,
+          "controls": 0,
+          "restriction": true,
+          "content": 0,
+          "visibleVideos": 0,
+          "playing": 0,
+          "hidden": 0,
+          "liveFiltered": 0,
+          "selectable": 0,
+          "marked": 1
+        },
+        "adapter": {
+          "running": true,
+          "generation": 1,
+          "gate": "auth-required",
+          "restricted": true,
+          "ready": false,
+          "errors": 0,
+          "matched": 0,
+          "adMatches": 0,
+          "loginMatches": 0,
+          "promoMatches": 0,
+          "observers": 1
+        },
+        "reason": "restriction"
+      },
+      {
+        "site": "xiaohongshu",
+        "surface": "detail",
+        "status": "BLOCKED",
+        "http": null,
+        "reason": "feed-blocked"
+      },
+      {
+        "site": "zhihu",
+        "surface": "search",
+        "status": "BLOCKED",
+        "http": 200,
+        "dom": {
+          "loginRoute": true,
+          "controls": 0,
+          "restriction": false,
+          "content": 0,
+          "visibleVideos": 0,
+          "playing": 0,
+          "hidden": 0,
+          "liveFiltered": 0,
+          "selectable": 0,
+          "marked": 0
+        },
+        "adapter": {
+          "running": true,
+          "generation": 1,
+          "gate": "auth-required",
+          "restricted": true,
+          "ready": false,
+          "errors": 0,
+          "matched": 0,
+          "adMatches": 0,
+          "loginMatches": 0,
+          "promoMatches": 0,
+          "observers": 1
+        },
+        "reason": "restriction"
+      },
+      {
+        "site": "xiaohongshu",
+        "surface": "search",
+        "status": "BLOCKED",
+        "http": 200,
+        "dom": {
+          "loginRoute": true,
+          "controls": 0,
+          "restriction": true,
+          "content": 0,
+          "visibleVideos": 0,
+          "playing": 0,
+          "hidden": 0,
+          "liveFiltered": 0,
+          "selectable": 0,
+          "marked": 1
+        },
+        "adapter": {
+          "running": true,
+          "generation": 1,
+          "gate": "auth-required",
+          "restricted": true,
+          "ready": false,
+          "errors": 0,
+          "matched": 0,
+          "adMatches": 0,
+          "loginMatches": 0,
+          "promoMatches": 0,
+          "observers": 1
+        },
+        "reason": "restriction"
+      },
+      {
+        "site": "zhihu",
+        "surface": "detail",
+        "status": "BLOCKED",
+        "http": 403,
+        "dom": {
+          "loginRoute": false,
+          "controls": 0,
+          "restriction": false,
+          "content": 0,
+          "visibleVideos": 0,
+          "playing": 0,
+          "hidden": 0,
+          "liveFiltered": 0,
+          "selectable": 0,
+          "marked": 0
+        },
+        "adapter": {
+          "running": true,
+          "generation": 1,
+          "gate": "none",
+          "restricted": false,
+          "ready": false,
+          "errors": 0,
+          "matched": 0,
+          "adMatches": 0,
+          "loginMatches": 0,
+          "promoMatches": 0,
+          "observers": 1
+        },
+        "reason": "http"
+      },
+      {
+        "site": "rednote",
+        "surface": "home",
+        "status": "LIVE_OBSERVED",
+        "http": 200,
+        "dom": {
+          "loginRoute": false,
+          "controls": 0,
+          "restriction": false,
+          "content": 24,
+          "visibleVideos": 0,
+          "playing": 0,
+          "hidden": 0,
+          "liveFiltered": 0,
+          "selectable": 0,
+          "marked": 0
+        },
+        "adapter": {
+          "running": true,
+          "generation": 1,
+          "gate": "none",
+          "restricted": false,
+          "ready": true,
+          "errors": 0,
+          "matched": 0,
+          "adMatches": 0,
+          "loginMatches": 0,
+          "promoMatches": 0,
+          "observers": 1
+        },
+        "effect": "NOT_EXECUTED",
+        "lifecycle": {
+          "clean": true,
+          "resumed": true,
+          "visible": true,
+          "markersAfter": 0
+        },
+        "scrolled": true,
+        "visibleAfterScroll": 24
+      },
+      {
+        "site": "douyin",
+        "surface": "home",
+        "status": "BLOCKED",
+        "http": 200,
+        "dom": {
+          "loginRoute": false,
+          "controls": 0,
+          "restriction": true,
+          "content": 0,
+          "visibleVideos": 0,
+          "playing": 0,
+          "hidden": 0,
+          "liveFiltered": 0,
+          "selectable": 0,
+          "marked": 0
+        },
+        "adapter": {
+          "running": true,
+          "generation": 1,
+          "gate": "none",
+          "restricted": true,
+          "ready": false,
+          "errors": 0,
+          "matched": 0,
+          "adMatches": 0,
+          "loginMatches": 0,
+          "promoMatches": 0,
+          "observers": 1
+        },
+        "reason": "restriction"
+      },
+      {
+        "site": "rednote",
+        "surface": "feed",
+        "status": "LIVE_OBSERVED",
+        "http": 200,
+        "dom": {
+          "loginRoute": false,
+          "controls": 0,
+          "restriction": false,
+          "content": 24,
+          "visibleVideos": 0,
+          "playing": 0,
+          "hidden": 0,
+          "liveFiltered": 0,
+          "selectable": 0,
+          "marked": 0
+        },
+        "adapter": {
+          "running": true,
+          "generation": 1,
+          "gate": "none",
+          "restricted": false,
+          "ready": true,
+          "errors": 0,
+          "matched": 0,
+          "adMatches": 0,
+          "loginMatches": 0,
+          "promoMatches": 0,
+          "observers": 1
+        },
+        "effect": "NOT_EXECUTED",
+        "scrolled": true,
+        "visibleAfterScroll": 24
+      },
+      {
+        "site": "rednote",
+        "surface": "detail",
+        "status": "LIVE_OBSERVED",
+        "http": null,
+        "dom": {
+          "loginRoute": false,
+          "controls": 0,
+          "restriction": false,
+          "content": 5,
+          "visibleVideos": 1,
+          "playing": 1,
+          "hidden": 3,
+          "liveFiltered": 0,
+          "selectable": 22,
+          "marked": 27
+        },
+        "adapter": {
+          "running": true,
+          "generation": 2,
+          "gate": "none",
+          "restricted": false,
+          "ready": true,
+          "errors": 0,
+          "matched": 25,
+          "adMatches": 0,
+          "loginMatches": 3,
+          "promoMatches": 0,
+          "observers": 1
+        },
+        "lifecycle": {
+          "clean": true,
+          "resumed": true,
+          "visible": true,
+          "markersAfter": 22
+        },
+        "routeGenerationChanged": true,
+        "effect": "LIVE_OBSERVED"
+      },
+      {
+        "site": "rednote",
+        "surface": "search",
+        "status": "LIVE_OBSERVED",
+        "http": 200,
+        "dom": {
+          "loginRoute": false,
+          "controls": 0,
+          "restriction": false,
+          "content": 24,
+          "visibleVideos": 0,
+          "playing": 0,
+          "hidden": 0,
+          "liveFiltered": 0,
+          "selectable": 0,
+          "marked": 0
+        },
+        "adapter": {
+          "running": true,
+          "generation": 3,
+          "gate": "none",
+          "restricted": false,
+          "ready": true,
+          "errors": 0,
+          "matched": 0,
+          "adMatches": 0,
+          "loginMatches": 0,
+          "promoMatches": 0,
+          "observers": 1
+        },
+        "effect": "NOT_EXECUTED",
+        "scrolled": true,
+        "visibleAfterScroll": 24
+      },
+      {
+        "site": "douyin",
+        "surface": "feed",
+        "status": "BLOCKED",
+        "http": 200,
+        "dom": {
+          "loginRoute": false,
+          "controls": 1,
+          "restriction": false,
+          "content": 50,
+          "visibleVideos": 0,
+          "playing": 0,
+          "hidden": 0,
+          "liveFiltered": 0,
+          "selectable": 0,
+          "marked": 0
+        },
+        "adapter": {
+          "running": true,
+          "generation": 1,
+          "gate": "auth-required",
+          "restricted": true,
+          "ready": true,
+          "errors": 0,
+          "matched": 0,
+          "adMatches": 0,
+          "loginMatches": 0,
+          "promoMatches": 0,
+          "observers": 1
+        },
+        "reason": "restriction"
+      },
+      {
+        "site": "bilibili",
+        "surface": "home",
+        "status": "BLOCKED",
+        "http": null,
+        "reason": "navigation-or-sampling"
+      },
+      {
+        "site": "douyin",
+        "surface": "search",
+        "status": "BLOCKED",
+        "http": 200,
+        "dom": {
+          "loginRoute": false,
+          "controls": 0,
+          "restriction": true,
+          "content": 0,
+          "visibleVideos": 0,
+          "playing": 0,
+          "hidden": 0,
+          "liveFiltered": 0,
+          "selectable": 0,
+          "marked": 0
+        },
+        "adapter": {
+          "running": true,
+          "generation": 1,
+          "gate": "none",
+          "restricted": true,
+          "ready": false,
+          "errors": 0,
+          "matched": 0,
+          "adMatches": 0,
+          "loginMatches": 0,
+          "promoMatches": 0,
+          "observers": 1
+        },
+        "reason": "restriction"
+      },
+      {
+        "site": "bilibili",
+        "surface": "feed",
+        "status": "BLOCKED",
+        "http": null,
+        "reason": "navigation-or-sampling"
+      },
+      {
+        "site": "bilibili",
+        "surface": "search",
+        "status": "LIVE_OBSERVED",
+        "http": 200,
+        "dom": {
+          "loginRoute": false,
+          "controls": 0,
+          "restriction": false,
+          "content": 26,
+          "visibleVideos": 0,
+          "playing": 0,
+          "hidden": 5,
+          "liveFiltered": 1,
+          "selectable": 0,
+          "marked": 7
+        },
+        "adapter": {
+          "running": true,
+          "generation": 1,
+          "gate": "none",
+          "restricted": false,
+          "ready": true,
+          "errors": 0,
+          "matched": 5,
+          "adMatches": 3,
+          "loginMatches": 1,
+          "promoMatches": 0,
+          "observers": 1
+        },
+        "effect": "LIVE_OBSERVED",
+        "lifecycle": {
+          "clean": true,
+          "resumed": true,
+          "visible": true,
+          "markersAfter": 7
+        },
+        "scrolled": false,
+        "visibleAfterScroll": 26
+      },
+      {
+        "site": "douyin",
+        "surface": "detail",
+        "status": "BLOCKED",
+        "http": 200,
+        "dom": {
+          "loginRoute": false,
+          "controls": 1,
+          "restriction": false,
+          "content": 2,
+          "visibleVideos": 2,
+          "playing": 0,
+          "hidden": 0,
+          "liveFiltered": 0,
+          "selectable": 0,
+          "marked": 0
+        },
+        "adapter": {
+          "running": true,
+          "generation": 1,
+          "gate": "auth-required",
+          "restricted": true,
+          "ready": true,
+          "errors": 0,
+          "matched": 0,
+          "adMatches": 0,
+          "loginMatches": 0,
+          "promoMatches": 0,
+          "observers": 1
+        },
+        "reason": "restriction"
+      },
+      {
+        "site": "bilibili",
+        "surface": "detail",
+        "status": "LIVE_OBSERVED",
+        "http": 200,
+        "dom": {
+          "loginRoute": false,
+          "controls": 0,
+          "restriction": false,
+          "content": 1,
+          "visibleVideos": 1,
+          "playing": 0,
+          "hidden": 7,
+          "liveFiltered": 0,
+          "selectable": 1,
+          "marked": 8
+        },
+        "adapter": {
+          "running": true,
+          "generation": 1,
+          "gate": "none",
+          "restricted": false,
+          "ready": true,
+          "errors": 0,
+          "matched": 8,
+          "adMatches": 7,
+          "loginMatches": 0,
+          "promoMatches": 0,
+          "observers": 1
+        },
+        "effect": "LIVE_OBSERVED",
+        "playback": {
+          "status": "BLOCKED",
+          "changed": false
+        },
+        "scrolled": true,
+        "visibleAfterScroll": 1
+      },
+      {
+        "site": "weibo",
+        "surface": "home",
+        "status": "BLOCKED",
+        "http": 200,
+        "dom": {
+          "loginRoute": true,
+          "controls": 0,
+          "restriction": false,
+          "content": 6,
+          "visibleVideos": 1,
+          "playing": 1,
+          "hidden": 0,
+          "liveFiltered": 0,
+          "selectable": 0,
+          "marked": 1
+        },
+        "adapter": {
+          "running": true,
+          "generation": 2,
+          "gate": "auth-required",
+          "restricted": true,
+          "ready": false,
+          "errors": 0,
+          "matched": 0,
+          "adMatches": 0,
+          "loginMatches": 0,
+          "promoMatches": 0,
+          "observers": 1
+        },
+        "reason": "restriction"
+      },
+      {
+        "site": "weibo",
+        "surface": "feed",
+        "status": "BLOCKED",
+        "http": 200,
+        "dom": {
+          "loginRoute": true,
+          "controls": 0,
+          "restriction": false,
+          "content": 6,
+          "visibleVideos": 1,
+          "playing": 1,
+          "hidden": 0,
+          "liveFiltered": 0,
+          "selectable": 0,
+          "marked": 1
+        },
+        "adapter": {
+          "running": true,
+          "generation": 2,
+          "gate": "auth-required",
+          "restricted": true,
+          "ready": false,
+          "errors": 0,
+          "matched": 0,
+          "adMatches": 0,
+          "loginMatches": 0,
+          "promoMatches": 0,
+          "observers": 1
+        },
+        "reason": "restriction"
+      },
+      {
+        "site": "weibo",
+        "surface": "detail",
+        "status": "BLOCKED",
+        "http": null,
+        "reason": "feed-blocked"
+      },
+      {
+        "site": "weibo",
+        "surface": "search",
+        "status": "BLOCKED",
+        "http": 200,
+        "reason": "origin-changed"
+      }
+    ]
+  },
+  "recheck": {
+    "measuredAt": "2026-12-12T08:41:39.947Z",
+    "manifest": "0.5.0-alpha.2",
+    "contentScriptSha256": "006021b4d4cd1d5e39c1a9e2a400156976d1219483608c7252df2151f826df29",
+    "browser": "159.0.8154.6",
+    "samples": [
+      {
+        "site": "rednote",
+        "surface": "search",
+        "status": "BLOCKED",
+        "http": 200,
+        "dom": {
+          "loginRoute": false,
+          "controls": 0,
+          "restriction": false,
+          "content": 0,
+          "visibleVideos": 0,
+          "playing": 0,
+          "hidden": 3,
+          "liveFiltered": 0,
+          "selectable": 0,
+          "marked": 5
+        },
+        "adapter": {
+          "running": true,
+          "generation": 2,
+          "gate": "none",
+          "restricted": false,
+          "ready": false,
+          "errors": 0,
+          "matched": 3,
+          "adMatches": 0,
+          "loginMatches": 3,
+          "promoMatches": 0,
+          "observers": 1
+        },
+        "reason": "target-not-visible"
+      },
+      {
+        "site": "bilibili",
+        "surface": "home",
+        "status": "LIVE_OBSERVED",
+        "http": 200,
+        "dom": {
+          "loginRoute": false,
+          "controls": 0,
+          "restriction": false,
+          "content": 32,
+          "visibleVideos": 0,
+          "playing": 0,
+          "hidden": 4,
+          "liveFiltered": 0,
+          "selectable": 0,
+          "marked": 6
+        },
+        "adapter": {
+          "running": true,
+          "generation": 1,
+          "gate": "none",
+          "restricted": false,
+          "ready": true,
+          "errors": 0,
+          "matched": 4,
+          "adMatches": 3,
+          "loginMatches": 1,
+          "promoMatches": 0,
+          "observers": 1
+        },
+        "effect": "LIVE_OBSERVED",
+        "lifecycle": {
+          "clean": true,
+          "resumed": true,
+          "visible": true,
+          "markersAfter": 6
+        },
+        "scrolled": false,
+        "visibleAfterScroll": 32
+      },
+      {
+        "site": "bilibili",
+        "surface": "feed",
+        "status": "LIVE_OBSERVED",
+        "http": 200,
+        "dom": {
+          "loginRoute": false,
+          "controls": 0,
+          "restriction": false,
+          "content": 3,
+          "visibleVideos": 0,
+          "playing": 0,
+          "hidden": 1,
+          "liveFiltered": 0,
+          "selectable": 0,
+          "marked": 3
+        },
+        "adapter": {
+          "running": true,
+          "generation": 1,
+          "gate": "none",
+          "restricted": false,
+          "ready": true,
+          "errors": 0,
+          "matched": 1,
+          "adMatches": 0,
+          "loginMatches": 1,
+          "promoMatches": 0,
+          "observers": 1
+        },
+        "effect": "LIVE_OBSERVED",
+        "scrolled": true,
+        "visibleAfterScroll": 6
+      }
+    ]
+  }
+}

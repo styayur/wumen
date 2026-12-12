@@ -75,6 +75,7 @@ export function classifyGate(input: ClassifyGateInput): GateObservation {
     evidence,
     userInitiated: input.userInitiated,
     loginFormUsable: input.loginFormUsable,
+    blockingLogin: hasGroup(input.matched, 'blocking-login'),
     observedAt: nowStamp(),
   });
 
@@ -106,6 +107,9 @@ export function classifyGate(input: ClassifyGateInput): GateObservation {
   if (geo) {
     return build('geo-restriction', elevate(geo, evidence));
   }
+
+  const blockingLogin = groupConfidence(input.matched, 'blocking-login');
+  if (blockingLogin) return build('auth-required', blockingLogin);
 
   const login = groupConfidence(input.matched, 'login');
   if (login) {

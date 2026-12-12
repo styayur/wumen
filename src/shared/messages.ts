@@ -3,6 +3,7 @@ import type { AdapterDiagnostics, SiteId } from './types';
 export type RuntimeMessage =
   | { type: 'wumen:ping' }
   | { type: 'wumen:dispose' }
+  | { type: 'wumen:pause'; siteId: SiteId }
   | { type: 'wumen:refresh' }
   | { type: 'wumen:get-diagnostics' }
   | { type: 'wumen:enable-site'; siteId: SiteId; tabId: number }

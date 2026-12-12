@@ -23,7 +23,11 @@ function isActivatable(element: Element): element is HTMLElement {
  * Never removes the container, never touches captcha / risk / paywall UI and
  * never presses a login trigger.
  */
-export function attemptSoftClose(doc: Document, profile: GateProfile): SoftCloseOutcome {
+export function attemptSoftClose(
+  doc: Document,
+  profile: GateProfile,
+  protect?: (element: Element) => boolean,
+): SoftCloseOutcome {
   const containers = new Set<Element>();
   for (const selector of profile.loginContainers) {
     let found: Element[] = [];
@@ -38,7 +42,7 @@ export function attemptSoftClose(doc: Document, profile: GateProfile): SoftClose
   }
 
   for (const container of containers) {
-    if (!isElementRendered(container)) {
+    if (protect?.(container) || !isElementRendered(container)) {
       continue;
     }
     for (const selector of profile.softGateCloseSelectors) {

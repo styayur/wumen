@@ -12,7 +12,7 @@ import path from 'node:path';
 
 const EXTENSION_PATH = fileURLToPath(new URL('../../.output/chrome-mv3', import.meta.url));
 const FIXTURES = fileURLToPath(new URL('../fixtures', import.meta.url));
-const SCREENSHOTS = fileURLToPath(new URL('../../docs/testing/screenshots', import.meta.url));
+const SCREENSHOTS = fileURLToPath(new URL('../../.cache/alpha2-screenshots', import.meta.url));
 
 const STORAGE_KEY = 'wumen.settings.v2';
 const LEGACY_STORAGE_KEY = 'wumen.settings.v1';
@@ -81,6 +81,7 @@ interface DiagnosticsShape {
   ok?: boolean;
   diagnostics?: {
     siteId: string;
+    player?: { enabled: boolean; danmaku: string; immersive: string };
     running: boolean;
     observerActive: boolean;
     applyCount: number;
@@ -1034,8 +1035,19 @@ test('douyin jingxuan: clear screen on, danmaku off, logged-out input hidden, us
   // A deliberate user change is not fought by the enhancement.
   await page.locator('#danmaku').click();
   await expect(page.locator('#danmaku')).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('button', { name: '清屏' }).click();
+  await expect(page.locator('#immersive')).toHaveAttribute('aria-checked', 'false');
+
+  // Only trusted player choices survive a committed SPA route and control replacement.
+  await page.evaluate(() => {
+    (window as unknown as { __loadNextVideo(id: string): void }).__loadNextVideo(
+      '7710845137894610000',
+    );
+  });
+  await expect(page).toHaveURL(/modal_id=7710845137894610000$/);
   await page.waitForTimeout(900);
   await expect(page.locator('#danmaku')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('#immersive')).toHaveAttribute('aria-checked', 'false');
 
   await page.screenshot({ path: path.join(SCREENSHOTS, 'automated-douyin-player.png') });
   await page.close();
@@ -1253,7 +1265,12 @@ test('popup: minimal UI without footer, real status, and a nine-section info cen
     '更新记录',
   ]);
 
-  await expect(info.locator('.row-value').filter({ hasText: '0.4.0' }).first()).toBeVisible();
+  await expect(
+    info
+      .locator('.row-value')
+      .filter({ hasText: /^0\.4\.0$/ })
+      .first(),
+  ).toBeVisible();
 
   await page.locator('.info details').evaluateAll((details) => {
     for (const detail of details) {
@@ -1261,8 +1278,15 @@ test('popup: minimal UI without footer, real status, and a nine-section info cen
     }
   });
   await expect(info.getByText('AGPL-3.0-only', { exact: true })).toBeVisible();
-  await expect(info.locator('.row-value').filter({ hasText: '0.4.0' }).first()).toBeVisible();
-  await expect(info).toContainText('v0.4.0-rc.1');
+  await expect(
+    info
+      .locator('.row-value')
+      .filter({ hasText: /^0\.5\.0-alpha\.2$/ })
+      .first(),
+  ).toBeVisible();
+  await expect(info).toContainText('v0.5.0-alpha.2');
+  await expect(info).toContainText('v0.5.0-alpha.1');
+  await expect(info).toContainText('v0.4.0-rc.2');
   await expect(info).toContainText('网站访问权限');
   await expect(page.getByRole('button', { name: '撤销当前网站权限' })).toHaveCount(0);
 
@@ -1334,4 +1358,96 @@ test('popup distinguishes permission, pause, adapter and unsupported states', as
   await expect(unsupported.locator('.site-name')).toHaveText('当前网站暂不支持');
   await expect(unsupported.locator('button.switch')).toHaveCount(0);
   await unsupported.close();
+});
+
+test('Douyin xg-icon uses the active player, checks real state and reverses only owned changes', async () => {
+  const page = await context.newPage();
+  await page.goto(DOUYIN_PLAYER_URL);
+  await page.evaluate(() => {
+    document.body.innerHTML =
+      '<div id="login-full-panel-test"><div style="width:200px;height:200px">登录</div></div><main></main>';
+    const mount = (active: boolean) => {
+      const root = document.createElement('div');
+      root.dataset.e2e = active ? 'feed-active-video' : 'feed-video';
+      root.innerHTML = `<div class="xgplayer"><video controls></video>
+        <xg-icon class="xgplayer-immersive-switch-setting"><button aria-checked="true" class="xg-switch">清屏</button></xg-icon>
+        <div class="danmakuContainer" data-e2e="danmaku-container"><div><div><span tabindex="0" data-popupid="tip" aria-describedby="tip"><span role="img" style="display:block;width:32px;height:32px"><svg width="22" height="22"><path fill="#FE2C55"></path><rect x="18"></rect></svg></span></span></div></div></div>
+        <aside data-e2e="video-player-digg">点赞</aside></div>`;
+      const player = root.querySelector('.xgplayer')!;
+      const button = root.querySelector('button')!;
+      button.onclick = () => {
+        player.classList.toggle('immersive-player-switch-on');
+        button.classList.toggle('xg-switch-checked');
+      };
+      root.querySelector('[role=img]')!.addEventListener('click', () => {
+        const rect = root.querySelector('rect')!;
+        const on = rect.getAttribute('x') === '18';
+        rect.setAttribute('x', on ? '15.691' : '18');
+        root.querySelector('path')!.setAttribute('fill', on ? '#A1A1A1' : '#FE2C55');
+      });
+      document.querySelector('main')!.append(root);
+    };
+    mount(false);
+    mount(true);
+  });
+  const active = page.locator('[data-e2e=feed-active-video]');
+  const inactive = page.locator('[data-e2e=feed-video]');
+  const button = active.locator('button');
+  const dot = active.locator('rect');
+  await expect
+    .poll(async () => (await readDiagnosticsFor(DOUYIN_PLAYER_URL))?.diagnostics?.status)
+    .toBe('restricted');
+  await expect(button).toHaveClass('xg-switch');
+  await expect(dot).toHaveAttribute('x', '18');
+  await page.locator('#login-full-panel-test').evaluate((el) => el.remove());
+  await expect(button).toHaveClass(/xg-switch-checked/);
+  await expect(dot).toHaveAttribute('x', '15.691');
+  await expect(inactive.locator('button')).toHaveClass('xg-switch');
+  await expect(inactive.locator('rect')).toHaveAttribute('x', '18');
+  await expect(active.locator('aside')).toBeVisible();
+  await expect(button).toHaveAttribute('aria-checked', 'true');
+  await expect
+    .poll(async () => (await readDiagnosticsFor(DOUYIN_PLAYER_URL))?.diagnostics?.player)
+    .toMatchObject({ immersive: 'applied', danmaku: 'applied' });
+  await setSiteEnabled('douyin', false);
+  await expect(button).toHaveClass('xg-switch');
+  await expect(dot).toHaveAttribute('x', '18');
+  await setSiteEnabled('douyin', true);
+  await expect(button).toHaveClass(/xg-switch-checked/);
+  await expect(dot).toHaveAttribute('x', '15.691');
+  await button.click();
+  await active.locator('[role=img]').click();
+  await expect
+    .poll(async () => (await readDiagnosticsFor(DOUYIN_PLAYER_URL))?.diagnostics?.player)
+    .toMatchObject({ immersive: 'user', danmaku: 'user' });
+  await page.evaluate(() => history.pushState({}, '', '/jingxuan?modal_id=444'));
+  await page.waitForTimeout(500);
+  await expect(button).toHaveClass('xg-switch');
+  await expect(dot).toHaveAttribute('x', '18');
+  await page.close();
+});
+
+test('Popup separates adapter response from verified player changes', async () => {
+  for (const [danmaku, hint] of [
+    ['unconfirmed', '播放器偏好未完全确认'],
+    ['applied', '播放器偏好已确认'],
+  ] as const) {
+    const popup = await openPopup({
+      url: DOUYIN_PLAYER_URL,
+      diagnostics: {
+        ...RUNNING_DIAGNOSTICS,
+        siteId: 'douyin',
+        player: { enabled: true, immersive: 'matched', danmaku },
+        corePerformance: { gateAllowed: true, pageState: 'ready' },
+      },
+    });
+    await expect(popup.locator('.hint')).toHaveText(hint);
+    await popup.locator('.info-button').click();
+    await expect(popup.locator('.info')).toContainText('内容脚本响应');
+    await expect(popup.locator('.info')).toContainText(danmaku === 'applied' ? '已应用' : '未确认');
+    await popup.close();
+  }
+  const outside = await openPopup({ url: 'https://live.douyin.com/' });
+  await expect(outside.locator('button.switch')).toHaveCount(0);
+  await outside.close();
 });

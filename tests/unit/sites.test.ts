@@ -30,6 +30,18 @@ describe('site registry', () => {
     expect(getSiteByHostname('x.www.xiaohongshu.com')?.id).toBe('xiaohongshu');
   });
 
+  it('keeps unsupported subdomains and protocols outside the injection surface', () => {
+    for (const url of [
+      'https://api.zhihu.com/',
+      'https://live.douyin.com/',
+      'http://www.rednote.com/',
+      'https://www.weibo.com/',
+    ])
+      expect(matchSiteUrl(url)).toBeNull();
+    for (const pattern of SITE_MATCH_PATTERNS)
+      expect(matchSiteUrl(pattern.replace('*://', 'https://').slice(0, -1))).not.toBeNull();
+  });
+
   it('rejects lookalike hosts', () => {
     expect(getSiteByHostname('notzhihu.com')).toBeNull();
     expect(getSiteByHostname('zhihu.com.example.com')).toBeNull();

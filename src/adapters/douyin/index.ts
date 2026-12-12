@@ -68,7 +68,8 @@ export const DOUYIN_RULES: readonly Rule[] = Object.freeze([
     platform: 'douyin',
     feature: 'ads',
     description: '隐藏视频侧栏的第三方广告 iframe',
-    selector: '#videoSideBar iframe',
+    selector:
+      '#videoSideBar iframe[title="广告"], #videoSideBar iframe[title="Advertisement"], #videoSideBar iframe[id^="ad-"], #videoSideBar iframe[data-e2e="ad"]',
     action: 'hide',
     confidence: 'medium',
     priority: 68,
@@ -76,7 +77,7 @@ export const DOUYIN_RULES: readonly Rule[] = Object.freeze([
     guard: { maxMatches: 4, protect: PLAYER_SAFE },
     source: EASYLIST,
     version: '0.4.0',
-    sideEffects: '仅处理侧栏 iframe，不触碰播放器与视频信息。',
+    sideEffects: '仅隐藏带广告标识的侧栏 iframe，不读取子页面。',
   },
   {
     id: 'douyin-video-app-overlay',

@@ -1,3 +1,5 @@
+import { DOUYIN_PLAYBACK_VIDEO } from '@/core/page-context';
+import type { GateProbes } from '@/core/gate-intelligence/probes';
 import {
   combineProbes,
   nowStamp,
@@ -46,7 +48,7 @@ function emptyOnLoginRoute(label: string): ContentProbeResult {
 
 function probeFor(
   detect: (url: URL) => string,
-  inspect: (doc: Document, pageType: string) => ContentProbeResult,
+  inspect: (doc: Document, pageType: string, probes?: GateProbes) => ContentProbeResult,
 ): ContentProbe {
   return {
     detectPageType(_doc: Document, url: string): string {
@@ -56,8 +58,13 @@ function probeFor(
         return 'other';
       }
     },
-    inspect(doc: Document, _url: string, pageType: string): ContentProbeResult {
-      return inspect(doc, pageType);
+    inspect(
+      doc: Document,
+      _url: string,
+      pageType: string,
+      probes?: GateProbes,
+    ): ContentProbeResult {
+      return inspect(doc, pageType, probes);
     },
   };
 }
@@ -123,6 +130,7 @@ const ZHIHU_GATE: GateProfile = {
       if (/^\/(signin|login)(\/|$)/i.test(path)) {
         return 'login';
       }
+      if (path === '/hot' || path === '/follow') return 'feed';
       if (/^\/p\//.test(path) || /^\/question\//.test(path)) {
         return 'article';
       }
@@ -134,7 +142,7 @@ const ZHIHU_GATE: GateProfile = {
       }
       return 'other';
     },
-    (doc, pageType) => {
+    (doc, pageType, probes) => {
       switch (pageType) {
         case 'login':
           return emptyOnLoginRoute('zhihu');
@@ -144,11 +152,13 @@ const ZHIHU_GATE: GateProfile = {
               doc,
               { selectors: ['.RichText', '.Post-RichText', 'article'], minLength: 80 },
               'zhihu-article',
+              probes,
             ),
             probeImages(
               doc,
               { selectors: ['.RichText img', '.Post-RichText img'], minLoaded: 1 },
               'zhihu-article',
+              probes,
             ),
           ]);
         case 'feed':
@@ -156,11 +166,12 @@ const ZHIHU_GATE: GateProfile = {
             probeCards(
               doc,
               {
-                selectors: ['.TopstoryItem', '.SearchResult-Card', '.Card'],
+                selectors: ['.TopstoryItem', '.SearchResult-Card', '.Card', '.HotItem'],
                 minText: 20,
                 minCards: 2,
               },
               'zhihu-feed',
+              probes,
             ),
           ]);
         default:
@@ -225,12 +236,12 @@ const XIAOHONGSHU_GATE: GateProfile = {
       if (/^\/user\/profile/.test(path) || /^\/user\//.test(path)) {
         return 'profile';
       }
-      if (/^\/explore\/?$/.test(path) || path === '/') {
+      if (/^\/(?:explore|search_result)\/?$/.test(path) || path === '/') {
         return 'feed';
       }
       return 'other';
     },
-    (doc, pageType) => {
+    (doc, pageType, probes) => {
       switch (pageType) {
         case 'login':
           return emptyOnLoginRoute('xiaohongshu');
@@ -248,6 +259,7 @@ const XIAOHONGSHU_GATE: GateProfile = {
                 minLength: 20,
               },
               'xhs-note',
+              probes,
             ),
             probeImages(
               doc,
@@ -256,6 +268,7 @@ const XIAOHONGSHU_GATE: GateProfile = {
                 minLoaded: 1,
               },
               'xhs-note',
+              probes,
             ),
           ]);
         case 'feed':
@@ -269,6 +282,7 @@ const XIAOHONGSHU_GATE: GateProfile = {
                 minCards: 2,
               },
               'xhs-feed',
+              probes,
             ),
           ]);
         default:
@@ -347,12 +361,12 @@ const REDNOTE_GATE: GateProfile = {
       if (/^\/user\//.test(path)) {
         return 'profile';
       }
-      if (/^\/explore\/?$/.test(path) || path === '/') {
+      if (/^\/(?:explore|search_result)\/?$/.test(path) || path === '/') {
         return 'feed';
       }
       return 'other';
     },
-    (doc, pageType) => {
+    (doc, pageType, probes) => {
       switch (pageType) {
         case 'login':
           return emptyOnLoginRoute('rednote');
@@ -362,6 +376,7 @@ const REDNOTE_GATE: GateProfile = {
               doc,
               { selectors: ['.note-content', '.note-text', '.note-detail .desc'], minLength: 20 },
               'rednote-note',
+              probes,
             ),
             probeImages(
               doc,
@@ -370,6 +385,7 @@ const REDNOTE_GATE: GateProfile = {
                 minLoaded: 1,
               },
               'rednote-note',
+              probes,
             ),
           ]);
         case 'feed':
@@ -383,6 +399,7 @@ const REDNOTE_GATE: GateProfile = {
                 minCards: 2,
               },
               'rednote-feed',
+              probes,
             ),
           ]);
         default:
@@ -394,6 +411,9 @@ const REDNOTE_GATE: GateProfile = {
 
 const DOUYIN_GATE: GateProfile = {
   siteId: 'douyin',
+  // Keep empty portal mounts inert after dismissal. A blocking child takes
+  // precedence over any nested dialog classified as a soft login.
+  blockingLoginSignals: [signal('full-login-panel', 'high', '[id^="login-full-panel-"] > *')],
   loginSignals: [
     signal('login-panel', 'high', '#login-panel', '[class*="login-panel"]'),
     signal('login-mask', 'low', '.login-mask'),
@@ -423,9 +443,9 @@ const DOUYIN_GATE: GateProfile = {
       if (/^\/video\//.test(path)) {
         return 'video';
       }
-      if (/^\/jingxuan/.test(path)) {
-        // Picked feed opens a modal player over the feed route.
-        return 'feed';
+      if (/^\/search(?:\/|$)/.test(path)) return 'search';
+      if (/^\/(?:jingxuan|recommend|follow)\/?$/.test(path)) {
+        return /^\d+$/.test(url.searchParams.get('modal_id') ?? '') ? 'video' : 'feed';
       }
       if (/^\/user\//.test(path)) {
         return 'profile';
@@ -435,10 +455,26 @@ const DOUYIN_GATE: GateProfile = {
       }
       return 'other';
     },
-    (doc, pageType) => {
+    (doc, pageType, probes) => {
       switch (pageType) {
         case 'login':
           return emptyOnLoginRoute('douyin');
+        case 'search':
+          return combineProbes([
+            probeCards(
+              doc,
+              {
+                selectors: [
+                  '[data-e2e="search-result"] [data-e2e="search-card-video"]',
+                  '[data-e2e="search-card-video"]',
+                ],
+                minText: 4,
+                minCards: 2,
+              },
+              'douyin-search',
+              probes,
+            ),
+          ]);
         case 'video':
         case 'feed':
         case 'profile':
@@ -446,14 +482,16 @@ const DOUYIN_GATE: GateProfile = {
             probeVideo(
               doc,
               {
-                selectors: ['#sliderVideo video', '[data-e2e="feed-active-video"] video', 'video'],
+                selectors: [DOUYIN_PLAYBACK_VIDEO],
               },
               'douyin-video',
+              probes,
             ),
             probeText(
               doc,
               { selectors: ['[data-e2e="video-desc"]', '.video-info-detail'], minLength: 10 },
               'douyin-video',
+              probes,
             ),
           ]);
         default:
@@ -499,6 +537,8 @@ const BILIBILI_GATE: GateProfile = {
       if (/^\/search/.test(path)) {
         return 'feed';
       }
+      if (url.hostname === 'search.bilibili.com') return 'search';
+      if (url.hostname === 't.bilibili.com') return 'feed';
       if (/^\/space\//.test(path)) {
         return 'profile';
       }
@@ -507,30 +547,51 @@ const BILIBILI_GATE: GateProfile = {
       }
       return 'other';
     },
-    (doc, pageType) => {
+    (doc, pageType, probes) => {
       switch (pageType) {
         case 'login':
           return emptyOnLoginRoute('bilibili');
+        case 'search':
+          return combineProbes([
+            probeCards(
+              doc,
+              {
+                selectors: ['.bili-video-card', '.b-video-card', '.video-item'],
+                minText: 4,
+                minCards: 2,
+              },
+              'bilibili-search',
+              probes,
+            ),
+          ]);
         case 'video':
           return combineProbes([
             probeVideo(
               doc,
               { selectors: ['#bilibili-player video', '.bpx-player-container video', 'video'] },
               'bilibili-video',
+              probes,
             ),
             probeText(
               doc,
               { selectors: ['h1.video-title', '.video-title'], minLength: 4 },
               'bilibili-video',
+              probes,
             ),
           ]);
         case 'article':
           return combineProbes([
-            probeText(doc, { selectors: ['.article-content'], minLength: 60 }, 'bilibili-article'),
+            probeText(
+              doc,
+              { selectors: ['.article-content'], minLength: 60 },
+              'bilibili-article',
+              probes,
+            ),
             probeImages(
               doc,
               { selectors: ['.article-content img'], minLoaded: 1 },
               'bilibili-article',
+              probes,
             ),
           ]);
         case 'feed':
@@ -539,11 +600,17 @@ const BILIBILI_GATE: GateProfile = {
             probeCards(
               doc,
               {
-                selectors: ['.bili-video-card', '.bili-video-card__wrap', '.video-card'],
+                selectors: [
+                  '.bili-video-card',
+                  '.bili-video-card__wrap',
+                  '.video-card',
+                  '.bili-dyn-item',
+                ],
                 minText: 4,
                 minCards: 3,
               },
               'bilibili-feed',
+              probes,
             ),
           ]);
         default:
@@ -580,6 +647,7 @@ const WEIBO_GATE: GateProfile = {
       if (/^\/(login|newlogin|signup)(\/|$)/i.test(path)) {
         return 'login';
       }
+      if (url.hostname === 's.weibo.com' || path === '/hot') return 'feed';
       if (/^\/detail\//.test(path) || /^\/\d+\//.test(path)) {
         return 'post';
       }
@@ -594,7 +662,7 @@ const WEIBO_GATE: GateProfile = {
       }
       return 'other';
     },
-    (doc, pageType) => {
+    (doc, pageType, probes) => {
       switch (pageType) {
         case 'login':
           return emptyOnLoginRoute('weibo');
@@ -604,11 +672,13 @@ const WEIBO_GATE: GateProfile = {
               doc,
               { selectors: ['.WB_text', '.detail_wbtext'], minLength: 20 },
               'weibo-post',
+              probes,
             ),
             probeImages(
               doc,
               { selectors: ['.WB_media_wrap img', '.woo-picture-img'], minLoaded: 1 },
               'weibo-post',
+              probes,
             ),
           ]);
         case 'feed':
@@ -622,6 +692,7 @@ const WEIBO_GATE: GateProfile = {
                 minCards: 2,
               },
               'weibo-feed',
+              probes,
             ),
           ]);
         default:
