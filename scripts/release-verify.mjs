@@ -145,7 +145,7 @@ function extractZip(zip, destination) {
       [
         '-NoProfile',
         '-Command',
-        `Expand-Archive -LiteralPath '${windowsZip}' -DestinationPath '${windowsDest}' -Force`,
+        `$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::ExtractToDirectory('${windowsZip}', '${windowsDest}')`,
       ],
       { stdio: 'pipe' },
     );
