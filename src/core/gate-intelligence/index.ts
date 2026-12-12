@@ -1,4 +1,5 @@
-import type { FeatureFlags } from '@/shared/types';
+import type { PageContext } from '@/core/page-context';
+import type { FeatureFlags, FeatureId } from '@/shared/types';
 import { isElementRendered, nowStamp } from './content-verifier';
 import { collectGateEvidence, type GateEvidenceCollection } from './evidence-collector';
 import { classifyGate } from './gate-classifier';
@@ -31,6 +32,9 @@ export interface GateControllerOptions {
   features: FeatureFlags;
   isUserInitiated?: () => boolean;
   language?: string;
+  schedule?: (callback: () => void, delayMs: number) => () => void;
+  getContext?: () => PageContext;
+  write?: <T>(callback: () => T) => T;
 }
 
 let INSTANCE_SEQ = 0;
@@ -129,7 +133,10 @@ export class GateController {
   private features: FeatureFlags;
   private readonly state = new GateStateMachine();
   private readonly view: RestrictedView;
-  private timer: ReturnType<typeof setTimeout> | null = null;
+  private cancelEvaluation: (() => void) | null = null;
+  private readonly schedule: NonNullable<GateControllerOptions['schedule']>;
+  private readonly getContext: GateControllerOptions['getContext'];
+  private readonly write: NonNullable<GateControllerOptions['write']>;
   private nextEvaluationAt = 0;
   private running = false;
   private disposed = false;
@@ -151,6 +158,8 @@ export class GateController {
   private readonly markedLogin = new Set<Element>();
   private readonly releasedScrollClasses = new Set<string>();
   private baseline: GateEvidenceCollection | null = null;
+  private protectedSurfaces: readonly Element[] = [];
+  private restrictedRoute = false;
 
   constructor(options: GateControllerOptions) {
     this.doc = options.document;
@@ -158,6 +167,14 @@ export class GateController {
     this.getUrl = options.getUrl;
     this.features = options.features;
     this.isUserInitiated = options.isUserInitiated ?? (() => false);
+    this.getContext = options.getContext;
+    this.write = options.write ?? ((callback) => callback());
+    this.schedule =
+      options.schedule ??
+      ((callback, delay) => {
+        const timer = setTimeout(callback, delay);
+        return () => clearTimeout(timer);
+      });
     INSTANCE_SEQ += 1;
     this.instanceId = `g${INSTANCE_SEQ}`;
     this.view = new RestrictedView(this.doc, this.instanceId, options.language);
@@ -169,6 +186,7 @@ export class GateController {
     }
     this.running = true;
     this.state.move('observing');
+    if (this.getContext) this.currentUrl = this.getUrl();
     this.settleUntil = nowStamp() + INITIAL_SETTLE_MS;
     this.requestEvaluation(INITIAL_SETTLE_MS + 20);
   }
@@ -199,16 +217,12 @@ export class GateController {
     // not be able to postpone every evaluation forever; requests arriving
     // later than an already scheduled pass are coalesced into it.
     const due = nowStamp() + delayMs;
-    if (this.timer !== null && this.nextEvaluationAt <= due) {
-      return;
-    }
-    if (this.timer !== null) {
-      clearTimeout(this.timer);
-    }
+    if (this.cancelEvaluation && this.nextEvaluationAt <= due) return;
+    this.cancelEvaluation?.();
     this.nextEvaluationAt = due;
     const wait = Math.max(0, due - nowStamp());
-    this.timer = setTimeout(() => {
-      this.timer = null;
+    this.cancelEvaluation = this.schedule(() => {
+      this.cancelEvaluation = null;
       this.nextEvaluationAt = 0;
       this.evaluateNow(false);
     }, wait);
@@ -247,7 +261,9 @@ export class GateController {
       this.state.move('observing');
     }
     this.state.move('deciding');
-    const pageType = this.profile.contentProbe.detectPageType(this.doc, url);
+    const context = this.getContext?.();
+    const profileType = this.profile.contentProbe.detectPageType(this.doc, url);
+    const pageType = context?.pageType === 'login' ? 'login' : profileType;
     const probe = this.profile.contentProbe.inspect(this.doc, url, pageType);
     const liveCollection = collectGateEvidence(this.doc, url, this.profile);
     const collected = this.baseline ? mergeBaseline(liveCollection, this.baseline) : liveCollection;
@@ -269,7 +285,31 @@ export class GateController {
     this.probeContent = probe.availability;
     this.observation = observation;
     this.decision = decision;
+    this.restrictedRoute = collected.routeMatched;
+    this.protectedSurfaces = [
+      ...(collected.hits.captcha ?? []),
+      ...(collected.hits.risk ?? []),
+      ...(collected.hits.paywall ?? []),
+      ...(collected.hits.geo ?? []),
+    ];
+    if (this.getContext && decision.action === 'show-restricted' && now < this.settleUntil) {
+      this.requestEvaluation(this.settleUntil - now + 10);
+      return;
+    }
     this.applyDecision(observation, decision, collected);
+  }
+
+  allowsFeature(feature: FeatureId): boolean {
+    if (feature !== 'login-wall' && feature !== 'app-prompt' && feature !== 'player') return true;
+    if (this.isUserInitiated() || this.observation?.pageType === 'login') return false;
+    if (this.restrictedRoute || this.observation?.gateType === 'auth-required') return false;
+    return feature !== 'player' || this.protectedSurfaces.length === 0;
+  }
+
+  protects(element: Element): boolean {
+    return this.protectedSurfaces.some(
+      (surface) => surface.isConnected && (element.contains(surface) || surface.contains(element)),
+    );
   }
 
   getDiagnostics(): GateDiagnostics {
@@ -306,14 +346,13 @@ export class GateController {
     }
     this.disposed = true;
     this.running = false;
-    if (this.timer !== null) {
-      clearTimeout(this.timer);
-      this.timer = null;
-    }
+    this.cancelEvaluation?.();
+    this.cancelEvaluation = null;
     this.nextEvaluationAt = 0;
     this.clearPromos();
     this.clearLoginSurfaces();
     this.baseline = null;
+    this.protectedSurfaces = [];
     this.view.dispose();
     this.state.reset();
   }
@@ -323,12 +362,11 @@ export class GateController {
     decision: GatePolicyDecision,
     collected: GateEvidenceCollection,
   ): void {
-    if (decision.action !== 'hide-app-promo') {
-      this.hidePromos([]);
-    }
+    if (decision.action !== 'hide-app-promo') this.write(() => this.hidePromos([]));
+    if (observation.userInitiated) this.write(() => this.clearLoginSurfaces());
     switch (decision.action) {
       case 'hide-app-promo':
-        this.hidePromos(collected.hits['app-promo'] ?? []);
+        this.write(() => this.hidePromos(collected.hits['app-promo'] ?? []));
         this.maybeHideView(observation);
         return;
 
@@ -339,7 +377,7 @@ export class GateController {
 
       case 'show-restricted': {
         const key: RestrictedMessageKey = decision.messageKey ?? 'restricted.guest';
-        this.view.show(key);
+        this.write(() => this.view.show(key));
         this.shownGateType = observation.gateType;
         this.shownOnce = true;
         this.emptyUnknownStreak = 0;
@@ -359,7 +397,7 @@ export class GateController {
       return;
     }
     const outcome = attemptSoftClose(this.doc, this.profile);
-    const dismissed = outcome.attempted ? false : this.hideLoginSurfaces();
+    const dismissed = outcome.attempted ? false : this.write(() => this.hideLoginSurfaces());
     if (!outcome.attempted && !dismissed) {
       return;
     }
@@ -493,7 +531,7 @@ export class GateController {
   }
 
   private hideView(recovered: boolean): void {
-    this.view.hide();
+    this.write(() => this.view.hide());
     this.shownGateType = null;
     this.emptyUnknownStreak = 0;
     if (recovered && this.shownOnce) {
@@ -513,6 +551,8 @@ export class GateController {
     this.shownOnce = false;
     this.observation = null;
     this.decision = null;
+    this.restrictedRoute = false;
+    this.protectedSurfaces = [];
     this.probeContent = 'unknown';
     this.pageType = 'unknown';
     this.lastEvaluationAt = 0;

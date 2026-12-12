@@ -1,4 +1,7 @@
 import type { GateDiagnostics } from '@/core/gate-intelligence/types';
+import type { ObserverHub } from '@/core/observation';
+import type { PageType } from '@/core/page-context';
+import type { TaskScheduler } from '@/core/runtime';
 
 export type SiteId = 'zhihu' | 'xiaohongshu' | 'douyin' | 'bilibili' | 'weibo' | 'rednote';
 
@@ -131,6 +134,12 @@ export interface ResourceCounters {
   eventListeners: number;
   /** MutationObservers held by the adapter. */
   mutationObservers: number;
+  observerSubscriptions?: number;
+  timers?: number;
+  pendingTasks?: number;
+  pageContexts?: number;
+  domResources?: number;
+  released?: number;
 }
 
 export interface PageReport {
@@ -158,6 +167,14 @@ export interface AdapterDiagnostics {
   degradations: RuleDegradation[];
   performance: EnginePerformance;
   resourceCounters?: ResourceCounters;
+  corePerformance?: {
+    observation: ReturnType<ObserverHub['snapshot']>;
+    scheduler: ReturnType<TaskScheduler['snapshot']>;
+    legacyFallbackRuns: number;
+    legacyFallbackMs: number;
+    generation: number;
+    pageType: PageType;
+  };
 }
 
 export interface PopupSiteState {

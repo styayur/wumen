@@ -59,6 +59,19 @@
 - [ ] 六个平台（含 RedNote）真实公网 smoke 与人工验收。
 - [ ] 根据人工验收调整阈值、文案与选择器。
 
+## Phase 2.6：v0.5.0-alpha.1 Core Foundation
+
+- [x] RuleSpec 与旧规则兼容、PageContext、ObserverHub 和页面资源作用域。
+- [x] Bilibili 直播推荐和抖音播放器偏好接入共享观察，以局部变化为输入。
+- [x] Gate 接入页面作用域，保留站点探针；访问保护作为规则执行的输入。
+- [x] 通过候选质量门禁和下载复验，发布 alpha.1；真实站点人工验收另行记录。见 [alpha.1 验收记录](testing/acceptance-v0.5.0-alpha.1.md)。
+
+### v0.5.0-alpha.2
+
+- 为更多简单 DOM 规则建立候选索引，先证明保护与恢复等价，再移除对应的全文档回退。
+- 区分 Gate 探针与规则查询的实际开销，补充 DOM 根替换、快速导航和持续变更的配对场景。
+- 继续使用同一套 RuleSpec；CSS/DNR 仅记录接入位置，权限或后端变更另行审计。见 [退出条件](research/CORE_FOUNDATION_DESIGN.md#alpha2-退出条件)。
+
 ## Phase 3：稳定性与规则质量
 
 - [ ] 采用更稳定的语义锚点，减少纯类名依赖。

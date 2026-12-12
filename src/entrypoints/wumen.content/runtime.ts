@@ -1,7 +1,9 @@
 import { browser } from 'wxt/browser';
 import { createAdapterForSite } from '@/adapters';
 import type { AdapterEnvironment, SiteAdapter } from '@/core/adapter-manager';
-import { createEmptyDiagnostics, pushError, sanitizeError } from '@/core/diagnostics';
+import { createEmptyDiagnostics, pushError } from '@/core/diagnostics';
+import { watchRoutes } from '@/core/page-context';
+import { ResourceRegistry, ResourceScope, TaskScheduler } from '@/core/runtime';
 import {
   getSiteSettings,
   loadSettings,
@@ -20,7 +22,6 @@ import type {
 } from '@/shared/types';
 
 const GLOBAL_FLAG = '__wumenRuntimeActive';
-const ROUTE_APPLY_DELAYS_MS = [300, 1000];
 
 export interface ContentContextLike {
   onInvalidated?(callback: () => void): (() => void) | void;
@@ -89,11 +90,10 @@ export class ContentRuntime {
   private settings: WumenSettings | null = null;
   private disposed = false;
   private started = false;
-  private readonly timers = new Set<ReturnType<typeof setTimeout>>();
-  private readonly teardown: Array<() => void> = [];
-  private routeHandler: ((event: Event) => void) | null = null;
-  private navigation: EventTarget | null = null;
-  private invalidatedCleanup: (() => void) | null = null;
+  private readonly scope = new ResourceScope(new ResourceRegistry());
+  private readonly scheduler = new TaskScheduler();
+  private adapterScope: ResourceScope | null = null;
+  private departing = false;
   private readonly errors: string[] = [];
 
   constructor(site: SiteDefinition, ctx: ContentContextLike, options: ContentRuntimeOptions = {}) {
@@ -114,7 +114,7 @@ export class ContentRuntime {
     this.started = true;
 
     const removeInvalidated = this.ctx.onInvalidated?.(() => this.dispose());
-    this.invalidatedCleanup = typeof removeInvalidated === 'function' ? removeInvalidated : null;
+    if (typeof removeInvalidated === 'function') this.scope.add('listener', removeInvalidated);
 
     const settings = await this.bridge.loadSettings();
     if (this.disposed) {
@@ -123,12 +123,14 @@ export class ContentRuntime {
     this.settings = settings;
     const siteSettings = getSiteSettings(settings, this.site.id);
 
-    this.teardown.push(
+    this.scope.add(
+      'listener',
       this.bridge.subscribeSettings((next) => {
         this.handleSettingsChange(next);
       }),
     );
-    this.teardown.push(
+    this.scope.add(
+      'listener',
       this.bridge.subscribeMessages((message, sendResponse) =>
         this.handleMessage(message, sendResponse),
       ),
@@ -141,28 +143,64 @@ export class ContentRuntime {
   }
 
   private async enableAdapter(siteSettings: SiteSettings): Promise<void> {
-    if (this.disposed || this.adapter) {
+    if (this.disposed || this.adapter || this.departing || !this.isCurrentSite(this.getUrl())) {
       return;
     }
-    const adapter = this.adapterFactory(this.site.id, {
-      document: this.doc,
-      features: siteSettings.features,
-      getUrl: this.getUrl,
-    });
-    if (!adapter) {
-      return;
-    }
-    this.adapter = adapter;
+    const scope = this.scope.child();
+    this.adapterScope = scope;
     try {
+      const adapter = this.adapterFactory(this.site.id, {
+        document: this.doc,
+        features: siteSettings.features,
+        getUrl: this.getUrl,
+        scope,
+        scheduler: this.scheduler,
+      });
+      if (!adapter) {
+        this.disableAdapter();
+        return;
+      }
+      this.adapter = adapter;
       await adapter.initialize();
     } catch (error) {
-      pushError(this.errors, sanitizeError(error));
+      // An older initialization must not disable a replacement adapter.
+      if (this.adapterScope === scope) {
+        pushError(this.errors, error);
+        this.disableAdapter();
+      }
     }
   }
 
   private disableAdapter(): void {
-    this.adapter?.dispose();
+    const adapter = this.adapter;
+    const scope = this.adapterScope;
     this.adapter = null;
+    this.adapterScope = null;
+    try {
+      adapter?.dispose();
+    } catch (error) {
+      pushError(this.errors, error);
+    } finally {
+      this.disposeScope(scope);
+    }
+  }
+
+  private disposeScope(scope: ResourceScope | null): void {
+    try {
+      scope?.dispose();
+    } catch (error) {
+      pushError(this.errors, error);
+    }
+  }
+
+  private isCurrentSite(url: string): boolean {
+    return matchSiteUrl(url)?.id === this.site.id;
+  }
+
+  private resumeCurrentSite(): void {
+    if (!this.settings || this.adapter) return;
+    const siteSettings = getSiteSettings(this.settings, this.site.id);
+    if (siteSettings.enabled) void this.enableAdapter(siteSettings);
   }
 
   private handleSettingsChange(next: WumenSettings): void {
@@ -191,49 +229,46 @@ export class ContentRuntime {
   }
 
   private watchRoutes(): void {
-    const view = this.doc.defaultView;
-    if (!view) {
-      return;
-    }
-
-    const handleRouteChange = (event?: Event): void => {
-      if (this.disposed) {
-        return;
-      }
-      // During a Navigation API `navigate` event location.href can still be the
-      // previous URL, so prefer the event's destination when it is available.
-      const destination = (event as { destination?: { url?: string } } | undefined)?.destination;
-      const current = matchSiteUrl(destination?.url ?? this.getUrl());
-      if (!current || current.id !== this.site.id) {
-        this.disableAdapter();
-        return;
-      }
-      if (!this.adapter && this.settings) {
-        const siteSettings = getSiteSettings(this.settings, this.site.id);
-        if (siteSettings.enabled) {
-          void this.enableAdapter(siteSettings);
+    watchRoutes(
+      this.doc,
+      this.getUrl,
+      (url) => {
+        if (this.disposed) return;
+        this.departing = false;
+        if (!this.isCurrentSite(url)) {
+          this.disableAdapter();
+        } else if (!this.adapter) {
+          this.resumeCurrentSite();
+        } else if (this.adapter.changeRoute) {
+          this.adapter.changeRoute(url);
+        } else {
+          this.adapter.applyRules();
         }
-      }
-      this.adapter?.applyRules();
-      for (const delay of ROUTE_APPLY_DELAYS_MS) {
-        const timer = setTimeout(() => {
-          this.timers.delete(timer);
-          if (!this.disposed && this.adapter) {
-            this.adapter.applyRules();
-          }
-        }, delay);
-        this.timers.add(timer);
-      }
-    };
+      },
+      this.scope,
+    );
 
-    this.routeHandler = handleRouteChange;
-    view.addEventListener('popstate', handleRouteChange);
+    const view = this.doc.defaultView as (Window & { navigation?: EventTarget }) | null;
+    const navigation = view?.navigation;
+    if (!navigation) return;
 
-    const navigation = (view as Window & { navigation?: EventTarget }).navigation;
-    if (navigation) {
-      navigation.addEventListener('navigate', handleRouteChange);
-      this.navigation = navigation;
-    }
+    this.scope.listen(navigation, 'navigate', (event) => {
+      const destination = (event as Event & { destination?: { url?: string } }).destination?.url;
+      if (this.disposed || event.defaultPrevented || !destination) return;
+      // A proposal can suspend work on departure, but never starts a new route.
+      if (!this.isCurrentSite(destination)) {
+        this.departing = true;
+        this.disableAdapter();
+      } else if (this.departing) {
+        this.departing = false;
+        this.resumeCurrentSite();
+      }
+    });
+    this.scope.listen(navigation, 'navigateerror', () => {
+      if (!this.departing) return;
+      this.departing = false;
+      this.resumeCurrentSite();
+    });
   }
 
   private handleMessage(
@@ -273,35 +308,25 @@ export class ContentRuntime {
   }
 
   private getDiagnostics() {
-    if (this.adapter) {
-      const diagnostics = this.adapter.getDiagnostics();
-      const counters = diagnostics.resourceCounters ?? {
-        ledgerEntries: 0,
-        eventListeners: 0,
-        mutationObservers: 0,
-      };
-      return {
-        ...diagnostics,
-        errors: [...diagnostics.errors, ...this.errors].slice(0, 20),
-        resourceCounters: {
-          ...counters,
-          eventListeners: counters.eventListeners + this.ownListenerCount(),
-        },
-      };
-    }
+    const diagnostics =
+      this.adapter?.getDiagnostics() ??
+      createEmptyDiagnostics(this.site.id, this.site.adapterVersion, this.getUrl());
+    const resources = this.scope.registry.snapshot();
     return {
-      ...createEmptyDiagnostics(this.site.id, this.site.adapterVersion, this.getUrl()),
-      errors: [...this.errors],
+      ...diagnostics,
+      errors: [...diagnostics.errors, ...this.errors].slice(0, 20),
+      resourceCounters: {
+        ledgerEntries: diagnostics.resourceCounters?.ledgerEntries ?? 0,
+        eventListeners: resources.listener,
+        mutationObservers: resources.observer,
+        observerSubscriptions: resources.subscription,
+        timers: resources.timer,
+        pendingTasks: resources.task,
+        pageContexts: resources.context,
+        domResources: resources.dom,
+        released: resources.released,
+      },
     };
-  }
-
-  /** Listener registrations this runtime holds outside the adapter. */
-  private ownListenerCount(): number {
-    if (this.disposed) {
-      return 0;
-    }
-    // storage.onChanged + runtime.onMessage + popstate (+ Navigation API).
-    return 3 + (this.navigation ? 1 : 0);
   }
 
   dispose(): void {
@@ -310,31 +335,7 @@ export class ContentRuntime {
     }
     this.disposed = true;
     this.disableAdapter();
-
-    for (const teardown of this.teardown) {
-      teardown();
-    }
-    this.teardown.length = 0;
-
-    const view = this.doc.defaultView;
-    if (view && this.routeHandler) {
-      view.removeEventListener('popstate', this.routeHandler);
-    }
-    if (this.navigation && this.routeHandler) {
-      this.navigation.removeEventListener('navigate', this.routeHandler);
-    }
-    this.navigation = null;
-    this.routeHandler = null;
-
-    for (const timer of this.timers) {
-      clearTimeout(timer);
-    }
-    this.timers.clear();
-
-    const invalidatedCleanup = this.invalidatedCleanup;
-    this.invalidatedCleanup = null;
-    invalidatedCleanup?.();
-
+    this.disposeScope(this.scope);
     clearRuntimeActive();
   }
 }

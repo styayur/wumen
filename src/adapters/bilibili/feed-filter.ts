@@ -1,22 +1,46 @@
 import type { EnhancementEnvironment, SiteEnhancement } from '@/core/enhancement';
+import { ObserverHub } from '@/core/observation';
+import { resolvePageContext, type PageContext } from '@/core/page-context';
+import { validateRuleSpec, type BilibiliProceduralHideRuleSpec } from '@/core/rule-spec';
+import { ResourceRegistry, ResourceScope, TaskScheduler } from '@/core/runtime';
 import type { FeatureFlags } from '@/shared/types';
 
 const FEED_CARD = '.feed-card, .bili-video-card';
-const SIDEBAR_LIVE = [
-  '#live_recommend_report',
-  '#live_recommand_report',
-  '.video-container-v1 .pop-live-small-mode',
-].join(', ');
+const SIDEBAR_LIVE =
+  '#live_recommend_report, #live_recommand_report, .video-container-v1 .pop-live-small-mode';
+const LIVE_EVIDENCE = '.bili-live-card, a[href*="live.bilibili.com" i]';
 const HIDE_MARKER = 'data-wumen-live-hidden';
 const SYNC_DEBOUNCE_MS = 200;
-const PLAYER_SCOPE = '#bilibili-player, .bpx-player-container, .bpx-player-video-area';
 
-function isLiveCard(card: Element): boolean {
-  if (card.matches('.bili-live-card')) {
-    return true;
-  }
+export const BILIBILI_LIVE_SPEC = {
+  id: 'bilibili-live-recommendations',
+  siteId: 'bilibili',
+  featureId: 'live',
+  pageTypes: ['unknown', 'home', 'search', 'detail', 'player', 'feed', 'profile'],
+  match: { selector: `${FEED_CARD}, ${SIDEBAR_LIVE}`, predicate: 'bilibili-live-card' },
+  protect: {
+    selectors: ['#bilibili-player', '.bpx-player-container', '.bpx-player-video-area', 'video'],
+  },
+  action: { kind: 'procedural-hide' },
+  priority: 60,
+  confidence: 'high',
+  source: { name: 'wumen:observed:2026-12', version: '0.5.0' },
+  lifecycle: 'page',
+  reversible: true,
+} as const satisfies BilibiliProceduralHideRuleSpec;
+
+const spec = BILIBILI_LIVE_SPEC;
+const protection = spec.protect.selectors.join(', ');
+
+function isLiveEvidence(element: Element): boolean {
+  if (element.matches('.bili-live-card')) return true;
+  if (!element.matches('a[href]')) return false;
   try {
-    return card.querySelector('a[href*="live.bilibili.com"]') !== null;
+    const url = new URL(element.getAttribute('href')!, 'https://www.bilibili.com/');
+    return (
+      (url.protocol === 'https:' || url.protocol === 'http:') &&
+      url.hostname === 'live.bilibili.com'
+    );
   } catch {
     return false;
   }
@@ -27,129 +51,210 @@ export function createBilibiliFeedFilter(
   features: FeatureFlags,
 ): SiteEnhancement {
   const doc = env.document;
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  let observer: MutationObserver | null = null;
-  let style: HTMLStyleElement | null = null;
-  let disposed = false;
+  validateRuleSpec(spec, { document: doc });
+  const runtime = env.runtime;
+  const hub = runtime?.hub ?? ObserverHub.forDocument(doc);
+  const scope = runtime?.scope.child() ?? new ResourceScope(new ResourceRegistry());
+  const scheduler = runtime?.scheduler ?? new TaskScheduler();
   const marked = new Set<Element>();
+  const pending = new Set<Element>();
+  // Also keep protected live candidates so removing protection can reveal them.
+  const liveCandidates = new Set<Element>();
+  const wrappers = new WeakSet<Element>();
+  const playerContainers = new WeakSet<Element>();
+  let style: HTMLStyleElement | null = null;
+  let started = false;
+  let disposed = false;
+  let seeded = false;
+  let fallback: PageContext | undefined;
+  let lastPlayer: Element | null | undefined;
 
-  const active = (): boolean => {
-    if (features.live !== true || disposed) {
-      return false;
-    }
+  const evaluate = (): void => {
+    if (disposed) return;
+    let url: URL | undefined;
     try {
-      const host = new URL(env.getUrl(), 'https://www.bilibili.com/').hostname;
-      // Live pages are the destination, never filtered.
-      return host !== 'live.bilibili.com';
+      url = new URL(env.getUrl(), 'https://www.bilibili.com/');
     } catch {
-      return false;
+      // Unknown destinations are not filtered.
     }
-  };
+    if (!runtime && url && fallback?.routeKey !== url.href) {
+      fallback = resolvePageContext(doc, spec.siteId, url, 0);
+    }
+    const context = runtime?.getContext() ?? fallback;
+    const active =
+      features[spec.featureId] &&
+      (runtime?.allows(spec.featureId) ?? true) &&
+      url &&
+      (url.hostname === 'bilibili.com' || url.hostname.endsWith('.bilibili.com')) &&
+      url.hostname !== 'live.bilibili.com' &&
+      context &&
+      spec.pageTypes.some((type) => type === context.pageType);
 
-  const ensureStyle = (): void => {
-    if (style?.isConnected) {
-      return;
+    if (!active) {
+      seeded = false;
+      pending.clear();
+      liveCandidates.clear();
+    } else if (!seeded && doc.documentElement) {
+      seeded = true;
+      // The sidebar and feed may be siblings, and neither need exist at document_start.
+      collect(doc.documentElement, spec.match.selector);
     }
-    style = doc.createElement('style');
-    style.setAttribute('data-wumen-live-style', 'bilibili');
-    style.textContent = `[${HIDE_MARKER}]{display:none!important}`;
-    (doc.head ?? doc.documentElement).append(style);
-  };
-
-  const mark = (element: Element): void => {
-    if (element.hasAttribute(HIDE_MARKER)) {
-      return;
-    }
-    ensureStyle();
-    element.setAttribute(HIDE_MARKER, 'live');
-    marked.add(element);
-  };
-
-  const sync = (): void => {
-    if (!active()) {
-      return;
-    }
-    const next = new Set<Element>();
-
-    let cards: Element[] = [];
-    try {
-      cards = Array.from(doc.querySelectorAll(FEED_CARD));
-    } catch {
-      cards = [];
-    }
-    for (const card of cards) {
-      if (!isLiveCard(card) || card.closest(PLAYER_SCOPE)) {
-        continue;
-      }
-      const target =
-        card.closest('.feed-card') ??
-        (card.matches('.bili-video-card') ? card : card.closest('.bili-video-card'));
-      if (target) {
-        next.add(target);
+    const player = context?.player?.isConnected ? context.player : null;
+    if (active && player !== lastPlayer) {
+      for (const card of liveCandidates) {
+        if (
+          [lastPlayer, player].some((node) => node && (node.contains(card) || card.contains(node)))
+        ) {
+          pending.add(card);
+        }
       }
     }
+    lastPlayer = player;
 
-    try {
-      for (const element of doc.querySelectorAll(SIDEBAR_LIVE)) {
-        next.add(element);
+    const hide: Element[] = [];
+    const restore: Element[] = active ? [] : [...marked];
+    scheduler.countNodes(pending.size);
+    for (const card of pending) {
+      liveCandidates.delete(card);
+      let shouldHide = false;
+      if (card.isConnected && card.matches(spec.match.selector)) {
+        const sidebar = card.matches(SIDEBAR_LIVE);
+        const wrapper = card.parentElement?.closest('.feed-card');
+        const live =
+          spec.match.predicate === 'bilibili-live-card' &&
+          (sidebar ||
+            isLiveEvidence(card) ||
+            Array.from(card.querySelectorAll(LIVE_EVIDENCE)).some(isLiveEvidence));
+        if (live) {
+          const sidebarWrapper = sidebar && card.parentElement?.closest('.video-container-v1');
+          if (sidebarWrapper) wrappers.add(sidebarWrapper);
+          const playerContainer = card.closest(protection);
+          if (playerContainer) playerContainers.add(playerContainer);
+          liveCandidates.add(card);
+          shouldHide =
+            spec.action.kind === 'procedural-hide' &&
+            (sidebar || card.matches('.feed-card') || !wrapper) &&
+            !playerContainer &&
+            !card.querySelector(protection) &&
+            !(player && (player.contains(card) || card.contains(player)));
+        }
       }
-    } catch {
-      // Selector support is stable in Chromium; ignore defensively.
+      if (shouldHide && !marked.has(card) && !card.hasAttribute(HIDE_MARKER)) hide.push(card);
+      if (!shouldHide && marked.has(card)) restore.push(card);
     }
-
-    for (const element of [...marked]) {
-      if (!element.isConnected || !next.has(element)) {
-        element.removeAttribute(HIDE_MARKER);
-        marked.delete(element);
+    pending.clear();
+    if (!hide.length && !restore.length && (!marked.size || style?.isConnected)) return;
+    hub.write(() => {
+      for (const card of restore) {
+        if (card.getAttribute(HIDE_MARKER) === 'live') card.removeAttribute(HIDE_MARKER);
+        marked.delete(card);
       }
-    }
-    for (const element of next) {
-      mark(element);
-    }
-
-    if (marked.size === 0) {
-      style?.remove();
-      style = null;
-    }
+      if ((hide.length || marked.size) && doc.documentElement && !style?.isConnected) {
+        style = doc.createElement('style');
+        style.setAttribute('data-wumen-live-style', spec.siteId);
+        style.textContent = `[${HIDE_MARKER}]{display:none!important}`;
+        (doc.head ?? doc.documentElement).append(style);
+      }
+      for (const card of hide) {
+        card.setAttribute(HIDE_MARKER, 'live');
+        marked.add(card);
+      }
+      if (!marked.size) {
+        style?.remove();
+        style = null;
+      }
+    });
   };
 
-  const schedule = (): void => {
-    if (disposed || timer !== null) {
-      return;
+  function collect(root: Element, selector: string): void {
+    const add = (element: Element): void => {
+      pending.add(element);
+      if (element.matches('.feed-card, .video-container-v1')) wrappers.add(element);
+    };
+    if (root.matches(selector)) add(root);
+    root.querySelectorAll(selector).forEach(add);
+  }
+
+  function addAncestors(element: Element): void {
+    for (
+      let card = element.closest(spec.match.selector);
+      card;
+      card = card.parentElement?.closest(spec.match.selector) ?? null
+    ) {
+      pending.add(card);
+      if (card.matches('.feed-card')) wrappers.add(card);
     }
-    timer = setTimeout(() => {
-      timer = null;
-      sync();
-    }, SYNC_DEBOUNCE_MS);
-  };
+  }
 
   return {
     start(): void {
-      if (doc.documentElement) {
-        observer = new MutationObserver(schedule);
-        observer.observe(doc.documentElement, {
-          childList: true,
-          subtree: true,
-          attributes: true,
-          attributeFilter: ['class', 'href'],
+      if (started || disposed) return;
+      started = true;
+      scope.add('dom', () => {
+        disposed = true;
+        pending.clear();
+        liveCandidates.clear();
+        hub.write(() => {
+          for (const card of marked) {
+            if (card.getAttribute(HIDE_MARKER) === 'live') card.removeAttribute(HIDE_MARKER);
+          }
+          marked.clear();
+          style?.remove();
+          style = null;
         });
-      }
-      sync();
+      });
+      if (!features[spec.featureId]) return;
+      hub.subscribe(
+        scope,
+        (batch) => {
+          for (const root of batch.added) {
+            if (!root.isConnected) continue;
+            collect(root, spec.match.selector);
+            if (root.matches('.video-container-v1')) wrappers.add(root);
+            addAncestors(root);
+          }
+          for (const parent of batch.parents) addAncestors(parent);
+          for (const [element, attrs] of batch.attributes) {
+            if (liveCandidates.has(element)) pending.add(element);
+            addAncestors(element);
+            if (
+              attrs.has('class') &&
+              (wrappers.has(element) || element.matches('.feed-card, .video-container-v1'))
+            ) {
+              wrappers.add(element);
+              collect(element, `${FEED_CARD}, .pop-live-small-mode`);
+            }
+            if (
+              (attrs.has('class') || attrs.has('id')) &&
+              (playerContainers.has(element) || element.matches(protection))
+            ) {
+              for (const card of liveCandidates) {
+                if (element.contains(card)) pending.add(card);
+              }
+            }
+          }
+          if (batch.removed.length) {
+            for (const card of liveCandidates) {
+              if (!card.isConnected) pending.add(card);
+            }
+          }
+          if (
+            pending.size ||
+            (style && !style.isConnected) ||
+            (!seeded && doc.documentElement) ||
+            (runtime &&
+              (!runtime.allows(spec.featureId) || runtime.getContext().player !== lastPlayer))
+          ) {
+            scheduler.schedule(scope, spec.id, evaluate, SYNC_DEBOUNCE_MS);
+          }
+        },
+        { attributes: ['class', 'href', 'id'] },
+      );
+      evaluate();
     },
     dispose(): void {
       disposed = true;
-      if (timer !== null) {
-        clearTimeout(timer);
-        timer = null;
-      }
-      observer?.disconnect();
-      observer = null;
-      for (const element of marked) {
-        element.removeAttribute(HIDE_MARKER);
-      }
-      marked.clear();
-      style?.remove();
-      style = null;
+      scope.dispose();
     },
   };
 }

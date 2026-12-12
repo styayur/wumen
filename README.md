@@ -5,7 +5,7 @@ Open the web. Close the noise.
 
 Wumen 是一个本地优先的 Chrome 扩展：在用户授予站点访问后，自动移除登录遮罩、广告和 App 引导，恢复正文复制与视频页体验。v0.4.0 引入 Gate Intelligence：先判断站点在阻止什么、内容是否真的可用，再决定自动恢复还是如实说明。所有修改可逆，暂停即恢复原页面。
 
-> 当前版本：`v0.4.0-rc.2`（Release Candidate）。manifest 版本为 `0.4.0`。本版聚焦 RedNote 本地化路由与可逆登录弹窗、Gate 证据先于规则采集、抖音精选播放器偏好与 Bilibili 直播推荐过滤；六个平台的匿名人工验收尚未完成，因此不标记 Stable。
+> 本分支版本：`v0.5.0-alpha.1`（Core Foundation），manifest 版本为 `0.5.0`。Bilibili 直播推荐和抖音播放器偏好在局部 DOM 变化后只检查受影响区域；旧规则和 Gate 仍保留兼容路径。该版本不改变站点权限，不是 Stable。见 [设计](docs/research/CORE_FOUNDATION_DESIGN.md)与[验收记录](docs/testing/acceptance-v0.5.0-alpha.1.md)。
 
 ![Popup 主界面](docs/testing/screenshots/automated-popup-main.png)
 
