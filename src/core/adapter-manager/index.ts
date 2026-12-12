@@ -1,9 +1,18 @@
 import { pushError, sanitizeError, sanitizeUrl } from '@/core/diagnostics';
-import type { EnhancementFactory, SiteEnhancement } from '@/core/enhancement';
+import type { EnhancementFactory } from '@/core/enhancement';
 import { GateController } from '@/core/gate-intelligence';
 import type { GateProfile } from '@/core/gate-intelligence/types';
+import { ObserverHub } from '@/core/observation';
+import { resolvePageContext, type PageContext } from '@/core/page-context';
+import { ResourceRegistry, ResourceScope, TaskScheduler } from '@/core/runtime';
 import { RuleEngine } from '@/core/rule-engine';
 import { inspectPage } from '@/core/rule-engine/page-state';
+import {
+  adaptLegacyRule,
+  isBilibiliProceduralHideRule,
+  RuleRegistry,
+  toLegacyRule,
+} from '@/core/rule-spec';
 import type {
   AdapterDiagnostics,
   AdapterStatus,
@@ -12,6 +21,7 @@ import type {
   FeatureFlags,
   PageReport,
   Rule,
+  RuleDegradation,
   SiteDefinition,
   SiteId,
 } from '@/shared/types';
@@ -20,6 +30,8 @@ export interface AdapterEnvironment {
   document: Document;
   features: FeatureFlags;
   getUrl: () => string;
+  scope?: ResourceScope;
+  scheduler?: TaskScheduler;
 }
 
 export interface SiteAdapter {
@@ -31,6 +43,7 @@ export interface SiteAdapter {
   match(url: URL | string): boolean;
   initialize(): Promise<void>;
   applyRules(): void;
+  changeRoute?(url: string): void;
   observe(): void;
   dispose(): void;
   getDiagnostics(): AdapterDiagnostics;
@@ -63,15 +76,24 @@ export class BaseAdapter implements SiteAdapter {
   readonly capabilities: readonly FeatureId[];
 
   private readonly site: SiteDefinition;
-  private readonly rules: readonly Rule[];
+  private readonly rules: RuleRegistry;
+  private readonly compatibility: RuleDegradation[] = [];
   private readonly env: AdapterEnvironment;
   private readonly gateProfile: GateProfile | null;
   private engine: RuleEngine | null = null;
   private gate: GateController | null = null;
-  private enhancement: SiteEnhancement | null = null;
   private readonly enhancementFactory: EnhancementFactory | null;
-  private observer: MutationObserver | null = null;
-  private timer: ReturnType<typeof setTimeout> | null = null;
+  private readonly scope: ResourceScope;
+  private readonly scheduler: TaskScheduler;
+  private readonly hub: ObserverHub;
+  private readonly session = new Map<string, unknown>();
+  private routeScope: ResourceScope | null = null;
+  private context: PageContext | null = null;
+  private url = '';
+  private generation = 0;
+  private observing = false;
+  private legacyFallbackRuns = 0;
+  private legacyFallbackMs = 0;
   private running = false;
   private disposed = false;
   private applyCount = 0;
@@ -92,10 +114,26 @@ export class BaseAdapter implements SiteAdapter {
     this.domains = site.domains;
     this.version = site.adapterVersion;
     this.capabilities = site.capabilities;
-    this.rules = rules;
+    const validation = { document: env.document };
+    this.rules = new RuleRegistry([], validation);
+    for (const rule of rules) {
+      try {
+        if (rule.platform !== site.id) throw new TypeError('site does not match adapter');
+        this.rules.register(adaptLegacyRule(rule, validation));
+      } catch (error) {
+        this.compatibility.push({
+          ruleId: rule.id,
+          kind: 'safety',
+          reason: `legacy-spec: ${sanitizeError(error)}`,
+        });
+      }
+    }
     this.env = env;
     this.gateProfile = gateProfile;
     this.enhancementFactory = enhancementFactory;
+    this.scope = env.scope?.child() ?? new ResourceScope(new ResourceRegistry());
+    this.scheduler = env.scheduler ?? new TaskScheduler();
+    this.hub = ObserverHub.forDocument(env.document);
   }
 
   match(url: URL | string): boolean {
@@ -113,116 +151,162 @@ export class BaseAdapter implements SiteAdapter {
       return;
     }
     this.running = true;
-    this.engine = new RuleEngine({
-      document: this.env.document,
-      rules: this.rules,
+    this.changeRoute(this.env.getUrl());
+  }
+
+  changeRoute(url: string): void {
+    if (!this.running || this.url === url) return;
+    this.closePage();
+    this.url = url;
+    const document = this.env.document;
+    const scope = this.scope.child();
+    this.routeScope = scope;
+    scope.add('context', () => {
+      this.context = null;
+    });
+    const generation = ++this.generation;
+    const getContext = () => this.context ?? resolvePageContext(document, this.id, url, generation);
+    this.context = getContext();
+    const allows = (feature: FeatureId) => this.gate?.allowsFeature(feature) ?? true;
+    const rules = this.rules
+      .list({ pageType: this.context.pageType })
+      .flatMap((spec) => (isBilibiliProceduralHideRule(spec) ? [] : [toLegacyRule(spec)]));
+    const engine = new RuleEngine({
+      document,
+      rules,
       features: this.env.features,
       site: this.site,
+      scope,
+      allows,
+      protects: (element) => this.gate?.protects(element) ?? false,
     });
+    this.engine = engine;
+    scope.add('dom', () => this.hub.write(() => engine.restore()));
     if (this.gateProfile) {
-      this.gate = new GateController({
-        document: this.env.document,
+      const gate = new GateController({
+        document,
         profile: this.gateProfile,
-        getUrl: this.env.getUrl,
+        getUrl: () => url,
         features: this.env.features,
-        isUserInitiated: () => this.engine?.hasActiveLoginIntent() ?? false,
+        isUserInitiated: () => engine.hasActiveLoginIntent(),
+        schedule: (callback, delayMs) => this.scheduler.schedule(scope, 'gate', callback, delayMs),
+        getContext,
+        write: (callback) => this.hub.write(callback),
       });
-      // Evidence must be captured while the login dialog is still visible;
-      // legacy rules below may hide it in the same tick.
-      this.gate.captureBaseline();
+      this.gate = gate;
+      scope.add('dom', () => this.hub.write(() => gate.dispose()));
+      gate.captureBaseline();
+      gate.start();
     }
-    try {
-      this.runRules();
-    } catch (error) {
-      this.fatalError = sanitizeError(error);
-      pushError(this.errors, error);
-    }
-    this.gate?.start();
+    this.runRules(false);
+    this.observe();
     if (this.enhancementFactory) {
+      const enhancementScope = scope.child();
       try {
-        this.enhancement = this.enhancementFactory(
-          { document: this.env.document, getUrl: this.env.getUrl },
+        const enhancement = this.enhancementFactory(
+          {
+            document,
+            getUrl: () => url,
+            runtime: {
+              hub: this.hub,
+              scope: enhancementScope,
+              scheduler: this.scheduler,
+              getContext,
+              session: this.session,
+              allows,
+            },
+          },
           this.env.features,
         );
-        this.enhancement.start();
+        scope.add('dom', () => enhancement.dispose());
+        enhancement.start();
       } catch (error) {
+        enhancementScope.dispose();
         pushError(this.errors, error);
       }
     }
-    this.observe();
   }
 
   applyRules(): void {
-    if (this.disposed) {
-      return;
-    }
-    this.runRules();
+    if (this.disposed) return;
+    const url = this.env.getUrl();
+    if (url !== this.url && this.match(url)) this.changeRoute(url);
+    else this.runRules(false);
   }
 
   observe(): void {
-    if (this.disposed || this.observer || !this.env.document.documentElement) {
-      return;
-    }
-
-    const root = this.env.document.documentElement;
-    this.observer = new MutationObserver((mutations) => {
-      if (this.disposed || !this.engine || this.engine.isApplying()) {
-        return;
-      }
-      if (!mutations.some(isRelevantMutation)) {
-        return;
-      }
-      this.scheduleApply();
-    });
-    this.observer.observe(root, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: [...OBSERVE_ATTRIBUTES],
-    });
+    const scope = this.routeScope;
+    if (!scope || this.observing) return;
+    this.observing = true;
+    this.hub.subscribe(
+      scope,
+      (batch) => {
+        if (scope.disposed) return;
+        const context = this.context;
+        if (
+          !context?.root?.isConnected ||
+          [context.content, context.player, context.feed].some(
+            (root) => root && !root.isConnected,
+          ) ||
+          batch.added.some((node) => node.matches('html, body, main, [role="main"]'))
+        ) {
+          this.context = resolvePageContext(this.env.document, this.id, this.url, this.generation);
+        }
+        if (batch.added.length || batch.removed.length || batch.attributes.size) {
+          this.scheduler.schedule(
+            scope,
+            'legacy-apply',
+            () => this.runRules(true),
+            OBSERVE_DEBOUNCE_MS,
+          );
+        }
+      },
+      { attributes: OBSERVE_ATTRIBUTES },
+    );
   }
 
-  dispose(): void {
-    if (this.disposed) {
-      return;
-    }
-    this.disposed = true;
-    this.running = false;
-
-    if (this.timer !== null) {
-      clearTimeout(this.timer);
-      this.timer = null;
-    }
-    this.observer?.disconnect();
-    this.observer = null;
+  private closePage(): void {
     try {
-      this.enhancement?.dispose();
+      this.routeScope?.dispose();
     } catch (error) {
       pushError(this.errors, error);
     }
-    this.enhancement = null;
-    this.gate?.dispose();
+    this.routeScope = null;
+    this.observing = false;
     this.gate = null;
-    this.engine?.restore();
     this.engine = null;
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.running = false;
+    this.closePage();
+    this.scope.dispose();
+    this.session.clear();
   }
 
   getDiagnostics(): AdapterDiagnostics {
     const engineErrors = this.engine?.getErrors() ?? [];
     const page = this.inspectPage();
     const status = this.status(page);
-    const counters = this.engine
-      ? {
-          ledgerEntries: this.engine.getOwnedAttributeCount(),
-          eventListeners: this.engine.getListenerCount(),
-          mutationObservers: this.observer ? 1 : 0,
-        }
-      : undefined;
+    const resources = this.scope.registry.snapshot();
+    const counters = {
+      ledgerEntries: this.engine?.getOwnedAttributeCount() ?? 0,
+      eventListeners: resources.listener,
+      mutationObservers: resources.observer,
+      observerSubscriptions: resources.subscription,
+      timers: resources.timer,
+      pendingTasks: resources.task,
+      pageContexts: resources.context,
+      domResources: resources.dom,
+      released: resources.released,
+    };
     return {
       siteId: this.id,
       adapterVersion: this.version,
       running: this.running && !this.disposed,
-      observerActive: this.observer !== null,
+      observerActive: this.observing,
       lastRunAt: this.lastRunAt,
       applyCount: this.applyCount,
       ruleStats: this.engine?.getRuleStats() ?? [],
@@ -232,9 +316,17 @@ export class BaseAdapter implements SiteAdapter {
       statusReason: this.statusReason(status, page),
       page,
       gate: this.gate?.getDiagnostics() ?? null,
-      degradations: this.engine?.getDegradations() ?? [],
+      degradations: [...this.compatibility, ...(this.engine?.getDegradations() ?? [])],
       performance: this.engine?.getPerformance() ?? { ...EMPTY_PERFORMANCE },
       resourceCounters: counters,
+      corePerformance: {
+        observation: this.hub.snapshot(),
+        scheduler: this.scheduler.snapshot(),
+        legacyFallbackRuns: this.legacyFallbackRuns,
+        legacyFallbackMs: this.legacyFallbackMs,
+        generation: this.generation,
+        pageType: this.context?.pageType ?? 'unknown',
+      },
     };
   }
 
@@ -280,17 +372,7 @@ export class BaseAdapter implements SiteAdapter {
     return null;
   }
 
-  private scheduleApply(): void {
-    if (this.timer !== null) {
-      return;
-    }
-    this.timer = setTimeout(() => {
-      this.timer = null;
-      this.runRules();
-    }, OBSERVE_DEBOUNCE_MS);
-  }
-
-  private runRules(): void {
+  private runRules(fallback: boolean): void {
     if (this.disposed || !this.engine) {
       return;
     }
@@ -301,46 +383,21 @@ export class BaseAdapter implements SiteAdapter {
     } catch (error) {
       pushError(this.errors, error);
     }
+    const engine = this.engine;
+    const started = performance.now();
     try {
-      this.engine.apply();
+      this.hub.write(() => engine.apply());
       this.applyCount += 1;
       this.lastRunAt = new Date().toISOString();
     } catch (error) {
+      this.fatalError = sanitizeError(error);
       pushError(this.errors, error);
+    } finally {
+      if (fallback) {
+        this.legacyFallbackRuns += 1;
+        this.legacyFallbackMs += performance.now() - started;
+      }
     }
     this.gate?.requestEvaluation();
   }
-}
-
-function isElementNode(node: unknown): node is Element {
-  return Boolean(node) && (node as Node).nodeType === 1;
-}
-
-function isRelevantMutation(mutation: MutationRecord): boolean {
-  if (mutation.type === 'attributes') {
-    if (!RuleEngine.isEphemeralAttribute(mutation.attributeName)) {
-      return false;
-    }
-    const target = mutation.target;
-    return !(isElementNode(target) && target.hasAttribute('data-wumen-owner'));
-  }
-  if (mutation.type !== 'childList') {
-    return false;
-  }
-  if (mutation.removedNodes.length > 0) {
-    return true;
-  }
-  for (const node of mutation.addedNodes) {
-    if (!isElementNode(node)) {
-      continue;
-    }
-    if (node.id === 'wumen-style' || node.id.startsWith('wumen-style-')) {
-      continue;
-    }
-    if (node.hasAttribute('data-wumen-owner')) {
-      continue;
-    }
-    return true;
-  }
-  return false;
 }

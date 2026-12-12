@@ -1034,8 +1034,19 @@ test('douyin jingxuan: clear screen on, danmaku off, logged-out input hidden, us
   // A deliberate user change is not fought by the enhancement.
   await page.locator('#danmaku').click();
   await expect(page.locator('#danmaku')).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('button', { name: '清屏' }).click();
+  await expect(page.locator('#immersive')).toHaveAttribute('aria-checked', 'false');
+
+  // Only trusted player choices survive a committed SPA route and control replacement.
+  await page.evaluate(() => {
+    (window as unknown as { __loadNextVideo(id: string): void }).__loadNextVideo(
+      '7710845137894610000',
+    );
+  });
+  await expect(page).toHaveURL(/modal_id=7710845137894610000$/);
   await page.waitForTimeout(900);
   await expect(page.locator('#danmaku')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('#immersive')).toHaveAttribute('aria-checked', 'false');
 
   await page.screenshot({ path: path.join(SCREENSHOTS, 'automated-douyin-player.png') });
   await page.close();
@@ -1253,7 +1264,12 @@ test('popup: minimal UI without footer, real status, and a nine-section info cen
     '更新记录',
   ]);
 
-  await expect(info.locator('.row-value').filter({ hasText: '0.4.0' }).first()).toBeVisible();
+  await expect(
+    info
+      .locator('.row-value')
+      .filter({ hasText: /^0\.4\.0$/ })
+      .first(),
+  ).toBeVisible();
 
   await page.locator('.info details').evaluateAll((details) => {
     for (const detail of details) {
@@ -1261,8 +1277,14 @@ test('popup: minimal UI without footer, real status, and a nine-section info cen
     }
   });
   await expect(info.getByText('AGPL-3.0-only', { exact: true })).toBeVisible();
-  await expect(info.locator('.row-value').filter({ hasText: '0.4.0' }).first()).toBeVisible();
-  await expect(info).toContainText('v0.4.0-rc.1');
+  await expect(
+    info
+      .locator('.row-value')
+      .filter({ hasText: /^0\.5\.0$/ })
+      .first(),
+  ).toBeVisible();
+  await expect(info).toContainText('v0.5.0-alpha.1');
+  await expect(info).toContainText('v0.4.0-rc.2');
   await expect(info).toContainText('网站访问权限');
   await expect(page.getByRole('button', { name: '撤销当前网站权限' })).toHaveCount(0);
 

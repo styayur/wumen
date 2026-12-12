@@ -1,6 +1,6 @@
 # 架构说明
 
-Wumen 是一个 Manifest V3 扩展，采用「本地优先 + 精确站点授权 + 可逆 DOM 修改 + 本地访问判定」的架构。它不代理网络请求，不注入远程代码，不读取或上传页面内容。
+Wumen 是一个 Manifest V3 扩展，采用「本地优先 + 精确站点授权 + 可逆 DOM 修改 + 本地访问判定」的架构。它不代理网络请求，不注入远程代码，不上传页面内容。本文描述 `v0.5.0-alpha.1` 候选的核心机制；发布验证另见 [alpha.1 验收](testing/acceptance-v0.5.0-alpha.1.md)。
 
 ## 目标与非目标
 
@@ -30,7 +30,12 @@ src/
 │  ├─ wumen.content/         # 内容脚本入口与运行时
 │  └─ popup/                 # Preact 弹窗 UI 与 API 封装
 ├─ core/
-│  ├─ adapter-manager/       # 适配器基类、Observer 调度、页面状态
+│  ├─ adapter-manager/       # 适配器基类、页面作用域与规则协调
+│  ├─ page-context/          # 路由分类与页面 DOM 锚点
+│  ├─ observation/           # 文档共享观察器与变更批次
+│  ├─ runtime/               # 资源作用域、计数与任务调度
+│  ├─ rule-spec/             # 可校验规则规格与旧规则适配
+│  ├─ enhancement/           # 站点行为接口
 │  ├─ gate-intelligence/     # 证据、分类、内容探针、策略、恢复、受限说明
 │  ├─ diagnostics/           # 脱敏诊断
 │  ├─ permission-manager/    # 站点权限读写与撤销协调
@@ -51,17 +56,7 @@ src/
 - `activeTab`：用户点击扩展时访问当前标签页。
 - 六个受支持站点的 host 访问。
 
-站点访问通过 manifest 的 `host_permissions` 声明，范围精确为：
-
-```text
-*://*.zhihu.com/*
-*://*.xiaohongshu.com/*
-*://*.douyin.com/*
-*://*.bilibili.com/*
-*://*.weibo.com/*
-https://rednote.com/*
-https://www.rednote.com/*
-```
+站点访问通过 manifest 的 `host_permissions` 声明，沿用 rc.2 的 [十三条精确匹配](../src/shared/sites.ts)，不新增权限。alpha.1 不引入 CSS 规则后端或 DNR；既有基于 DOM 所有权标记的样式仍保留。
 
 RedNote 不使用通配子域，也不申请 API、CDN、登录跳转或 Cookie 域名。**不包含** `<all_urls>`、`cookies`、`history`、`tabs` 或其他无关权限。内容脚本通过静态 `content_scripts` 在六个站点以 `document_start`、`all_frames: false` 运行，因此安装并授权后无需逐站点点击。
 

@@ -1,4 +1,5 @@
 import { pushError, sanitizeError } from '@/core/diagnostics';
+import type { ResourceScope } from '@/core/runtime';
 import type {
   EnginePerformance,
   FeatureFlags,
@@ -68,6 +69,9 @@ export interface RuleEngineOptions {
   rules: readonly Rule[];
   features: FeatureFlags;
   site?: SiteDefinition;
+  scope?: ResourceScope;
+  allows?: (feature: Rule['feature']) => boolean;
+  protects?: (element: Element) => boolean;
 }
 
 export interface RuleRunReport {
@@ -97,6 +101,9 @@ export class RuleEngine {
   private readonly rules: readonly Rule[];
   private readonly features: FeatureFlags;
   private readonly site: SiteDefinition | null;
+  private readonly scope: ResourceScope | undefined;
+  private readonly allows: NonNullable<RuleEngineOptions['allows']>;
+  private readonly protects: NonNullable<RuleEngineOptions['protects']>;
   private readonly ledger = new DomLedger();
   private readonly metrics = new EngineMetrics();
   private readonly applied = new Map<string, AppliedEntry>();
@@ -120,6 +127,9 @@ export class RuleEngine {
     this.rules = options.rules;
     this.features = options.features;
     this.site = options.site ?? null;
+    this.scope = options.scope;
+    this.allows = options.allows ?? (() => true);
+    this.protects = options.protects ?? (() => false);
     instanceCounter += 1;
     this.instanceId = `w${instanceCounter.toString(36)}-${Date.now().toString(36)}`;
     this.baseCss = scopedBaseCss(this.instanceId);
@@ -250,7 +260,12 @@ export class RuleEngine {
 
   private activeRules(): Rule[] {
     return this.rules
-      .filter((rule) => this.features[rule.feature] === true && rule.confidence !== 'low')
+      .filter(
+        (rule) =>
+          this.features[rule.feature] === true &&
+          rule.confidence !== 'low' &&
+          this.allows(rule.feature),
+      )
       .sort((left, right) => right.priority - left.priority);
   }
 
@@ -376,7 +391,7 @@ export class RuleEngine {
   }
 
   private isProtected(element: Element, rule: Rule): boolean {
-    if (element.matches('video, audio, canvas')) {
+    if (this.protects(element) || element.matches('video, audio, canvas')) {
       return true;
     }
     if (element.querySelector('video, audio, canvas')) {
@@ -594,7 +609,8 @@ export class RuleEngine {
 
   private revalidate(): void {
     for (const [ruleId, entry] of [...this.applied]) {
-      const featureOn = this.features[entry.rule.feature] === true;
+      const featureOn =
+        this.features[entry.rule.feature] === true && this.allows(entry.rule.feature);
       for (const element of [...entry.elements]) {
         if (!element.isConnected || !featureOn || !this.elementStillMatches(element, entry.rule)) {
           this.ledger.releaseElement(element, entry.rule.id);
@@ -777,15 +793,8 @@ export class RuleEngine {
       }
     };
 
-    for (const type of COPY_EVENTS) {
-      view.addEventListener(type, handler, true);
-    }
-
-    this.copyCleanup = () => {
-      for (const type of COPY_EVENTS) {
-        view.removeEventListener(type, handler, true);
-      }
-    };
+    const releases = COPY_EVENTS.map((type) => this.listen(view, type, handler));
+    this.copyCleanup = () => releases.forEach((release) => release());
   }
 
   private ensureIntentListeners(): void {
@@ -835,14 +844,18 @@ export class RuleEngine {
       this.loginIntent = { until: this.now() + LOGIN_INTENT_MS, root };
     };
 
-    view.addEventListener('pointerdown', markIntent, true);
-    view.addEventListener('click', markIntent, true);
-    view.addEventListener('focusin', markTyping, true);
-    this.intentCleanup = () => {
-      view.removeEventListener('pointerdown', markIntent, true);
-      view.removeEventListener('click', markIntent, true);
-      view.removeEventListener('focusin', markTyping, true);
-    };
+    const releases = [
+      this.listen(view, 'pointerdown', markIntent),
+      this.listen(view, 'click', markIntent),
+      this.listen(view, 'focusin', markTyping),
+    ];
+    this.intentCleanup = () => releases.forEach((release) => release());
+  }
+
+  private listen(view: Window, type: string, handler: EventListener): () => void {
+    if (this.scope) return this.scope.listen(view, type, handler, true);
+    view.addEventListener(type, handler, true);
+    return () => view.removeEventListener(type, handler, true);
   }
 
   private reportError(message: string): void {
