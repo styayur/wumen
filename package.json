@@ -1,7 +1,7 @@
 {
   "name": "wumen",
   "displayName": "Wumen 无门",
-  "version": "0.5.0-alpha.1",
+  "version": "0.5.0-alpha.2",
   "private": true,
   "description": "Local-first universal web enhancement extension",
   "license": "AGPL-3.0-only",

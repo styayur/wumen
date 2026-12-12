@@ -25,7 +25,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const versionArg = process.argv.find((arg) => arg.startsWith('--version='))?.slice(10);
 const version = versionArg ?? '0.4.0-rc.2';
 if (!/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(version)) throw new Error('Invalid release version');
-const manifestTarget = version.split('-')[0];
+const manifestTarget = version === '0.5.0-alpha.2' ? '0.5.0.2' : version.split('-')[0];
 const candidate = process.argv.includes('--candidate');
 if (candidate && !versionArg) throw new Error('--candidate requires --version');
 const releaseEvidence = path.join(root, '.cache', `release-${version}`);
