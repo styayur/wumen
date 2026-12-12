@@ -64,4 +64,4 @@
 | 源码 ZIP（git archive 2f0fe0e） | `b08381b3e03ba58d02e989ff734c2fcc72dbf2954ffb8561e416496e5f005394` |
 | SHA256SUMS                      | `0de1fb2d573de5b2dc0bfb399a5f37e55f98a111f2947714ecda6ac43e5d5aa2` |
 
-**待完成** 创建 Draft PR 后核验 CI 与 CodeQL；从 GitHub Release 重新下载三份附件并与上面 SHA-256 比对属发布阶段的最后一步，本轮尚未发布 Tag，因此未执行。
+**待完成** [Draft PR #4](https://github.com/styayur/wumen/pull/4) 已创建，待核验 CI 与 CodeQL；从 GitHub Release 重新下载三份附件并与上面 SHA-256 比对属发布阶段的最后一步，本轮尚未发布 Tag，因此未执行。
