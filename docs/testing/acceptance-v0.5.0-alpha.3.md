@@ -43,14 +43,14 @@
 
 ## 本地验证与发行条件
 
-| 门禁       | 结果与边界                                                                                                                                                                                                      |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 自动化基线 | PASS 单元 + 集成 323/323，Chromium E2E 34/34（含 RedNote `/zh`、抖音 `/jingxuan`、Bilibili 首页直播过滤、Gate 判定、真实复制、暂停恢复、弹窗信息中心）                                                          |
-| 静态检查   | PASS 类型、格式、lint 与生产构建。lint 0 错误、6 个原有 console 警告（generate-icons / live-smoke / perf-stress / real-platform-check）                                                                         |
-| 环境       | Windows，Node 26.14.0，pnpm 12.28.0，按锁文件安装（lockfileVersion 9）                                                                                                                                          |
-| 权限和依赖 | PASS 生产 manifest 校验与 `pnpm audit --audit-level high`。13 条精确 host 模式，storage、activeTab、scripting，document_start，仅顶层隔离世界。无 cookies/history/`<all_urls>`/主世界钩子/远程脚本/DNR/跨帧注入 |
-| 内容脚本   | SHA-256 `feb47d6b77770bc980b5c1d284f20ff57857061099b1395f3cd24b5c82a4ce40`，manifest 数字版本 `0.5.0.3`，显示版本 `0.5.0-alpha.3`                                                                               |
-| 人工验收   | NOT_EXECUTED 六站完整人工签字、原生权限提示、商店分发。ACCEPTED_LIMITATION Firefox 与跨域子帧内增强不在本版范围，无长期选择器漂移监测                                                                           |
+| 门禁       | 结果与边界                                                                                                                                                                                                                                  |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 自动化基线 | PASS 单元 + 集成 323/323，Chromium E2E 34/34（含 RedNote `/zh`、抖音 `/jingxuan`、Bilibili 首页直播过滤、Gate 判定、真实复制、暂停恢复、弹窗信息中心）                                                                                      |
+| 静态检查   | PASS 类型、格式、lint 与生产构建。lint 0 错误、6 个原有 console 警告（generate-icons / live-smoke / perf-stress / real-platform-check）。Windows 本地 `format:check` 因检出 CRLF 报告 172 个文件，按 Git 中 LF 内容复核通过，历史文件无变动 |
+| 环境       | Windows，Node 26.14.0，pnpm 12.28.0，按锁文件安装（lockfileVersion 9）                                                                                                                                                                      |
+| 权限和依赖 | PASS 生产 manifest 校验与 `pnpm audit --audit-level high`。13 条精确 host 模式，storage、activeTab、scripting，document_start，仅顶层隔离世界。无 cookies/history/`<all_urls>`/主世界钩子/远程脚本/DNR/跨帧注入                             |
+| 内容脚本   | SHA-256 `feb47d6b77770bc980b5c1d284f20ff57857061099b1395f3cd24b5c82a4ce40`，manifest 数字版本 `0.5.0.3`，显示版本 `0.5.0-alpha.3`                                                                                                           |
+| 人工验收   | NOT_EXECUTED 六站完整人工签字、原生权限提示、商店分发。ACCEPTED_LIMITATION Firefox 与跨域子帧内增强不在本版范围，无长期选择器漂移监测                                                                                                       |
 
 ## 预发布和下载验收
 
