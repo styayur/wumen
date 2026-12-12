@@ -52,6 +52,16 @@
 | 内容脚本   | SHA-256 `feb47d6b77770bc980b5c1d284f20ff57857061099b1395f3cd24b5c82a4ce40`，manifest 数字版本 `0.5.0.3`，显示版本 `0.5.0-alpha.3`                                                                               |
 | 人工验收   | NOT_EXECUTED 六站完整人工签字、原生权限提示、商店分发。ACCEPTED_LIMITATION Firefox 与跨域子帧内增强不在本版范围，无长期选择器漂移监测                                                                           |
 
-## 待完成
+## 预发布和下载验收
 
-发行资产生成、候选包与重新下载双轮校验、Draft PR 与 CI/CodeQL 核验完成后在后续提交回填【预发布和下载验收】一节，不移动 main、不发布 Stable。
+发行资产在本地生成，不发布 Stable、不合入 main。源码 ZIP 归档自提交 `2f0fe0e`（代码与验收证据），本节与下载核验结果随后的提交加入 PR（与 alpha.2 相同：不移动标签、不重复归档）。
+
+**PASS** 候选包与「重新下载」两轮 `release-verify` 均为 44/44：新装 + v0.2.0-rc.1 升级，覆盖 13 条精确 host、storage/activeTab/scripting 三项权限、无 `all_urls`/E2E 消息、新装自动增强、RedNote 本地化与受限视图、抖音播放器默认偏好、Bilibili 直播过滤、v1→v2 迁移、暂停站点保持暂停、旧动态脚本移除与 Popup 渲染。原始输出见 [verification-local-candidate.json](../../.cache/release-0.5.0-alpha.3/verification-local-candidate.json) 与 [verification-downloaded.json](../../.cache/release-0.5.0-alpha.3/verification-downloaded.json)。
+
+| 发行附件                        | SHA-256                                                            |
+| ------------------------------- | ------------------------------------------------------------------ |
+| Chrome MV3                      | `a9f51598df58d58a1614b9fbd5f66a82a4dffb31858e01fe0f44ed1ed08df523` |
+| 源码 ZIP（git archive 2f0fe0e） | `b08381b3e03ba58d02e989ff734c2fcc72dbf2954ffb8561e416496e5f005394` |
+| SHA256SUMS                      | `0de1fb2d573de5b2dc0bfb399a5f37e55f98a111f2947714ecda6ac43e5d5aa2` |
+
+**待完成** 创建 Draft PR 后核验 CI 与 CodeQL；从 GitHub Release 重新下载三份附件并与上面 SHA-256 比对属发布阶段的最后一步，本轮尚未发布 Tag，因此未执行。
