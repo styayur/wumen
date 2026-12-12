@@ -1,6 +1,6 @@
 # 验收记录：v0.5.0-alpha.1 — Core Foundation
 
-目标版本：`v0.5.0-alpha.1`，manifest 版本 `0.5.0`。本记录区分候选本地结果与远端发行门禁，不代表已发布或 Stable。设计见 [Core Foundation](../research/CORE_FOUNDATION_DESIGN.md)。
+已发布：[Wumen v0.5.0-alpha.1 — Core Foundation](https://github.com/styayur/wumen/releases/tag/v0.5.0-alpha.1)，manifest 版本 `0.5.0`，发行提交 `254373c0716c336085e4d43edcb1dcef33985172`。这是 Pre-release，不是 Stable。设计见 [Core Foundation](../research/CORE_FOUNDATION_DESIGN.md)。
 
 - 性能对照基线：`v0.4.0-rc.2`，`a88143b4b2c6783548f1a17b1666470225bcfd86`。rc.2 结果见 [历史验收记录](acceptance-2026-12-11-v0.4.0-rc.2.md)，不继承为 alpha.1 证据。
 - 分支起点：`536142d1465d16cc1abb7523037c6fc85b5f4194`，与构建对照基线分开记录。
@@ -16,7 +16,7 @@
 | `automated`      | 50 次暂停／恢复与路由循环、旧任务释放与 DOM 恢复 | 本地通过       |
 | `automated`      | 生产构建、manifest 对照、依赖审计                | 本地通过       |
 | `automated`      | 同浏览器三对性能试验                             | 本地已测，见下 |
-| `automated`      | 最终提交的 CI、CodeQL 与发行工件校验             | 远端核验待完成 |
+| `automated`      | 最终提交的 CI、CodeQL 与发行工件校验             | 全部通过       |
 | `live`           | 六站点匿名公网观察                               | 未执行         |
 | `manual`         | 六站点人工交互与适用的登录态复核                 | 未执行         |
 
@@ -33,7 +33,12 @@
 - TypeScript、ESLint（6 条历史警告，无错误）、Prettier、Vitest **274/274**（18 文件）、Chromium Playwright **28/28**、生产构建和 manifest 审计通过。依赖审计未报已知漏洞。逐字段对照 RC2，两版权限、host、内容脚本声明相同。
 - 50 次暂停/恢复与路由循环通过；销毁后注册资源归零，并验证了快速提交只保留最新 generation。
 - 本地发行工件 44/44：独立重算 ZIP 的 SHA-256，验证全新安装及 v0.2.0-rc.1 种子配置原位升级。种子在旧版安装时的权限校正结束后写入；验证设置迁移与升级后的实际 manifest 授权，不模拟原生授权弹窗，也不宣称旧版可选授权已经人工验收。
-- CI、CodeQL、最终下载资产及其 SHA-256 不是上述本地证据的一部分；在核验前均不视为通过。未做真实公网和人工验收。
+
+## 远端发行复核
+
+- [CI 五个 job](https://github.com/styayur/wumen/actions/runs/48928583662)与 [CodeQL](https://github.com/styayur/wumen/actions/runs/48928583667)均通过；检查绑定发行提交。PR 保持草稿，未合并 `main`。
+- GitHub 草稿下载独立重算 SHA-256，并通过全部 44 项安装／升级断言。发布后从公开 Release 再下载三份文件，逐字节与验证过的草稿资产一致；两个归档的摘要同时匹配 `SHA256SUMS` 与 GitHub 服务端摘要。完整摘要和断言见 [下载复验 JSON](release-verify-v0.5.0-alpha.1.json)。
+- 已核对源码 ZIP 的归档提交标记、正式预发布状态和 Git 标签的实际提交。历史 RC2 与 `main` 未更改。未做真实公网、原生可选授权弹窗和 Chrome Web Store 人工验收。
 
 ## 三对生产构建对照
 
@@ -51,5 +56,9 @@ Chromium `159.0.8154.6`，三对均有效；下表为范围或每对恒定值。
 | 渲染器 DOM 监听器（同轮前后） |                  38 → 38 |                  42 → 42 |
 | 诊断观察器（同轮前后）        |      1 → 1（仅旧适配器） |            1 → 1（共享） |
 | 诊断定时器（同轮前后）        |                     未测 |                    0 → 0 |
+
+## 正式 ZIP 的三对复测
+
+WXT 发行 ZIP 的解包树 SHA-256 为 `7d3d176fae6aabec91d8cd306bfe8eb01a48babcffd68e79c2394851d40bd494`，与上表使用的生产构建树不同，因此对正式 ZIP 独立复测并保留 [原始数据](perf-packaged-v0.5.0-alpha.1.json)。三对均正确分类 20/20 张卡片，回调均为 96 → 48，选择器扫描均为 384 → 384，p50/p95 均为 0.20/0.40 ms。alpha 每对局部处理 1,528 个节点次，RC2 缺测；两版均未检测到长任务。堆增长 RC2 为 +837,808 至 +865,868 B，alpha 为 +804,244 至 +843,604 B。渲染器监听器同轮前后分别恒为 38 与 42。
 
 回调减半，不代表规则或 Gate 查询减半。两版诊断观察器的统计范围不同，不直接比较；堆差值不证明无泄漏。后续迁移门槛见 [alpha.2 退出条件](../research/CORE_FOUNDATION_DESIGN.md#alpha2-退出条件)。

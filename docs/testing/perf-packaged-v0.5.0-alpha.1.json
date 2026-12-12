@@ -1,0 +1,945 @@
+{
+  "schemaVersion": 1,
+  "measuredAt": "2026-12-12T04:06:10.999Z",
+  "inputs": {
+    "rc2": {
+      "directory": ".cache/rc2-baseline/extension",
+      "version": "0.4.0",
+      "versionName": null,
+      "treeSha256": "62134f59c66f8dd6d10bdca92f7dcb4433d4f274da897301a2fbbe759084cd7e",
+      "worker": "background.js",
+      "scripts": ["content-scripts/wumen.js"]
+    },
+    "alpha": {
+      "directory": ".cache/release-0.5.0-alpha.1/work-local-candidate/ext-downloaded",
+      "version": "0.5.0",
+      "versionName": null,
+      "treeSha256": "7d3d176fae6aabec91d8cd306bfe8eb01a48babcffd68e79c2394851d40bd494",
+      "worker": "background.js",
+      "scripts": ["content-scripts/wumen.js"]
+    }
+  },
+  "identicalBuildBytes": false,
+  "environment": {
+    "node": "v26.14.0",
+    "platform": "win32",
+    "arch": "x64",
+    "osRelease": "10.0.26300",
+    "cpu": "AMD Ryzen 7 H 255 w/ Radeon 780M Graphics",
+    "logicalParallelism": 16
+  },
+  "workload": {
+    "url": "https://www.bilibili.com/",
+    "fixtureSha256": "d9759a5f8016607bcaf7ae628bfbc8355370c80f48061f7c927f9722290055cf",
+    "batches": 24,
+    "cardsPerBatch": 20,
+    "cadenceMs": 240,
+    "tailMs": 1500,
+    "warmupMs": 1500
+  },
+  "limitations": [
+    "One synthetic Bilibili feed, no SPA navigation or other platforms. Sequential fresh browser profiles, alternating build order; same requested cadence, not exact wall-clock timing.",
+    "Versions are caller labels; tree hashes identify bytes, not commits. Identical bytes are useful only as a harness self-check.",
+    "Engine percentile samples are not workload-only or pooled across pairs. Selector scans exclude enhancement/gate queries not counted by EnginePerformance.",
+    "Observer counts are actual callback entries, not observer registration counts, records, or debounced rule runs. CDP startup hook wraps MutationObserver in the extension realm for both builds and may add overhead.",
+    "Incremental node counts use only the extension scheduler counter, not added nodes, unique mutation targets, or total work by legacy rules.",
+    "Long tasks and CDP heap and DOM listener metrics are not extension-only. Heap growth includes fixture allocations and uncontrolled GC; it is not evidence of a leak.",
+    "Diagnostic resource counters have build-specific coverage, and are not compared with one another. Missing fields (e.g. untracked timers) are unavailable, not zero."
+  ],
+  "pairs": [
+    {
+      "pair": 1,
+      "order": ["rc2", "alpha"],
+      "rc2": {
+        "browser": {
+          "protocolVersion": "1.3",
+          "product": "Chrome/159.0.8154.6",
+          "revision": "@98a2592026af8d673b9fa83b626ac68bdf4ae78a",
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+          "jsVersion": "15.9.128.1"
+        },
+        "valid": true,
+        "elapsedMs": 13327.09999999404,
+        "finalCorrectlyClassified": 20,
+        "longTasks": {
+          "status": "ok",
+          "source": "Page Long Tasks API (all attribution)",
+          "value": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          }
+        },
+        "ruleRunMs": {
+          "status": "ok",
+          "value": {
+            "p50Ms": 0.2,
+            "p95Ms": 0.4,
+            "samples": 49
+          },
+          "source": "EnginePerformance rolling latest 120 runs (may include warm-up)"
+        },
+        "ruleRuns": {
+          "status": "ok",
+          "value": 48,
+          "source": "EnginePerformance.totalRuns"
+        },
+        "selectorScans": {
+          "status": "ok",
+          "value": 384,
+          "source": "EnginePerformance.selectorScans (rule engine only)"
+        },
+        "domObserverCallbacks": {
+          "status": "ok",
+          "value": 96,
+          "source": "Native MutationObserver callback entries in hooked content-script realms"
+        },
+        "incrementalNodes": {
+          "status": "unavailable",
+          "reason": "Before: Missing TaskScheduler.processedNodes (repeat processing counts again)"
+        },
+        "heapBytes": {
+          "before": {
+            "status": "ok",
+            "value": 3786212,
+            "source": "CDP Runtime.getHeapUsage.usedSize (isolate bytes)"
+          },
+          "after": {
+            "status": "ok",
+            "value": 4652080,
+            "source": "CDP Runtime.getHeapUsage.usedSize (isolate bytes)"
+          },
+          "growth": {
+            "status": "ok",
+            "value": 865868,
+            "source": "CDP Runtime.getHeapUsage.usedSize (isolate bytes)"
+          }
+        },
+        "resources": {
+          "observers": {
+            "before": {
+              "status": "ok",
+              "value": 1,
+              "source": "resourceCounters.mutationObservers"
+            },
+            "after": {
+              "status": "ok",
+              "value": 1,
+              "source": "resourceCounters.mutationObservers"
+            }
+          },
+          "listeners": {
+            "before": {
+              "status": "ok",
+              "value": 11,
+              "source": "resourceCounters.eventListeners"
+            },
+            "after": {
+              "status": "ok",
+              "value": 11,
+              "source": "resourceCounters.eventListeners"
+            }
+          },
+          "timers": {
+            "before": {
+              "status": "unavailable",
+              "reason": "Missing resourceCounters.timers"
+            },
+            "after": {
+              "status": "unavailable",
+              "reason": "Missing resourceCounters.timers"
+            }
+          },
+          "rendererDomListeners": {
+            "before": {
+              "status": "ok",
+              "value": 38,
+              "source": "CDP JSEventListeners (renderer-wide DOM listeners)"
+            },
+            "after": {
+              "status": "ok",
+              "value": 38,
+              "source": "CDP JSEventListeners (renderer-wide DOM listeners)"
+            },
+            "growth": {
+              "status": "ok",
+              "value": 0,
+              "source": "CDP JSEventListeners (renderer-wide DOM listeners)"
+            }
+          }
+        },
+        "diagnosticErrors": []
+      },
+      "alpha": {
+        "browser": {
+          "protocolVersion": "1.3",
+          "product": "Chrome/159.0.8154.6",
+          "revision": "@98a2592026af8d673b9fa83b626ac68bdf4ae78a",
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+          "jsVersion": "15.9.128.1"
+        },
+        "valid": true,
+        "elapsedMs": 13417.19999999553,
+        "finalCorrectlyClassified": 20,
+        "longTasks": {
+          "status": "ok",
+          "source": "Page Long Tasks API (all attribution)",
+          "value": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          }
+        },
+        "ruleRunMs": {
+          "status": "ok",
+          "value": {
+            "p50Ms": 0.2,
+            "p95Ms": 0.4,
+            "samples": 49
+          },
+          "source": "EnginePerformance rolling latest 120 runs (may include warm-up)"
+        },
+        "ruleRuns": {
+          "status": "ok",
+          "value": 48,
+          "source": "EnginePerformance.totalRuns"
+        },
+        "selectorScans": {
+          "status": "ok",
+          "value": 384,
+          "source": "EnginePerformance.selectorScans (rule engine only)"
+        },
+        "domObserverCallbacks": {
+          "status": "ok",
+          "value": 48,
+          "source": "Native MutationObserver callback entries in hooked content-script realms"
+        },
+        "incrementalNodes": {
+          "status": "ok",
+          "value": 1528,
+          "source": "TaskScheduler.processedNodes (repeat processing counts again)"
+        },
+        "heapBytes": {
+          "before": {
+            "status": "ok",
+            "value": 3704212,
+            "source": "CDP Runtime.getHeapUsage.usedSize (isolate bytes)"
+          },
+          "after": {
+            "status": "ok",
+            "value": 4514100,
+            "source": "CDP Runtime.getHeapUsage.usedSize (isolate bytes)"
+          },
+          "growth": {
+            "status": "ok",
+            "value": 809888,
+            "source": "CDP Runtime.getHeapUsage.usedSize (isolate bytes)"
+          }
+        },
+        "resources": {
+          "observers": {
+            "before": {
+              "status": "ok",
+              "value": 1,
+              "source": "resourceCounters.mutationObservers"
+            },
+            "after": {
+              "status": "ok",
+              "value": 1,
+              "source": "resourceCounters.mutationObservers"
+            }
+          },
+          "listeners": {
+            "before": {
+              "status": "ok",
+              "value": 16,
+              "source": "resourceCounters.eventListeners"
+            },
+            "after": {
+              "status": "ok",
+              "value": 16,
+              "source": "resourceCounters.eventListeners"
+            }
+          },
+          "timers": {
+            "before": {
+              "status": "ok",
+              "value": 0,
+              "source": "resourceCounters.timers"
+            },
+            "after": {
+              "status": "ok",
+              "value": 0,
+              "source": "resourceCounters.timers"
+            }
+          },
+          "rendererDomListeners": {
+            "before": {
+              "status": "ok",
+              "value": 42,
+              "source": "CDP JSEventListeners (renderer-wide DOM listeners)"
+            },
+            "after": {
+              "status": "ok",
+              "value": 42,
+              "source": "CDP JSEventListeners (renderer-wide DOM listeners)"
+            },
+            "growth": {
+              "status": "ok",
+              "value": 0,
+              "source": "CDP JSEventListeners (renderer-wide DOM listeners)"
+            }
+          }
+        },
+        "diagnosticErrors": []
+      },
+      "delta": {
+        "p50Ms": {
+          "status": "ok",
+          "value": 0,
+          "source": "alpha minus RC2"
+        },
+        "p95Ms": {
+          "status": "ok",
+          "value": 0,
+          "source": "alpha minus RC2"
+        },
+        "ruleRuns": {
+          "status": "ok",
+          "value": 0,
+          "source": "alpha minus RC2"
+        },
+        "selectorScans": {
+          "status": "ok",
+          "value": 0,
+          "source": "alpha minus RC2"
+        },
+        "domObserverCallbacks": {
+          "status": "ok",
+          "value": -48,
+          "source": "alpha minus RC2"
+        },
+        "incrementalNodes": {
+          "status": "unavailable",
+          "reason": "One or both sides unavailable"
+        },
+        "longTaskCount": {
+          "status": "ok",
+          "value": 0,
+          "source": "alpha minus RC2"
+        },
+        "longTaskTotalMs": {
+          "status": "ok",
+          "value": 0,
+          "source": "alpha minus RC2"
+        },
+        "heapGrowthBytes": {
+          "status": "ok",
+          "value": -55980,
+          "source": "alpha minus RC2"
+        },
+        "rendererDomListenerGrowth": {
+          "status": "ok",
+          "value": 0,
+          "source": "alpha minus RC2"
+        }
+      }
+    },
+    {
+      "pair": 2,
+      "order": ["alpha", "rc2"],
+      "alpha": {
+        "browser": {
+          "protocolVersion": "1.3",
+          "product": "Chrome/159.0.8154.6",
+          "revision": "@98a2592026af8d673b9fa83b626ac68bdf4ae78a",
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+          "jsVersion": "15.9.128.1"
+        },
+        "valid": true,
+        "elapsedMs": 13351.79999999702,
+        "finalCorrectlyClassified": 20,
+        "longTasks": {
+          "status": "ok",
+          "source": "Page Long Tasks API (all attribution)",
+          "value": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          }
+        },
+        "ruleRunMs": {
+          "status": "ok",
+          "value": {
+            "p50Ms": 0.2,
+            "p95Ms": 0.4,
+            "samples": 49
+          },
+          "source": "EnginePerformance rolling latest 120 runs (may include warm-up)"
+        },
+        "ruleRuns": {
+          "status": "ok",
+          "value": 48,
+          "source": "EnginePerformance.totalRuns"
+        },
+        "selectorScans": {
+          "status": "ok",
+          "value": 384,
+          "source": "EnginePerformance.selectorScans (rule engine only)"
+        },
+        "domObserverCallbacks": {
+          "status": "ok",
+          "value": 48,
+          "source": "Native MutationObserver callback entries in hooked content-script realms"
+        },
+        "incrementalNodes": {
+          "status": "ok",
+          "value": 1528,
+          "source": "TaskScheduler.processedNodes (repeat processing counts again)"
+        },
+        "heapBytes": {
+          "before": {
+            "status": "ok",
+            "value": 3686116,
+            "source": "CDP Runtime.getHeapUsage.usedSize (isolate bytes)"
+          },
+          "after": {
+            "status": "ok",
+            "value": 4529720,
+            "source": "CDP Runtime.getHeapUsage.usedSize (isolate bytes)"
+          },
+          "growth": {
+            "status": "ok",
+            "value": 843604,
+            "source": "CDP Runtime.getHeapUsage.usedSize (isolate bytes)"
+          }
+        },
+        "resources": {
+          "observers": {
+            "before": {
+              "status": "ok",
+              "value": 1,
+              "source": "resourceCounters.mutationObservers"
+            },
+            "after": {
+              "status": "ok",
+              "value": 1,
+              "source": "resourceCounters.mutationObservers"
+            }
+          },
+          "listeners": {
+            "before": {
+              "status": "ok",
+              "value": 16,
+              "source": "resourceCounters.eventListeners"
+            },
+            "after": {
+              "status": "ok",
+              "value": 16,
+              "source": "resourceCounters.eventListeners"
+            }
+          },
+          "timers": {
+            "before": {
+              "status": "ok",
+              "value": 0,
+              "source": "resourceCounters.timers"
+            },
+            "after": {
+              "status": "ok",
+              "value": 0,
+              "source": "resourceCounters.timers"
+            }
+          },
+          "rendererDomListeners": {
+            "before": {
+              "status": "ok",
+              "value": 42,
+              "source": "CDP JSEventListeners (renderer-wide DOM listeners)"
+            },
+            "after": {
+              "status": "ok",
+              "value": 42,
+              "source": "CDP JSEventListeners (renderer-wide DOM listeners)"
+            },
+            "growth": {
+              "status": "ok",
+              "value": 0,
+              "source": "CDP JSEventListeners (renderer-wide DOM listeners)"
+            }
+          }
+        },
+        "diagnosticErrors": []
+      },
+      "rc2": {
+        "browser": {
+          "protocolVersion": "1.3",
+          "product": "Chrome/159.0.8154.6",
+          "revision": "@98a2592026af8d673b9fa83b626ac68bdf4ae78a",
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+          "jsVersion": "15.9.128.1"
+        },
+        "valid": true,
+        "elapsedMs": 13323.89999999851,
+        "finalCorrectlyClassified": 20,
+        "longTasks": {
+          "status": "ok",
+          "source": "Page Long Tasks API (all attribution)",
+          "value": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          }
+        },
+        "ruleRunMs": {
+          "status": "ok",
+          "value": {
+            "p50Ms": 0.2,
+            "p95Ms": 0.4,
+            "samples": 49
+          },
+          "source": "EnginePerformance rolling latest 120 runs (may include warm-up)"
+        },
+        "ruleRuns": {
+          "status": "ok",
+          "value": 48,
+          "source": "EnginePerformance.totalRuns"
+        },
+        "selectorScans": {
+          "status": "ok",
+          "value": 384,
+          "source": "EnginePerformance.selectorScans (rule engine only)"
+        },
+        "domObserverCallbacks": {
+          "status": "ok",
+          "value": 96,
+          "source": "Native MutationObserver callback entries in hooked content-script realms"
+        },
+        "incrementalNodes": {
+          "status": "unavailable",
+          "reason": "Before: Missing TaskScheduler.processedNodes (repeat processing counts again)"
+        },
+        "heapBytes": {
+          "before": {
+            "status": "ok",
+            "value": 3785168,
+            "source": "CDP Runtime.getHeapUsage.usedSize (isolate bytes)"
+          },
+          "after": {
+            "status": "ok",
+            "value": 4635892,
+            "source": "CDP Runtime.getHeapUsage.usedSize (isolate bytes)"
+          },
+          "growth": {
+            "status": "ok",
+            "value": 850724,
+            "source": "CDP Runtime.getHeapUsage.usedSize (isolate bytes)"
+          }
+        },
+        "resources": {
+          "observers": {
+            "before": {
+              "status": "ok",
+              "value": 1,
+              "source": "resourceCounters.mutationObservers"
+            },
+            "after": {
+              "status": "ok",
+              "value": 1,
+              "source": "resourceCounters.mutationObservers"
+            }
+          },
+          "listeners": {
+            "before": {
+              "status": "ok",
+              "value": 11,
+              "source": "resourceCounters.eventListeners"
+            },
+            "after": {
+              "status": "ok",
+              "value": 11,
+              "source": "resourceCounters.eventListeners"
+            }
+          },
+          "timers": {
+            "before": {
+              "status": "unavailable",
+              "reason": "Missing resourceCounters.timers"
+            },
+            "after": {
+              "status": "unavailable",
+              "reason": "Missing resourceCounters.timers"
+            }
+          },
+          "rendererDomListeners": {
+            "before": {
+              "status": "ok",
+              "value": 38,
+              "source": "CDP JSEventListeners (renderer-wide DOM listeners)"
+            },
+            "after": {
+              "status": "ok",
+              "value": 38,
+              "source": "CDP JSEventListeners (renderer-wide DOM listeners)"
+            },
+            "growth": {
+              "status": "ok",
+              "value": 0,
+              "source": "CDP JSEventListeners (renderer-wide DOM listeners)"
+            }
+          }
+        },
+        "diagnosticErrors": []
+      },
+      "delta": {
+        "p50Ms": {
+          "status": "ok",
+          "value": 0,
+          "source": "alpha minus RC2"
+        },
+        "p95Ms": {
+          "status": "ok",
+          "value": 0,
+          "source": "alpha minus RC2"
+        },
+        "ruleRuns": {
+          "status": "ok",
+          "value": 0,
+          "source": "alpha minus RC2"
+        },
+        "selectorScans": {
+          "status": "ok",
+          "value": 0,
+          "source": "alpha minus RC2"
+        },
+        "domObserverCallbacks": {
+          "status": "ok",
+          "value": -48,
+          "source": "alpha minus RC2"
+        },
+        "incrementalNodes": {
+          "status": "unavailable",
+          "reason": "One or both sides unavailable"
+        },
+        "longTaskCount": {
+          "status": "ok",
+          "value": 0,
+          "source": "alpha minus RC2"
+        },
+        "longTaskTotalMs": {
+          "status": "ok",
+          "value": 0,
+          "source": "alpha minus RC2"
+        },
+        "heapGrowthBytes": {
+          "status": "ok",
+          "value": -7120,
+          "source": "alpha minus RC2"
+        },
+        "rendererDomListenerGrowth": {
+          "status": "ok",
+          "value": 0,
+          "source": "alpha minus RC2"
+        }
+      }
+    },
+    {
+      "pair": 3,
+      "order": ["rc2", "alpha"],
+      "rc2": {
+        "browser": {
+          "protocolVersion": "1.3",
+          "product": "Chrome/159.0.8154.6",
+          "revision": "@98a2592026af8d673b9fa83b626ac68bdf4ae78a",
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+          "jsVersion": "15.9.128.1"
+        },
+        "valid": true,
+        "elapsedMs": 13185.10000000149,
+        "finalCorrectlyClassified": 20,
+        "longTasks": {
+          "status": "ok",
+          "source": "Page Long Tasks API (all attribution)",
+          "value": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          }
+        },
+        "ruleRunMs": {
+          "status": "ok",
+          "value": {
+            "p50Ms": 0.2,
+            "p95Ms": 0.4,
+            "samples": 49
+          },
+          "source": "EnginePerformance rolling latest 120 runs (may include warm-up)"
+        },
+        "ruleRuns": {
+          "status": "ok",
+          "value": 48,
+          "source": "EnginePerformance.totalRuns"
+        },
+        "selectorScans": {
+          "status": "ok",
+          "value": 384,
+          "source": "EnginePerformance.selectorScans (rule engine only)"
+        },
+        "domObserverCallbacks": {
+          "status": "ok",
+          "value": 96,
+          "source": "Native MutationObserver callback entries in hooked content-script realms"
+        },
+        "incrementalNodes": {
+          "status": "unavailable",
+          "reason": "Before: Missing TaskScheduler.processedNodes (repeat processing counts again)"
+        },
+        "heapBytes": {
+          "before": {
+            "status": "ok",
+            "value": 3786588,
+            "source": "CDP Runtime.getHeapUsage.usedSize (isolate bytes)"
+          },
+          "after": {
+            "status": "ok",
+            "value": 4624396,
+            "source": "CDP Runtime.getHeapUsage.usedSize (isolate bytes)"
+          },
+          "growth": {
+            "status": "ok",
+            "value": 837808,
+            "source": "CDP Runtime.getHeapUsage.usedSize (isolate bytes)"
+          }
+        },
+        "resources": {
+          "observers": {
+            "before": {
+              "status": "ok",
+              "value": 1,
+              "source": "resourceCounters.mutationObservers"
+            },
+            "after": {
+              "status": "ok",
+              "value": 1,
+              "source": "resourceCounters.mutationObservers"
+            }
+          },
+          "listeners": {
+            "before": {
+              "status": "ok",
+              "value": 11,
+              "source": "resourceCounters.eventListeners"
+            },
+            "after": {
+              "status": "ok",
+              "value": 11,
+              "source": "resourceCounters.eventListeners"
+            }
+          },
+          "timers": {
+            "before": {
+              "status": "unavailable",
+              "reason": "Missing resourceCounters.timers"
+            },
+            "after": {
+              "status": "unavailable",
+              "reason": "Missing resourceCounters.timers"
+            }
+          },
+          "rendererDomListeners": {
+            "before": {
+              "status": "ok",
+              "value": 38,
+              "source": "CDP JSEventListeners (renderer-wide DOM listeners)"
+            },
+            "after": {
+              "status": "ok",
+              "value": 38,
+              "source": "CDP JSEventListeners (renderer-wide DOM listeners)"
+            },
+            "growth": {
+              "status": "ok",
+              "value": 0,
+              "source": "CDP JSEventListeners (renderer-wide DOM listeners)"
+            }
+          }
+        },
+        "diagnosticErrors": []
+      },
+      "alpha": {
+        "browser": {
+          "protocolVersion": "1.3",
+          "product": "Chrome/159.0.8154.6",
+          "revision": "@98a2592026af8d673b9fa83b626ac68bdf4ae78a",
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+          "jsVersion": "15.9.128.1"
+        },
+        "valid": true,
+        "elapsedMs": 13232.5,
+        "finalCorrectlyClassified": 20,
+        "longTasks": {
+          "status": "ok",
+          "source": "Page Long Tasks API (all attribution)",
+          "value": {
+            "count": 0,
+            "totalMs": 0,
+            "maxMs": 0
+          }
+        },
+        "ruleRunMs": {
+          "status": "ok",
+          "value": {
+            "p50Ms": 0.2,
+            "p95Ms": 0.4,
+            "samples": 49
+          },
+          "source": "EnginePerformance rolling latest 120 runs (may include warm-up)"
+        },
+        "ruleRuns": {
+          "status": "ok",
+          "value": 48,
+          "source": "EnginePerformance.totalRuns"
+        },
+        "selectorScans": {
+          "status": "ok",
+          "value": 384,
+          "source": "EnginePerformance.selectorScans (rule engine only)"
+        },
+        "domObserverCallbacks": {
+          "status": "ok",
+          "value": 48,
+          "source": "Native MutationObserver callback entries in hooked content-script realms"
+        },
+        "incrementalNodes": {
+          "status": "ok",
+          "value": 1528,
+          "source": "TaskScheduler.processedNodes (repeat processing counts again)"
+        },
+        "heapBytes": {
+          "before": {
+            "status": "ok",
+            "value": 3708564,
+            "source": "CDP Runtime.getHeapUsage.usedSize (isolate bytes)"
+          },
+          "after": {
+            "status": "ok",
+            "value": 4512808,
+            "source": "CDP Runtime.getHeapUsage.usedSize (isolate bytes)"
+          },
+          "growth": {
+            "status": "ok",
+            "value": 804244,
+            "source": "CDP Runtime.getHeapUsage.usedSize (isolate bytes)"
+          }
+        },
+        "resources": {
+          "observers": {
+            "before": {
+              "status": "ok",
+              "value": 1,
+              "source": "resourceCounters.mutationObservers"
+            },
+            "after": {
+              "status": "ok",
+              "value": 1,
+              "source": "resourceCounters.mutationObservers"
+            }
+          },
+          "listeners": {
+            "before": {
+              "status": "ok",
+              "value": 16,
+              "source": "resourceCounters.eventListeners"
+            },
+            "after": {
+              "status": "ok",
+              "value": 16,
+              "source": "resourceCounters.eventListeners"
+            }
+          },
+          "timers": {
+            "before": {
+              "status": "ok",
+              "value": 0,
+              "source": "resourceCounters.timers"
+            },
+            "after": {
+              "status": "ok",
+              "value": 0,
+              "source": "resourceCounters.timers"
+            }
+          },
+          "rendererDomListeners": {
+            "before": {
+              "status": "ok",
+              "value": 42,
+              "source": "CDP JSEventListeners (renderer-wide DOM listeners)"
+            },
+            "after": {
+              "status": "ok",
+              "value": 42,
+              "source": "CDP JSEventListeners (renderer-wide DOM listeners)"
+            },
+            "growth": {
+              "status": "ok",
+              "value": 0,
+              "source": "CDP JSEventListeners (renderer-wide DOM listeners)"
+            }
+          }
+        },
+        "diagnosticErrors": []
+      },
+      "delta": {
+        "p50Ms": {
+          "status": "ok",
+          "value": 0,
+          "source": "alpha minus RC2"
+        },
+        "p95Ms": {
+          "status": "ok",
+          "value": 0,
+          "source": "alpha minus RC2"
+        },
+        "ruleRuns": {
+          "status": "ok",
+          "value": 0,
+          "source": "alpha minus RC2"
+        },
+        "selectorScans": {
+          "status": "ok",
+          "value": 0,
+          "source": "alpha minus RC2"
+        },
+        "domObserverCallbacks": {
+          "status": "ok",
+          "value": -48,
+          "source": "alpha minus RC2"
+        },
+        "incrementalNodes": {
+          "status": "unavailable",
+          "reason": "One or both sides unavailable"
+        },
+        "longTaskCount": {
+          "status": "ok",
+          "value": 0,
+          "source": "alpha minus RC2"
+        },
+        "longTaskTotalMs": {
+          "status": "ok",
+          "value": 0,
+          "source": "alpha minus RC2"
+        },
+        "heapGrowthBytes": {
+          "status": "ok",
+          "value": -33564,
+          "source": "alpha minus RC2"
+        },
+        "rendererDomListenerGrowth": {
+          "status": "ok",
+          "value": 0,
+          "source": "alpha minus RC2"
+        }
+      }
+    }
+  ]
+}

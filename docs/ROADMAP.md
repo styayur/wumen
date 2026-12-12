@@ -64,7 +64,7 @@
 - [x] RuleSpec 与旧规则兼容、PageContext、ObserverHub 和页面资源作用域。
 - [x] Bilibili 直播推荐和抖音播放器偏好接入共享观察，以局部变化为输入。
 - [x] Gate 接入页面作用域，保留站点探针；访问保护作为规则执行的输入。
-- [ ] 候选质量门禁与发行复核按 [alpha.1 验收记录](testing/acceptance-v0.5.0-alpha.1.md)收口。
+- [x] 通过候选质量门禁和下载复验，发布 alpha.1；真实站点人工验收另行记录。见 [alpha.1 验收记录](testing/acceptance-v0.5.0-alpha.1.md)。
 
 ### v0.5.0-alpha.2
 
