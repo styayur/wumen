@@ -646,6 +646,8 @@ async function scenarioMigrateFromV020() {
 
   const oldContext = await launchWithExtension(profileDir, extensionDir);
   const oldWorker = await getWorker(oldContext);
+  // Let the old worker finish its install-time reconciliation before seeding the migration fixture.
+  await sleep(1000);
   const v1Seed = { schemaVersion: 1, sites: seedFeatures };
   await storageSet(oldWorker, LEGACY_STORAGE_KEY, v1Seed);
   await sleep(500);
@@ -657,8 +659,11 @@ async function scenarioMigrateFromV020() {
   );
   await oldWorker.evaluate(
     async (specs) => {
+      const registered = await globalThis.chrome.scripting.getRegisteredContentScripts();
       for (const spec of specs) {
-        await globalThis.chrome.scripting.registerContentScripts([spec]);
+        if (!registered.some(({ id }) => id === spec.id)) {
+          await globalThis.chrome.scripting.registerContentScripts([spec]);
+        }
       }
     },
     LEGACY_DYNAMIC_SCRIPTS.map(({ siteId, pattern }) => ({
@@ -721,7 +726,7 @@ async function scenarioMigrateFromV020() {
   expectTrue(
     Object.values(permissions.contains).every(Boolean),
     scenario,
-    'legacy-grant-covers-legacy-origins',
+    'upgraded-manifest-covers-legacy-origins',
     JSON.stringify(permissions.origins),
   );
 
