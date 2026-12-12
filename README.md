@@ -5,7 +5,7 @@ Open the web. Close the noise.
 
 Wumen 是一个本地优先的 Chrome 扩展：在用户授予站点访问后，自动移除登录遮罩、广告和 App 引导，恢复正文复制与视频页体验。v0.4.0 引入 Gate Intelligence：先判断站点在阻止什么、内容是否真的可用，再决定自动恢复还是如实说明。所有修改可逆，暂停即恢复原页面。
 
-> 本分支为 `v0.5.0-alpha.2`，Chrome 版本号为 `0.5.0.2`。开关表示站点设置，下一行说明当前页面的实际效果。抖音沿用原生清屏、弹幕开关，保留用户手动选择。参见[实测记录](docs/testing/douyin-v0.5.0-alpha.2.md)和[六站验收矩阵](docs/testing/PLATFORM_ACCEPTANCE_MATRIX.md)。
+> 本分支为 `v0.5.0-alpha.3`，Chrome 版本号为 `0.5.0.3`。开关表示站点设置，下一行说明当前页面的实际效果。抖音沿用原生清屏、弹幕开关，换片后重新读取并保留用户手动选择。参见[实测记录](docs/testing/douyin-next-video-v0.5.0-alpha.3.md)和[六站验收矩阵](docs/testing/PLATFORM_ACCEPTANCE_MATRIX.md)。
 
 ![Popup 主界面](docs/testing/screenshots/alpha2-popup-main.png)
 
