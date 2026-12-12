@@ -69,4 +69,18 @@ Chrome Default 登记的解压扩展 ID 为 `lhob…moij（本机 ID 已脱敏�
 
 Chrome 数字版本 `0.5.0.2` 高于 alpha.1 的 `0.5.0`，显示版本 `0.5.0-alpha.2`。生产 ZIP SHA-256 为 `ffe7e2636377d4086a6b0d938ec9ee45ff8b049dbcd2a06cb25201b2baf607f0`，内容脚本 SHA-256 为 `006021b4d4cd1d5e39c1a9e2a400156976d1219483608c7252df2151f826df29`。源码 ZIP 从发布提交归档，最终摘要随 SHA256SUMS 分发。
 
-截至候选冻结，PR 远端检查、发布和重新下载验包为 **NOT_EXECUTED**。先提交完整草稿 PR，待 CI、CodeQL 和候选包复核通过后，才从同一提交独立预发布。发布后另附下载验证，保留标签不动。建议由所有者完成上述受阻项目和人工检查后再决定合并，不自动合入 main 或发布稳定版。
+## 预发布和下载验收
+
+**PASS** 先创建 [PR #3](https://github.com/styayur/wumen/pull/3)，再核验 [CI](https://github.com/styayur/wumen/actions/runs/48954836628) 和 [CodeQL](https://github.com/styayur/wumen/actions/runs/48954836515)。提交 `72cf26f79475085cf3ecc8a87e677c543c6cd57f` 的 7 个检查结果全部通过，包含 6 项规则要求和额外的 CodeQL 结果。main 与 PR 的开放代码扫描告警均为 0。CI 生产产物与已实测的 Windows ZIP 解包各有 13 个文件。9 个逐字节一致，含脚本、样式和清单。popup.html、wumen.svg 和两份语言文件仅有回车字符差异。
+
+2026-12-12 16:57:17 上海时间发布 [v0.5.0-alpha.2](https://github.com/styayur/wumen/releases/tag/v0.5.0-alpha.2)。远端标签指向上述提交，发布元数据为 prerelease=true、draft=false。未发布 Stable，未合入 main。源码归档只包含该提交。此节和下载结果随之后的文档提交加入 PR，不移动标签。
+
+**PASS** 从 GitHub 重新下载三份附件，逐一与本地发布资产及 GitHub digest 比对。全部一致。对下载目录运行 `node scripts/release-verify.mjs --version=0.5.0-alpha.2`，[44/44 项通过](release-verify-v0.5.0-alpha.2.json)，包括新装、v1 设置迁移及还原。文件中的扩展 ID 来自临时验证目录。上述实机权限弹窗、商店与六站人工验收状态保持不变。
+
+| 发行附件                                                                                                               | SHA-256                                                            |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| [Chrome MV3](https://github.com/styayur/wumen/releases/download/v0.5.0-alpha.2/wumen-0.5.0-alpha.2-chrome-mv3.zip)     | `ffe7e2636377d4086a6b0d938ec9ee45ff8b049dbcd2a06cb25201b2baf607f0` |
+| [单独附带的源码 ZIP](https://github.com/styayur/wumen/releases/download/v0.5.0-alpha.2/wumen-0.5.0-alpha.2-source.zip) | `7d492c3cda97421b8125a1d56a21a2860049ff3afdb9c6890f116124f1c78c79` |
+| [SHA256SUMS](https://github.com/styayur/wumen/releases/download/v0.5.0-alpha.2/SHA256SUMS)                             | `b16a1dd4a45ce52cdc31bedfcf3c870c19ac296838fe664feb3dab4c5ef4896a` |
+
+**合并建议** 保留草稿。优先由所有者复核目标页、真实原生权限交互、Bilibili 播放和登录受阻的站点。评估整批替换的查询代价后，集中评审本 PR。它已包含 PR #1 的基础工作，无须重复合并。
