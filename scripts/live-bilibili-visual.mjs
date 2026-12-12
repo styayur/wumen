@@ -201,6 +201,18 @@ const probe = () => {
     .slice(0, 12)
     .map(describe);
 
+  // Native "广告" placeholders and empty ad slots: the label can remain while
+  // the creative is gone. Record the label, its box and its layout parent.
+  const adLabels = [...document.querySelectorAll('div, span, aside')]
+    .filter((element) => /^广告$/.test((element.textContent ?? '').trim()) && visible(element))
+    .slice(0, 10)
+    .map((element) => ({
+      ...describe(element),
+      parent: describe(element.parentElement),
+      grandparent: describe(element.parentElement?.parentElement),
+      parentLayout: layoutOf(element.parentElement),
+    }));
+
   const grids = [...parents.values()];
   const gaps = grids.map((grid) => {
     const rows = new Map();
@@ -232,6 +244,7 @@ const probe = () => {
     header,
     liveLinks,
     login,
+    adLabels,
     overlays: fixed.filter((entry) => /登录|直播|下载|客户端/.test(entry.text ?? '')).slice(0, 20),
   };
 };
@@ -363,6 +376,23 @@ try {
   } else {
     out.loginEntry = 'NOT_OBSERVED';
   }
+
+  stage = 'detail';
+  const detailResponse = await page.goto('https://www.bilibili.com/video/BV1GJ411x7h7', {
+    waitUntil: 'domcontentloaded',
+    timeout: 60000,
+  });
+  out.detailHttp = detailResponse?.status();
+  await page.waitForTimeout(8000);
+  await dismissMasks();
+  await snapshot('detail-enabled');
+  await shot('bilibili-alpha3-detail-enabled.png');
+  await setBilibiliEnabled(false);
+  await snapshot('detail-disabled');
+  await shot('bilibili-alpha3-detail-disabled.png');
+  await setBilibiliEnabled(true);
+  await snapshot('detail-reenabled');
+  await shot('bilibili-alpha3-detail-reenabled.png');
 
   out.result = 'OBSERVED';
 } catch (error) {
