@@ -1,25 +1,34 @@
-# v0.5.0-alpha.2 整改记录
+# v0.5.0-alpha.3 整改记录
 
 ## 基线与保护
 
-2026-12-12 通过 git ls-remote、git fetch、GitHub PR、Release、Actions、Code scanning 和 Rules API 只读核实。远端仅有 main 和 work/v0.5.0-alpha.1-core-foundation 两个头。七个发布均为预发布，分别为 v0.1.0-rc.1、v0.2.0-rc.1、v0.3.0-rc.1、v0.3.0-rc.2、v0.4.0-rc.1、v0.4.0-rc.2、v0.5.0-alpha.1。检查开始时只有 [PR #1](https://github.com/styayur/wumen/pull/1) 开放，处于草稿。
+2026-12-12 通过 git ls-remote、gh PR/Release/Tag/Actions 只读核实。远端 main 为
+`dab310ff0b3d2943ae45ae28a33cd0e2dec8b5ee`，即已合并的
+[PR #3](https://github.com/styayur/wumen/pull/3)。[PR #1](https://github.com/styayur/wumen/pull/1)
+保持 CLOSED，未重新打开或改写。八个历史发布均为预发布：v0.1.0-rc.1、v0.2.0-rc.1、
+v0.3.0-rc.1、v0.3.0-rc.2、v0.4.0-rc.1、v0.4.0-rc.2、v0.5.0-alpha.1、v0.5.0-alpha.2，
+标签与资产保留原样。
 
-- 原工作区的 main 和同名施工分支仍在 536142d，11 个跟踪文件被改动、7 个新文件尚未跟踪。全部留在原处。另建 codex/v0.5.0-alpha.2 工作树。未强推、清理、重置或修改任何保护设置。
-- 远端 [main](https://github.com/styayur/wumen/commit/ff11abb98021a09a1548b0a92bc7cb0ef33e0e5b) 相对共同祖先多一个已合并的 [PR #2](https://github.com/styayur/wumen/pull/2) 提交。它改了 3 个 .github 文件和 perf-stress、soak-test 两脚本，本分支相对 main 这五个文件零差异。
-- PR #1 相对共同祖先多 3 个提交，涉及 34 个文件。d9ff91c 为核心，254373c 为迁移验证，附注标签 v0.5.0-alpha.1 解析至 254373c0716c336085e4d43edcb1dcef33985172。分支头 a334aa3921f737dde5b5719e64de335b24649f22 仅补 ROADMAP、alpha.1 验收及两份发布数据。下载的扩展 ZIP 为 `9a57d484f68659bf919482e825a734dafbb6aa68deb09a42aa422ba93943fd51`，与 GitHub digest 一致。
-- 集成提交 3812123 第一父为 ff11abb，第二父为 a334aa3。新 PR 包括 PR #1 的改动。建议只评审一条集成线，PR #1 由所有者决定后续，保留所有历史记录。main 上原有 CI、CodeQL 完成且开放 Code scanning 告警 0。规则集要求 PR、最新基线、对话解决和六项检查。所有者仍独立决定是否合并。
+- 原工作区 `E:/GitHub/wumen` 的 11 个跟踪修改和 7 个未跟踪文件全部留在原处，未清理、重置或覆盖。
+  本轮在独立工作树 `D:/data/codex/worktrees/wumen-alpha3` 施工，分支
+  `codex/v0.5.0-alpha.3` 从 main 的 dab310f 开始。
+- 未强推、未执行 reset --hard 或 clean，未修改分支保护、Ruleset 或仓库安全设置。
+  所有改动只通过新提交和新的 Draft PR 进入评审，不自动合并 main，不发布 Stable。
+- alpha.2 的验收与问题结论保留在提交历史中；本轮只更新当前适用的总账、整改记录和验收文档。
 
 ## 可复核的施工顺序
 
-| 阶段 | 提交和范围                                        | 复现与证据                                                                                                                                                   |
-| ---- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 0    | 3812123，隔离集成                                 | 在 alpha.1 标签归档单独安装锁定依赖，274 项单元与集成、28 项 E2E。原树未参与构建                                                                             |
-| 1    | 92749bf，W-01 至 W-06                             | [真实抖音](../testing/douyin-v0.5.0-alpha.2.md)比较三版。修复前新增的活动实例、无效点击、恢复三项测试全部失败。登录按钮意图还经线上关闭图标复现              |
-| 2–3  | 92749bf，W-07 至 W-12、W-16 至 W-19、W-22 至 W-23 | 独立基线归档配新增 core-invalidation 22 项，20 失败，2 项原已通过。新树全过。快速换路与知乎搜索原已通过，未算回归                                            |
-| 4–5  | 92749bf，W-13、W-14、W-20、W-21                   | incremental-rules 初版 13 项在集成前代码失败 11 项。补充移动、媒体保护和目的主机等测试。按所有权启用规则 CSS，程序判断先于隐藏。没有为静态 CSS 放松 manifest |
-| 产品 | 92749bf、765c5c3，W-15、W-24、W-25                | 状态行保留站点开关含义，另列实际效果。站点权限撤销彻底释放，普通暂停保留必要的设置桥与当前文档偏好                                                           |
-| 6    | 45f359c、33594e7，W-26 至 W-28                    | 实测、基准、升级及 Windows 解压修正。首次资产验证因模块加载失败，修复脚本后重新运行。两项限制见总账                                                          |
-| 7    | 发布候选                                          | [验收记录](../testing/acceptance-v0.5.0-alpha.2.md)列门禁与分发条件。仅限预发布，禁止据此自动合并                                                            |
+| 阶段 | 提交和范围            | 复现与证据                                                                                                                                                        |
+| ---- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | 基线核对              | main、PR、8 个预发布与标签只读核对；原工作区保持不动；新工作树锁定依赖                                                                                            |
+| 1    | c879309，W-29、W-30   | 播放器新增 `applied` 归属与点击观察窗口；D 增加表面变化后 Gate 还原、重试、用户改选不被覆盖等断言                                                                 |
+| 2    | c879309，换片生命周期 | 以活动根和 `video.currentSrc \|\| src` 作为媒体身份；表面变化只重置一次性尝试；无效点击做 600 ms 有界复核，最多 3 次；旧任务按表面序号失效                        |
+| 3    | c879309，W-26         | `MutationTargets` 按变更根共享子树快照，候选、保护信号和重判复用同一读取，批次结束释放                                                                            |
+| 4    | 真实抖音矩阵          | [10 下 + 10 上、滚轮、快速三连、暂停/恢复](../testing/douyin-next-video-v0.5.0-alpha.3.md)；弹幕用户选择取得 `user` 证据，Gate 登录面板往返因缺少证据标记 BLOCKED |
+| 5    | 5 对性能复测          | [配对结果](../testing/performance-v0.5.0-alpha.3.json)：选择器扫描中位 5232→2352，规则 p50/p95 不变，长任务 0；堆增长不作为泄漏结论                               |
+| 6    | 30 分钟浸泡           | [浸泡结果](../testing/soak-v0.5.0-alpha.3.json)，记录 JS 堆、GC、Long Tasks、Script/Task Duration、Layout/StyleRecalculation、账本、观察器、监听器、计时器与资源  |
+| 7    | 六站公开页面矩阵      | [矩阵](../testing/PLATFORM_ACCEPTANCE_MATRIX.md) 与 [验收记录](../testing/acceptance-v0.5.0-alpha.3.md)；访问受阻、未执行和未取得证据的项目逐项保留               |
+| 8    | 发布候选              | Chrome MV3 ZIP、源码 ZIP、SHA256SUMS，`release-verify.mjs --candidate` 与重新下载核验；仅预发布                                                                   |
 
 ## 规则与恢复边界
 
@@ -32,19 +41,38 @@
 | 微博     |        6 |    5 |    1 |
 | RedNote  |        6 |    4 |    2 |
 
-仍保留 Rule 定义入口和直接调用的兼容构造器。生产适配器经 RuleRegistry 把规格直接传入 RuleEngine，初始化与刷新仍需扫描。33 条可按受影响节点运算，含 6 条默认关闭的推荐规则。11 条登录或跨元素规则按 context-evidence、login-or-scroll 等原因记账。Gate 策略改变需重新检查保护与已有标记。另有 Bilibili 直播推荐过程式检查及 Douyin 原生交互。原有六站规则完整性以目录注册、失效测试和现场矩阵共同判断。声明式部分限于已核实标记的 CSS，无独立静态隐藏表或 DNR。
+目录规则共 44 条，其中 33 条按受影响节点增量执行，11 条登录或跨元素规则保留兼容求值并记录原因；
+另有 Bilibili 直播推荐和抖音播放器两条过程式增强，合计 46 条。声明式部分只限已核实标记的
+CSS，不存在独立静态隐藏表或 DNR。Bilibili 直播推荐和抖音原生开关仍按证据判定；用户或
+站点后写入的状态不覆盖。
 
-回滚时先暂停站点，正常页面会撤销本代持有的改变。已进入受限状态的播放器不强点，必要时重新加载页面。保留已验证 alpha.1、rc.2 包和原有设置键，可在隔离配置重新加载旧版复现。不得用新路径的解压安装假定 ID 和偏好自动迁移。代码回滚走单独评审的 revert，不改变 main 或旧标签。
+播放器新增的所有权只针对仍可读、仍等于扩展写入值的开关。表面变化、Gate 禁止、站点关闭、
+暂停和适配器重建时，只回退仍可归属于扩展的改动；控件断开或已被站点改写时释放记录。
+不可读、歧义或受 Gate 保护的控件不盲点、不推断写入。
 
 ## 复现入口
 
-在独立目录按锁文件安装，按顺序执行 `pnpm typecheck`、`pnpm lint`、`pnpm format:check`、`pnpm test`、`pnpm test:e2e`，最后执行 `pnpm build`、`pnpm run audit:manifest`、`pnpm audit --audit-level high`。E2E 有专用消息和网络夹具，禁止直接发布其输出。发布使用生产目录。真实验收和压测都引用单独的解压目录。
+在独立目录按锁文件安装，依次执行 `pnpm typecheck`、`pnpm lint`、`pnpm format:check`、
+`pnpm test`、`pnpm test:e2e`，最后执行 `pnpm build`、`pnpm run audit:manifest`、
+`pnpm audit --audit-level high`。E2E 使用专用消息和网络夹具，禁止直接发布其输出。
 
-```powershell
-node scripts/performance-matrix.mjs --baseline=ALPHA1 --candidate=ALPHA2 --out=paired.json
-node scripts/soak-test.mjs --extension=ALPHA2 --label=v0.5.0-alpha.2 --minutes=10 --out=soak.json
-node scripts/upgrade-v2.mjs --previous=RC2 --previous=ALPHA1 --candidate=ALPHA2 --out=upgrade.json
-node scripts/release-verify.mjs --version=0.5.0-alpha.2 --candidate
+```sh
+node scripts/live-douyin-deep.mjs --extension=.output/chrome-mv3 \
+  --out=docs/testing/douyin-v0.5.0-alpha.3.json --switches=10
+node scripts/perf-paired.mjs --rc2=ALPHA2 --alpha=ALPHA3 --pairs=5
+node scripts/soak-test.mjs --extension=ALPHA3 --label=v0.5.0-alpha.3 \
+  --minutes=30 --out=docs/testing/soak-v0.5.0-alpha.3.json
+node scripts/live-matrix.mjs --extension=ALPHA3 --out=docs/testing/live-v0.5.0-alpha.3.json
+node scripts/release-verify.mjs --version=0.5.0-alpha.3 --candidate
 ```
 
-最后一项要求 `release/download-verify` 中有 v0.2.0-rc.1 Chrome ZIP，`.cache/release-0.5.0-alpha.2/local-candidate` 中同时包含这次的 Chrome ZIP、源码 ZIP 和 SHA256SUMS。复核下载包时把三份下载资产放入同级 downloaded 并去掉 --candidate。
+最后一个命令要求 `release/download-verify` 中有 v0.2.0-rc.1 Chrome ZIP，
+`.cache/release-0.5.0-alpha.3/local-candidate` 中有本次 Chrome ZIP、源码 ZIP 和
+SHA256SUMS。复核下载包时把三份下载资产放入同级 downloaded 并去掉 `--candidate`。
+
+## 发布边界
+
+本轮只发布独立预发布，不合并 main、不发布 Stable。回滚时先暂停站点，让正常页面撤销
+本代持有的改变；已进入受限状态的播放器不强点，必要时重新加载。保留已验证的 alpha.1、
+alpha.2、rc.2 包和原设置键，可在隔离配置重载旧版复现。代码回滚走单独评审的 revert，
+不改变 main 或历史标签。

@@ -5,10 +5,12 @@
  * Drives a dynamic page for a sustained period (default 30 minutes) with
  * continuous DOM insertion, virtual-list reuse, attribute churn, repeated SPA
  * navigation, modal create/destroy rounds and multi-tab switching. Every 30
- * seconds it samples CDP Performance.getMetrics (JS Heap, ScriptDuration,
- * TaskDuration), the page's longtask observer, and the content script's
- * resourceCounters (DOM ledger entries, event listeners, observers) plus rule
- * engine throughput.
+ * seconds it samples CDP Performance.getMetrics (JS Heap used/total,
+ * ScriptDuration, TaskDuration, LayoutCount/Duration, RecalcStyleCount/Duration,
+ * Nodes, Documents, Frames, LayoutObjects, JSEventListeners, Resources), the
+ * page's longtask observer, and the content script's resourceCounters (DOM
+ * ledger entries, event listeners, observers, timers, tasks, contexts) plus
+ * rule engine throughput.
  *
  * The JSON output records raw observations only. It deliberately does not
  * emit a pass/fail verdict: an absence of long tasks is not evidence of
@@ -150,14 +152,22 @@ async function contentDiagnostics() {
     if (!diagnostics) {
       return null;
     }
+    const counters = diagnostics.resourceCounters ?? {};
     return {
       applyCount: diagnostics.applyCount,
       totalRuns: diagnostics.performance?.totalRuns ?? null,
       selectorScans: diagnostics.performance?.selectorScans ?? null,
-      ledgerEntries: diagnostics.resourceCounters?.ledgerEntries ?? null,
-      eventListeners: diagnostics.resourceCounters?.eventListeners ?? null,
-      mutationObservers: diagnostics.resourceCounters?.mutationObservers ?? null,
-      errors: diagnostics.errors ?? [],
+      ledgerEntries: counters.ledgerEntries ?? null,
+      eventListeners: counters.eventListeners ?? null,
+      mutationObservers: counters.mutationObservers ?? null,
+      animationFrames: counters.animationFrames ?? null,
+      observerSubscriptions: counters.observerSubscriptions ?? null,
+      timers: counters.timers ?? null,
+      pendingTasks: counters.pendingTasks ?? null,
+      pageContexts: counters.pageContexts ?? null,
+      domResources: counters.domResources ?? null,
+      released: counters.released ?? null,
+      errorCount: diagnostics.errors?.length ?? 0,
     };
   } catch {
     return null;
@@ -196,11 +206,20 @@ async function takeSample(phase) {
     phase,
     longTasks: await longTaskCount(),
     heap: metrics.JSHeapUsedSize,
+    heapTotal: metrics.JSHeapTotalSize,
     scriptDuration: metrics.ScriptDuration,
     taskDuration: metrics.TaskDuration,
+    taskOtherDuration: metrics.TaskOtherDuration,
     layoutCount: metrics.LayoutCount,
+    layoutDuration: metrics.LayoutDuration,
+    recalcStyleCount: metrics.RecalcStyleCount,
+    recalcStyleDuration: metrics.RecalcStyleDuration,
     nodes: metrics.Nodes,
-    jsObjects: metrics.JSObjects,
+    documents: metrics.Documents,
+    frames: metrics.Frames,
+    layoutObjects: metrics.LayoutObjects,
+    jsEventListeners: metrics.JSEventListeners,
+    resources: metrics.Resources,
     content: await contentDiagnostics(),
   });
 }
@@ -353,9 +372,23 @@ try {
   }
 
   await takeSample('final');
-  const first = samples[0];
-  const last = samples[samples.length - 1];
   const longTasks = await page.evaluate(() => window.__longTasks ?? []);
+
+  const heapSeries = samples
+    .map((sample) => sample.heap)
+    .filter((value) => typeof value === 'number');
+  const heapSummary = {
+    initialBytes: heapSeries[0] ?? null,
+    finalBytes: heapSeries[heapSeries.length - 1] ?? null,
+    deltaBytes: heapSeries.length > 1 ? heapSeries[heapSeries.length - 1] - heapSeries[0] : null,
+    minBytes: heapSeries.length ? Math.min(...heapSeries) : null,
+    maxBytes: heapSeries.length ? Math.max(...heapSeries) : null,
+    // Without a vendor GC counter, adjacent used-size drops are the observable
+    // signature of collection epochs; they are not a precise GC count.
+    observedCollectionEpochs: heapSeries.filter(
+      (value, index) => index > 0 && value < heapSeries[index - 1],
+    ).length,
+  };
 
   const result = {
     label,
@@ -372,12 +405,10 @@ try {
       totalMs: longTasks.reduce((total, entry) => total + entry.duration, 0),
       maxMs: longTasks.reduce((max, entry) => Math.max(max, entry.duration), 0),
     },
-    heapDeltaBytes:
-      typeof first?.heap === 'number' && typeof last?.heap === 'number'
-        ? last.heap - first.heap
-        : null,
+    heapSummary,
+    heapDeltaBytes: heapSummary.deltaBytes,
     caveat:
-      '本文件只记录原始观测值。未观察到长任务不等于整体性能通过；结论以多版本对照与人工分析为准。',
+      '本文件只记录原始观测值。未观察到长任务不等于整体性能通过；结论以多版本对照与人工分析为准。回收轮次由两次采样间 JSHeapUsedSize 下降近似得到，Chromium 未通过 Performance.getMetrics 暴露独立 GC 计数。',
   };
 
   mkdirSync(path.dirname(outputPath), { recursive: true });

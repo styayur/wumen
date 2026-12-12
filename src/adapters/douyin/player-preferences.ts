@@ -25,14 +25,26 @@ const NON_PLAYBACK = `${LOGGED_OUT_DANMAKU}, #login-panel, .login-mask, [class*=
 const UNAVAILABLE = ':disabled, [aria-disabled="true"], [hidden], [inert], [aria-hidden="true"]';
 const SYNC_DEBOUNCE_MS = 250;
 const CHOICE_WINDOW_MS = 800;
+const VERIFY_DELAY_MS = 600;
+const MAX_TOGGLE_ATTEMPTS = 3;
 const SESSION_KEY = 'douyin:player-preferences';
 
 type SwitchKind = 'danmaku' | 'immersive';
 
+interface ToggleAttempt {
+  before: boolean;
+  confirmed: boolean;
+  tries: number;
+  surface: number;
+}
+
+interface AppliedToggle {
+  before: boolean;
+}
+
 interface PlayerSession {
+  /** Survives adapter rebuilds so a deliberate user choice is never lost. */
   choices: Map<SwitchKind, boolean>;
-  initialized: WeakSet<Element>;
-  attempts: WeakMap<Element, { before: boolean; confirmed: boolean }>;
 }
 
 function readSwitch(element: Element): boolean | null {
@@ -87,17 +99,31 @@ export function createDouyinPlayerPreferences(
   const hub = runtime?.hub ?? ObserverHub.forDocument(doc);
   const scope = runtime?.scope.child() ?? new ResourceScope(new ResourceRegistry());
   const scheduler = runtime?.scheduler ?? new TaskScheduler();
-  const preferences = (runtime?.session.get(SESSION_KEY) as PlayerSession | undefined) ?? {
-    choices: new Map<SwitchKind, boolean>(),
-    initialized: new WeakSet<Element>(),
-    attempts: new WeakMap<Element, { before: boolean; confirmed: boolean }>(),
-  };
-  const pendingChoices = new Map<SwitchKind, { control: Element; before: boolean; time: number }>();
+  const preferences =
+    (runtime?.session.get(SESSION_KEY) as PlayerSession | undefined) ??
+    ({ choices: new Map<SwitchKind, boolean>() } satisfies PlayerSession);
+  // DOM-control state belongs to this document instance only. Reusing it across
+  // an SPA rebuild would skip a fresh control that happens to be the same node.
+  const initialized = new WeakSet<Element>();
+  const attempts = new WeakMap<Element, ToggleAttempt>();
+  // Survives a media-surface rescan: a confirmed native change still belongs to
+  // Wumen even after the click attempt record is replaced, so the gate can
+  // revert it before player access is revoked.
+  const applied = new WeakMap<Element, AppliedToggle>();
+  const pendingChoices = new Map<
+    SwitchKind,
+    { control: Element; before: boolean | null; time: number }
+  >();
+  let choiceChecks = 0;
   const controls = new Set<Element>();
   const waiting = new Set<Element>();
   const known = new Set<Element>();
   const players = new Set<Element>();
   const currentPlayers = new Set<Element>();
+  let surfaceRoot: Element | null = null;
+  let surfaceMedia = '';
+  let allowedBefore = false;
+  let surfaceChanges = 0;
   function eligible(control: Element): boolean {
     if (
       !control.isConnected ||
@@ -123,7 +149,7 @@ export function createDouyinPlayerPreferences(
     if (current === null) return 'unreadable';
     if (current !== wanted(kind)) return 'unconfirmed';
     if (preferences.choices.has(kind)) return 'user';
-    return preferences.attempts.has(element) ? 'applied' : 'matched';
+    return applied.has(element) || attempts.get(element)?.confirmed ? 'applied' : 'matched';
   }
   const inputs = new Set<Element>();
   const owner = 'douyin-' + crypto.getRandomValues(new Uint32Array(1))[0]!.toString(36);
@@ -160,14 +186,28 @@ export function createDouyinPlayerPreferences(
     // Remember its observed result without performing any additional writes.
     for (const [kind, { control, before, time }] of pendingChoices) {
       const current = readSwitch(control);
-      if (now() - time > CHOICE_WINDOW_MS) {
-        pendingChoices.delete(kind);
-      } else if (current !== null && current !== before) {
-        preferences.choices.set(kind, current);
-        pendingChoices.delete(kind);
-      } else if (!control.isConnected) {
-        pendingChoices.delete(kind);
+      const expired = now() - time > CHOICE_WINDOW_MS || !control.isConnected;
+      if (!expired) {
+        if (current === null) {
+          // The logged-out icon variant can stay unreadable for a moment. Its
+          // first readable state inside the choice window is the user's result.
+        } else if (before === null || current !== before) {
+          preferences.choices.set(kind, current);
+          pendingChoices.delete(kind);
+        }
+        continue;
       }
+      // The window closed. A switch click inverts its state, so an unreadable
+      // result still carries the user's intent and must not be overwritten.
+      if (current !== null && (before === null || current !== before)) {
+        preferences.choices.set(kind, current);
+      } else if (current === null) {
+        preferences.choices.set(kind, before === null ? !wanted(kind) : !before);
+      } else {
+        pendingChoices.delete(kind);
+        continue;
+      }
+      pendingChoices.delete(kind);
     }
   }
 
@@ -180,10 +220,12 @@ export function createDouyinPlayerPreferences(
         ? (target.closest(SWITCH) ??
           target.closest(IMMERSIVE_CONTAINER)?.querySelector(IMMERSIVE_SWITCH))
         : null;
-    if (!control || !eligible(control)) return;
+    // A trusted click is the strongest evidence of intent. Record it even if a
+    // transient gate protection is present; this path never writes to the DOM.
+    if (!control || !control.isConnected || control.closest(UNAVAILABLE)) return;
     const kind = switchKind(control);
     const before = readSwitch(control);
-    if (!kind || before === null) return;
+    if (!kind) return;
     const previous = pendingChoices.get(kind);
     if (
       event.type === 'click' &&
@@ -193,12 +235,30 @@ export function createDouyinPlayerPreferences(
       rememberChoices();
       return;
     }
-    preferences.initialized.add(control);
-    preferences.attempts.delete(control);
+    initialized.add(control);
+    attempts.delete(control);
+    applied.delete(control);
     pendingChoices.set(kind, { control, before, time: now() });
     queueMicrotask(() => {
       if (!scope.disposed) rememberChoices();
     });
+    // The native switch may change state without a DOM batch this layer
+    // observes. Confirm the trusted choice within the user-choice window
+    // instead of waiting for unrelated mutations.
+    const check = ++choiceChecks;
+    for (const delay of [120, 400, 700, 900])
+      scheduler.schedule(
+        scope,
+        `choice-${kind}-${check}-${delay}`,
+        () => {
+          rememberChoices();
+          if (pendingChoices.has(kind)) return;
+          // The choice unresolved or recorded; let normal sync resume.
+          for (const knownControl of known) controls.add(knownControl);
+          scheduler.schedule(scope, SESSION_KEY, sync, 0);
+        },
+        delay,
+      );
   };
 
   function forMatches(root: Element, selector: string, visit: (element: Element) => void): void {
@@ -277,16 +337,75 @@ export function createDouyinPlayerPreferences(
     target?.click();
   }
 
-  function releaseControls(): void {
-    if (!active() || runtime?.isDeparting?.() === false) return;
-    for (const element of known) {
-      const attempt = preferences.attempts.get(element);
-      if (!attempt || !eligible(element) || !attempt.confirmed) continue;
-      if (readSwitch(element) === !attempt.before) {
-        preferences.attempts.delete(element);
-        preferences.initialized.delete(element);
-        toggle(element as HTMLElement);
+  function currentSurface(): { root: Element | null; media: string } {
+    const root =
+      doc.querySelector(ACTIVE_PLAYER) ??
+      doc.querySelector('.modalPlayer.xgplayer') ??
+      doc.querySelector(PLAYER) ??
+      null;
+    const video = root?.querySelector('video') ?? null;
+    return {
+      root,
+      media: video ? video.currentSrc || video.getAttribute('src') || '' : '',
+    };
+  }
+
+  // A freshly mounted player can ignore the first toggle until its native
+  // handlers are ready. Re-read and retry a bounded number of times, and stop
+  // immediately on a user click, a media-surface change or a third state.
+  function verifyToggle(control: Element, kind: SwitchKind, attempt: ToggleAttempt): void {
+    if (scope.disposed || attempts.get(control) !== attempt) return;
+    const nativeControl = control as HTMLElement;
+    if (!control.isConnected || typeof nativeControl.click !== 'function') return;
+    if (attempt.surface !== surfaceChanges) return;
+    const current = readSwitch(control);
+    if (current === null) return;
+    if (current === wanted(kind)) {
+      attempt.confirmed = true;
+      applied.set(control, { before: attempt.before });
+      return;
+    }
+    if (current !== attempt.before || attempt.tries >= MAX_TOGGLE_ATTEMPTS) return;
+    attempt.tries += 1;
+    toggle(nativeControl);
+    attempt.confirmed = readSwitch(control) === wanted(kind);
+    if (attempt.confirmed) applied.set(control, { before: attempt.before });
+    else scheduleVerify(control, kind, attempt, VERIFY_DELAY_MS * attempt.tries);
+  }
+
+  function scheduleVerify(
+    control: Element,
+    kind: SwitchKind,
+    attempt: ToggleAttempt,
+    delayMs: number,
+  ): void {
+    scheduler.schedule(
+      scope,
+      `verify-${kind}-${attempt.tries}`,
+      () => verifyToggle(control, kind, attempt),
+      delayMs,
+    );
+  }
+
+  function releaseApplied(force: boolean): void {
+    // Reverting our own confirmed toggle never touches a user choice: a
+    // trusted click drops ownership. `applied` survives rescan, so a gate
+    // block still restores the pre-Wumen state after the video surface moved.
+    for (const element of new Set([...known, ...controls])) {
+      const owned = applied.get(element);
+      if (!owned) continue;
+      if (!element.isConnected) {
+        applied.delete(element);
+        attempts.delete(element);
+        initialized.delete(element);
+        continue;
       }
+      if (!force && !eligible(element)) continue;
+      const current = readSwitch(element);
+      if (current === !owned.before) toggle(element as HTMLElement);
+      applied.delete(element);
+      attempts.delete(element);
+      initialized.delete(element);
     }
   }
 
@@ -294,9 +413,40 @@ export function createDouyinPlayerPreferences(
     const allowed = active();
     rememberChoices();
     if (!allowed) {
+      if (allowedBefore) {
+        releaseApplied(true);
+        for (const control of known) {
+          attempts.delete(control);
+          initialized.delete(control);
+        }
+      }
+      allowedBefore = false;
       inputsDirty = true;
       syncInputs(false);
       return;
+    }
+    if (!allowedBefore) {
+      allowedBefore = true;
+      // A gate or feature transition must reconsider every known control.
+      for (const control of known) controls.add(control);
+      for (const control of waiting) controls.add(control);
+    }
+    const surface = currentSurface();
+    if (surfaceRoot !== surface.root || (!!surface.media && surface.media !== surfaceMedia)) {
+      if (surfaceRoot !== null || surfaceMedia) surfaceChanges += 1;
+      surfaceRoot = surface.root;
+      surfaceMedia = surface.media;
+      // The active video or its player root changed. A recycled control must be
+      // read and initialized against the new media, not the previous video.
+      for (const control of new Set([...known, ...controls, ...waiting])) {
+        initialized.delete(control);
+        attempts.delete(control);
+        const owned = applied.get(control);
+        // Our own change stays owned while it persists; a site reset or a
+        // disconnected node ends ownership until the control is re-read.
+        if (owned && (!control.isConnected || readSwitch(control) === owned.before))
+          applied.delete(control);
+      }
     }
     if (!seeded && doc.documentElement) {
       seeded = true;
@@ -314,13 +464,22 @@ export function createDouyinPlayerPreferences(
       waiting.delete(control);
       if (!control.isConnected) continue;
       known.add(control);
-      if (preferences.initialized.has(control)) {
-        const attempt = preferences.attempts.get(control);
-        if (attempt && readSwitch(control) === !attempt.before) attempt.confirmed = true;
+      if (initialized.has(control)) {
+        const attempt = attempts.get(control);
+        if (attempt && readSwitch(control) === !attempt.before) {
+          attempt.confirmed = true;
+          applied.set(control, { before: attempt.before });
+        }
         continue;
       }
       const kind = switchKind(control);
       if (!kind) continue;
+      // A trusted click is still within its observation window. Do not
+      // overwrite it with the default while its native result is unreadable.
+      if (pendingChoices.has(kind)) {
+        waiting.add(control);
+        continue;
+      }
       const current = readSwitch(control);
       const nativeControl = control as HTMLElement;
       if (current === null || !eligible(control) || typeof nativeControl.click !== 'function') {
@@ -328,23 +487,22 @@ export function createDouyinPlayerPreferences(
         continue;
       }
       if (!active()) break;
-      // The first readable, available state initializes this DOM control. Never
-      // retry a click or fight later updates on that control, even across routes.
-      preferences.initialized.add(control);
+      // The first readable, available state initializes this DOM control. A
+      // control that ignores its first click gets a bounded retry; once the
+      // preference matches, later unrelated mutations never click again.
+      initialized.add(control);
       if (current !== wanted(kind)) {
-        const attempt = { before: current, confirmed: false };
-        preferences.attempts.set(control, attempt);
+        const attempt: ToggleAttempt = {
+          before: current,
+          confirmed: false,
+          tries: 1,
+          surface: surfaceChanges,
+        };
+        attempts.set(control, attempt);
         toggle(nativeControl);
-        attempt.confirmed = readSwitch(control) === !current;
-        if (!attempt.confirmed)
-          scheduler.schedule(
-            scope,
-            'verify-' + kind,
-            () => {
-              if (control.isConnected && readSwitch(control) === !current) attempt.confirmed = true;
-            },
-            120,
-          );
+        attempt.confirmed = readSwitch(control) === wanted(kind);
+        if (attempt.confirmed) applied.set(control, { before: current });
+        else scheduleVerify(control, kind, attempt, VERIFY_DELAY_MS);
       }
     }
   };
@@ -356,7 +514,7 @@ export function createDouyinPlayerPreferences(
       runtime?.session.set(SESSION_KEY, preferences);
       scope.add('dom', () => {
         rememberChoices();
-        releaseControls();
+        releaseApplied(true);
         pendingChoices.clear();
         known.clear();
         currentPlayers.clear();
@@ -484,6 +642,7 @@ export function createDouyinPlayerPreferences(
       if (!started || scope.disposed) return;
       inputsDirty = true;
       for (const control of waiting) controls.add(control);
+      for (const control of known) controls.add(control);
       sync();
     },
     getDiagnostics() {
@@ -491,6 +650,7 @@ export function createDouyinPlayerPreferences(
         enabled: features.player,
         immersive: outcome('immersive'),
         danmaku: outcome('danmaku'),
+        surfaceChanges,
       };
     },
     dispose(): void {

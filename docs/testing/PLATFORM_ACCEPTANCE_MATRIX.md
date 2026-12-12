@@ -1,6 +1,6 @@
-# 六个平台的验收矩阵 · v0.5.0-alpha.2
+# 六个平台的验收矩阵 · v0.5.0-alpha.3
 
-2026-12-12，上海时间。下文分别记录无登录公开页面、自动化夹具和待人工确认的行为。同一次访问可以确认内容可见，却没有命中任何可过滤对象。
+2026-12-13 上海时间采集（UTC 2026-12-12T16:19:41）。下文分别记录无登录公开页面、自动化夹具和待人工确认的行为。同一次访问可以确认内容可见，却没有命中任何可过滤对象。
 
 ## 证据口径
 
@@ -18,42 +18,36 @@
 node scripts/live-matrix.mjs --extension=EXTRACTED_DIR --out=RESULT.json
 ```
 
-Chromium 159.0.8154.6，候选包内容脚本 SHA-256 为 `006021b4d4cd1d5e39c1a9e2a400156976d1219483608c7252df2151f826df29`。按每个入口最近一次记录汇总，24 项中，7 项为 `LIVE_OBSERVED`，17 项为 `BLOCKED`。详见[脱敏计数](live-v0.5.0-alpha.2.json)。
+Chromium 159.0.8154.6，候选包内容脚本 SHA-256 为 `feb47d6b77770bc980b5c1d284f20ff57857061099b1395f3cd24b5c82a4ce40`。按每个入口最近一次记录汇总，24 项中 7 项为 `LIVE_OBSERVED`，17 项为 `BLOCKED`。详见[脱敏计数](live-v0.5.0-alpha.3.json)。
 
 下表的 Gate 来自当前标签页运行时回包。隐藏列为带扩展隐藏标记且计算样式为 `display:none` 的元素数，可选列为带复制标记且计算样式为 `user-select:text` 的可见元素数。目标数按对应页面选择器计数，可能包括嵌套结构。样式计数没有区分每个目标是否本来就会被网站隐藏，不能据此断言广告净化、原生复制或播放器偏好已通过。
 
-| 站点     | 入口   | 公开页面      | HTTP | Gate          | 目标 | 隐藏 | 可选 | 观察                     |
-| -------- | ------ | ------------- | ---- | ------------- | ---- | ---- | ---- | ------------------------ |
-| 知乎     | 首页   | BLOCKED       | 200  | auth-required | 0    | 0    | 0    | 限制信号或受限状态       |
-| 知乎     | 信息流 | BLOCKED       | 403  | auth-required | 0    | 0    | 0    | HTTP 错误                |
-| 知乎     | 搜索   | BLOCKED       | 200  | auth-required | 0    | 0    | 0    | 限制信号或受限状态       |
-| 知乎     | 详情   | BLOCKED       | 403  | none          | 0    | 0    | 0    | HTTP 错误                |
-| 小红书   | 首页   | BLOCKED       | 200  | auth-required | 0    | 0    | 0    | 限制信号或受限状态       |
-| 小红书   | 信息流 | BLOCKED       | 200  | auth-required | 0    | 0    | 0    | 限制信号或受限状态       |
-| 小红书   | 搜索   | BLOCKED       | 200  | auth-required | 0    | 0    | 0    | 限制信号或受限状态       |
-| 小红书   | 详情   | BLOCKED       | —    | —             | —    | —    | —    | 信息流受阻，缺少详情入口 |
-| 抖音     | 首页   | BLOCKED       | 200  | none          | 0    | 0    | 0    | 限制信号或受限状态       |
-| 抖音     | 信息流 | BLOCKED       | 200  | auth-required | 50   | 0    | 0    | 限制信号或受限状态       |
-| 抖音     | 搜索   | BLOCKED       | 200  | none          | 0    | 0    | 0    | 限制信号或受限状态       |
-| 抖音     | 详情   | BLOCKED       | 200  | auth-required | 2    | 0    | 0    | 限制信号或受限状态       |
-| Bilibili | 首页   | LIVE_OBSERVED | 200  | none          | 32   | 4    | 0    | 看到样式效果             |
-| Bilibili | 信息流 | LIVE_OBSERVED | 200  | none          | 3    | 1    | 0    | 看到样式效果             |
-| Bilibili | 搜索   | LIVE_OBSERVED | 200  | none          | 26   | 5    | 0    | 看到样式效果             |
-| Bilibili | 详情   | LIVE_OBSERVED | 200  | none          | 1    | 7    | 1    | 看到样式效果             |
-| 微博     | 首页   | BLOCKED       | 200  | auth-required | 6    | 0    | 0    | 限制信号或受限状态       |
-| 微博     | 信息流 | BLOCKED       | 200  | auth-required | 6    | 0    | 0    | 限制信号或受限状态       |
-| 微博     | 搜索   | BLOCKED       | 200  | —             | —    | —    | —    | 最终来源改变             |
-| 微博     | 详情   | BLOCKED       | —    | —             | —    | —    | —    | 信息流受阻，缺少详情入口 |
-| RedNote  | 首页   | LIVE_OBSERVED | 200  | none          | 24   | 0    | 0    | 未见样式效果             |
-| RedNote  | 信息流 | LIVE_OBSERVED | 200  | none          | 24   | 0    | 0    | 未见样式效果             |
-| RedNote  | 搜索   | BLOCKED       | 200  | none          | 0    | 3    | 0    | 可见目标不足             |
-| RedNote  | 详情   | LIVE_OBSERVED | —    | none          | 5    | 3    | 22   | 看到样式效果             |
-
-**保留复测前后的全部结果。** 首轮于上海时间 16:39 开始，24 个入口中 6 个有可见目标且运行正常，18 个受阻。Bilibili 首页和动态在首轮未取得 HTTP 响应。RedNote 搜索首轮可见 24 个普通卡片，无法排除页面跳回推荐流。为核对这三项，在 16:41 使用同一生产包、全新的无登录配置执行下面的命令，给搜索增加了最终路径检查。Bilibili 两页均返回 200，RedNote 搜索此次未见目标。上表逐项使用最近一次观测，包括复测后转为受阻的项。原始两次输出分别保存在 JSON 的 `first` 和 `recheck` 中。
-
-```powershell
-node scripts/live-matrix.mjs --extension=EXTRACTED_DIR --out=RECHECK.json --only=bilibili.home,bilibili.feed,rednote.search
-```
+| 站点     | 入口   | 公开页面      | HTTP | Gate          | 目标 | 隐藏 | 可选 | 观察                       |
+| -------- | ------ | ------------- | ---- | ------------- | ---- | ---- | ---- | -------------------------- |
+| 知乎     | 首页   | BLOCKED       | 200  | auth-required | 0    | 0    | 0    | 限制信号或受限状态         |
+| 知乎     | 信息流 | BLOCKED       | 403  | auth-required | 0    | 0    | 0    | HTTP 错误                  |
+| 知乎     | 搜索   | BLOCKED       | 200  | auth-required | 0    | 0    | 0    | 限制信号或受限状态         |
+| 知乎     | 详情   | BLOCKED       | 403  | none          | 0    | 0    | 0    | HTTP 错误                  |
+| 小红书   | 首页   | BLOCKED       | 200  | auth-required | 0    | 0    | 0    | 限制信号或受限状态         |
+| 小红书   | 信息流 | BLOCKED       | 200  | auth-required | 0    | 0    | 0    | 限制信号或受限状态         |
+| 小红书   | 搜索   | BLOCKED       | 200  | auth-required | 0    | 0    | 0    | 限制信号或受限状态         |
+| 小红书   | 详情   | BLOCKED       | —    | —             | —    | —    | —    | 信息流受阻，缺少详情入口   |
+| 抖音     | 首页   | BLOCKED       | 200  | none          | 0    | 0    | 0    | 限制信号或受限状态         |
+| 抖音     | 信息流 | BLOCKED       | 200  | auth-required | 24   | 0    | 0    | 限制信号或受限状态         |
+| 抖音     | 搜索   | BLOCKED       | 200  | none          | 0    | 0    | 0    | 限制信号或受限状态         |
+| 抖音     | 详情   | BLOCKED       | 200  | auth-required | 2    | 0    | 0    | 限制信号或受限状态         |
+| Bilibili | 首页   | LIVE_OBSERVED | 200  | none          | 32   | 1    | 0    | 看到样式效果（登录引导）   |
+| Bilibili | 信息流 | LIVE_OBSERVED | 200  | none          | 3    | 1    | 0    | 看到样式效果，滚动后 3→6   |
+| Bilibili | 搜索   | LIVE_OBSERVED | 200  | none          | 26   | 5    | 0    | 广告 3、直播推荐 1、登录 1 |
+| Bilibili | 详情   | LIVE_OBSERVED | 200  | none          | 1    | 6    | 1    | 广告 6，播放器保留且可播放 |
+| 微博     | 首页   | BLOCKED       | 200  | auth-required | 6    | 0    | 0    | 限制信号或受限状态         |
+| 微博     | 信息流 | BLOCKED       | 200  | auth-required | 6    | 0    | 0    | 限制信号或受限状态         |
+| 微博     | 搜索   | BLOCKED       | 200  | —             | —    | —    | —    | 最终来源改变               |
+| 微博     | 详情   | BLOCKED       | —    | —             | —    | —    | —    | 信息流受阻，缺少详情入口   |
+| RedNote  | 首页   | LIVE_OBSERVED | 200  | none          | 24   | 0    | 0    | 未见样式效果，滚动后仍 24  |
+| RedNote  | 信息流 | LIVE_OBSERVED | 200  | none          | 24   | 0    | 0    | 未见样式效果，滚动后仍 24  |
+| RedNote  | 搜索   | BLOCKED       | 200  | none          | 24   | 0    | 0    | 路由改变，回到推荐流       |
+| RedNote  | 详情   | LIVE_OBSERVED | —    | none          | 1    | 0    | 22   | 视频播放，22 节点允许选择  |
 
 ## 真实页面上的控件、交互和恢复
 
@@ -64,20 +58,20 @@ node scripts/live-matrix.mjs --extension=EXTRACTED_DIR --out=RECHECK.json --only
 | 知乎     | BLOCKED       | LIVE_OBSERVED | NOT_EXECUTED | NOT_EXECUTED | BLOCKED       | BLOCKED       | BLOCKED       |
 | 小红书   | BLOCKED       | LIVE_OBSERVED | BLOCKED      | BLOCKED      | BLOCKED       | BLOCKED       | BLOCKED       |
 | 抖音     | BLOCKED       | LIVE_OBSERVED | BLOCKED      | BLOCKED      | BLOCKED       | BLOCKED       | BLOCKED       |
-| Bilibili | BLOCKED       | NOT_EXECUTED  | NOT_EXECUTED | NOT_EXECUTED | NOT_EXECUTED  | LIVE_OBSERVED | LIVE_OBSERVED |
+| Bilibili | LIVE_OBSERVED | NOT_EXECUTED  | NOT_EXECUTED | NOT_EXECUTED | NOT_EXECUTED  | LIVE_OBSERVED | LIVE_OBSERVED |
 | 微博     | BLOCKED       | LIVE_OBSERVED | NOT_EXECUTED | NOT_EXECUTED | BLOCKED       | BLOCKED       | BLOCKED       |
 | RedNote  | LIVE_OBSERVED | NOT_EXECUTED  | NOT_EXECUTED | NOT_EXECUTED | LIVE_OBSERVED | LIVE_OBSERVED | LIVE_OBSERVED |
 
 - **知乎** 首页和搜索转入登录流程，热榜和问题详情返回 HTTP 403。详情没有可归类的 Gate 节点，诊断中 `none` 不代表页面可用。搜索结果、评论和正文操作均受阻。
-- **小红书** 首页、探索与搜索同时有登录路径和限制信号。不能单独归因为验证码或特定风控类型。没有可打开的笔记，无法检查图片和动态推荐。
-- **抖音** 精选页看到了 50 个目标，视频弹窗看到了两个视频节点，两页同时存在可见阻挡层。两次均为 `auth-required`，没有新增隐藏标记。首页和搜索虽无可归类的 Gate 节点，页面诊断仍报告受限。播放器清屏、弹幕、换片和用户选择请以[独立播放器实测](douyin-v0.5.0-alpha.2.md)为准。
-- **Bilibili** 首页有 3 个广告规则命中和 1 个登录规则命中。动态页滚动后，可见目标从 3 增至 6。搜索页有 3 个广告命中、1 个登录命中及 1 个计算样式已隐藏的直播推荐。首页和搜索页均观察到暂停清理和恢复。详情的播放器仍有布局，点击原生播放控件后 1.3 秒未观测到所需媒体状态变化，因此原生播放交互保留 `BLOCKED`，弹幕交互为 `NOT_EXECUTED`。单次结果不足以断定由扩展造成。
+- **小红书** 首页、探索与搜索同时有登录路径和限制信号（`website-login/error`，error 300012 网络风控）。不能单独归因为验证码或特定风控类型。没有可打开的笔记，无法检查图片和动态推荐。
+- **抖音** 精选页看到 24 个目标，视频弹窗看到两个视频节点，两页同时存在可见阻挡层（各记 1 个控件），均为 `auth-required`。首页和搜索虽无可归类的 Gate 节点，页面诊断仍报告受限。播放器清屏、弹幕、换片和用户选择以[独立播放器实测](douyin-next-video-v0.5.0-alpha.3.md)为准：10 下/10 上、滚轮、快速切换、用户选择与暂停恢复均取得证据，Gate 登录面板往返因缺少证据保留 `BLOCKED`。
+- **Bilibili** 首页隐藏 1 个登录引导。信息流滚动后可见目标由 3 增至 6。搜索页命中 3 个广告、1 个直播推荐和 1 个登录引导（隐藏共 5）。详情页命中 6 个广告（隐藏共 6），播放器保留，点击原生播放控件后观测到媒体状态变化并恢复（`playback` 为 `LIVE_OBSERVED`）。与 alpha.2 相比详情播放器交互由 `BLOCKED` 转为 `LIVE_OBSERVED`。
 - **微博** 首页和热门落到登录路径。两页虽有视频和类似帖子的布局，不能据此确认完整正文、推荐流与登录入口均可用。搜索离开预期来源，未继续跨站操作。
-- **RedNote** 从 `/zh` 的可见同源入口打开笔记，页面代次由 1 增至 2。详情视频在播放，3 个登录规则命中，22 个可见节点允许文本选择。首页与详情均观测到暂停清理和恢复，详情恢复后再次出现 22 个标记。没有读取剪贴板或执行真实复制，也未看到足以验收 App 推广过滤的命中。
+- **RedNote** 首页与 `/zh` 信息流可见 24 个内容卡片，没有命中任何可过滤对象。从同源入口打开笔记后代次由 1 增至 2，详情视频在播放，22 个可见节点允许文本选择，恢复后再次出现 22 个标记。搜索路由改变回推荐流，保留受阻。没有读取剪贴板或执行真实复制，也未看到足以验收 App 推广过滤的命中。
 
 ## 自动化与人工边界
 
-六站具备站点匹配、开关、内容保护和暂停恢复实现（`IMPLEMENTED`）。下列用例范围以 [本轮验收记录](acceptance-v0.5.0-alpha.2.md) 的执行结果为准。搜索探针在六站均用构造的结果列表验证，覆盖页面分类和内容可用性，不能证明实际搜索结果选择器长期稳定。
+六站具备站点匹配、开关、内容保护和暂停恢复实现（`IMPLEMENTED`）。下列用例范围以 [本轮验收记录](acceptance-v0.5.0-alpha.3.md) 的执行结果为准。搜索探针在六站均用构造的结果列表验证，覆盖页面分类和内容可用性，不能证明实际搜索结果选择器长期稳定。
 
 | 平台     | FIXTURE_VERIFIED 的范围                                                       | 人工状态     | 下一次人工检查                                                                 |
 | -------- | ----------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------ |
@@ -90,9 +84,9 @@ node scripts/live-matrix.mjs --extension=EXTRACTED_DIR --out=RECHECK.json --only
 
 可复查的代码包括 [站点集成](../../tests/integration/adapters.test.ts)、[动态发现和 Gate](../../tests/unit/core-invalidation.test.ts)、[扩展 E2E](../../tests/e2e/extension.spec.ts) 和 [访问边界](../../tests/e2e/access-boundaries.spec.ts)。付费、地域和跨域子帧用例只检查保留原站边界，没有取得任何额外访问权。实际付费和地域限制页面均为 `NOT_EXECUTED`。
 
-## 同日 alpha.1 对照
+## alpha.1 基线对照
 
-旧发布资产的内容脚本 SHA-256 为 `1f08d3d8ca97a021be244c7fc211d3cea794c8374614c91d133185b012003971`。同日 Chromium 159.0.8154.6 的 24 个入口中，7 项达到公开页面观测条件，17 项受阻。
+以下为 alpha.2 验收轮次记录的 alpha.1 历史基线（旧发布资产内容脚本 SHA-256 `1f08d3d8ca97a021be244c7fc211d3cea794c8374614c91d133185b012003971`，Chromium 159.0.8154.6，24 个入口中 7 项公开页面观测、17 项受阻），保留用于多版本对照。
 
 | 站点     | 实际看到的现象                                                                                                     |
 | -------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -103,4 +97,4 @@ node scripts/live-matrix.mjs --extension=EXTRACTED_DIR --out=RECHECK.json --only
 | 微博     | 首页、热门跳转登录，搜索改变来源，详情无可用入口                                                                   |
 | RedNote  | 首页、/zh 和详情可见。点击后代次由 1 增至 2，详情有 21 个带复制标记且计算样式允许选择的可见节点。搜索未观测到目标  |
 
-两个版本分时访问动态网站。内容、地域策略、服务器响应和页面版本均可能变化。这些样本不能用于估计增强成功率，也无法从两次计数之差单独推断代码修复效果。
+各版本分时访问动态网站。内容、地域策略、服务器响应和页面版本均可能变化。这些样本不能用于估计增强成功率，也无法从两次计数之差单独推断代码修复效果。

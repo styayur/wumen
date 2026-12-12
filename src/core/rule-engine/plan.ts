@@ -58,6 +58,10 @@ export class MutationTargets {
   private readonly removed: boolean;
   private moved?: Set<Element>;
   private descendants?: Set<Element>;
+  // One immutable descendant snapshot per mutation root is shared by every
+  // rule in this batch. The cache dies with the batch, so a later DOM change
+  // can never be served a stale subtree.
+  private readonly snapshots = new Map<Element, Element[]>();
 
   constructor(batch: MutationBatch) {
     this.removed = !!batch.removed.length;
@@ -118,6 +122,16 @@ export class MutationTargets {
     return result;
   }
 
+  private snapshot(root: Element, metrics: EngineMetrics): Element[] {
+    let elements = this.snapshots.get(root);
+    if (!elements) {
+      metrics.countScan(root);
+      elements = [root, ...root.querySelectorAll('*')];
+      this.snapshots.set(root, elements);
+    }
+    return elements;
+  }
+
   candidates(plan: DomPlan, metrics: EngineMetrics, deferred: readonly Element[]): Element[] {
     const selector = plan.match.selector;
     const result = new Set<Element>();
@@ -125,18 +139,19 @@ export class MutationTargets {
       if (el.isConnected && el.matches(selector)) result.add(el);
     };
     deferred.forEach(consider);
-    this.direct.forEach(consider);
-    const collect = (root: Element) => {
-      if (!root.childElementCount) return;
-      metrics.countScan(root);
-      root.querySelectorAll(selector).forEach((node) => result.add(node));
+    // Roots (and their whole subtree) come from the shared snapshot below.
+    this.direct.forEach((el) => {
+      if (!this.roots.has(el)) consider(el);
+    });
+    const collect = (root: Element, metricsRef: EngineMetrics) => {
+      for (const node of this.snapshot(root, metricsRef)) consider(node);
     };
-    this.roots.forEach(collect);
+    this.roots.forEach((root) => collect(root, metrics));
     // A wrapper can acquire a matching class after children have mounted.
     // Loss of that class is covered by affected() during revalidation.
     if (plan.ancestors) {
       for (const node of this.changed) {
-        if (!this.roots.has(node) && node.matches(plan.ancestors)) collect(node);
+        if (!this.roots.has(node) && node.matches(plan.ancestors)) collect(node, metrics);
       }
     }
     for (const node of result) metrics.countIncrementalNode(node);

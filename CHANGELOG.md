@@ -2,6 +2,14 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 的结构，版本号遵循 SemVer。
 
+## [0.5.0-alpha.3]
+
+- 抖音换片后按活动播放器根节点与视频源重置控件身份；原生首次点击未生效时，在每次重读状态的前提下最多重试 3 次，用户手动点击立即接管。
+- Gate 从允许转为禁止时还原仍由扩展确认修改的清屏与弹幕状态，恢复允许后重新读取并应用；暂停、关闭站点和适配器重建不再复用旧控件身份。
+- 同一观察批次共享一次变更子树快照，规则只合并候选并复用节点集合；新增换片、控件复用、Gate 往返和重试上限回归。
+- 生成六站规则清单，保留 13 条站点匹配模式与 `storage`、`activeTab`、`scripting` 三项权限；不引入 cookies、history、`<all_urls>`、主世界钩子、远程脚本或 DNR。
+- [验收](docs/testing/acceptance-v0.5.0-alpha.3.md) · [问题总账](docs/audit/PROJECT_FINDINGS.md) · [技术评审](docs/research/MODERN_EXTENSION_TECHNOLOGY_REVIEW.md)
+
 ## [0.5.0-alpha.2]
 
 - 抖音精选使用活动播放器的实际清屏状态和弹幕开关。识别无效点击，保留用户选择，暂停时还原仍由扩展控制的状态。

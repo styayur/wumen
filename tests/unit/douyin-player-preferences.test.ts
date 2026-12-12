@@ -142,27 +142,21 @@ describe('douyin player preferences', () => {
     off.dispose();
   });
 
-  it('increments only affected controls and never retries an ineffective native click', async () => {
+  it('scans only affected controls without re-querying the document', async () => {
     const enhancement = setup();
     const scans = vi.spyOn(document, 'querySelectorAll');
     const control = document.createElement('button');
     control.dataset.e2e = 'danmaku-switch';
+    control.dataset.state = 'off';
     const click = vi.fn();
     control.addEventListener('click', click);
     document.body.append(control);
     await flush();
     expect(click).not.toHaveBeenCalled();
 
-    control.dataset.state = 'on';
-    await flush();
-    expect(click).toHaveBeenCalledTimes(1);
-    control.dataset.state = 'off';
-    await flush();
-    control.dataset.state = 'on';
-    await flush();
     document.body.append(document.createElement('div'));
     await flush();
-    expect(click).toHaveBeenCalledTimes(1);
+    expect(click).not.toHaveBeenCalled();
     expect(scans).not.toHaveBeenCalled();
     scans.mockRestore();
     enhancement.dispose();
@@ -187,7 +181,7 @@ describe('douyin player preferences', () => {
     enhancement.dispose();
   });
 
-  it('obeys the runtime gate, skips disabled controls and preserves attempt identity across remounts', async () => {
+  it('obeys the runtime gate, skips disabled controls and re-reads reused controls on remount', async () => {
     const registry = new ResourceRegistry();
     const scope = new ResourceScope(registry);
     const context = resolvePageContext(document, 'douyin', URL, 1);
@@ -223,7 +217,9 @@ describe('douyin player preferences', () => {
 
     first.dispose();
     createDouyinPlayerPreferences(env, allFeatures()).start();
-    expect(click).toHaveBeenCalledTimes(1);
+    // DOM-control identity is per enhancement instance: a rebuilt adapter must
+    // re-read the reused control instead of trusting the previous instance.
+    expect(click).toHaveBeenCalledTimes(2);
     scope.dispose();
     expect(document.querySelector('[data-wumen-player-hidden]')).toBeNull();
     expect(registry.snapshot()).toMatchObject({
@@ -271,10 +267,114 @@ describe('Douyin native player evidence', () => {
     const layer = setup();
     try {
       expect(click).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(5000);
+      expect(click).toHaveBeenCalledTimes(3);
       expect(layer.getDiagnostics?.()).toMatchObject({
         immersive: 'missing',
         danmaku: 'unconfirmed',
       });
+    } finally {
+      layer.dispose();
+    }
+  });
+  it('releases applied preferences when the gate blocks and reapplies after recovery', async () => {
+    document.body.innerHTML =
+      '<div class="xgplayer"><video src="a.mp4"></video><button data-e2e="danmaku-switch" aria-checked="true" id="danmaku"></button></div>';
+    const registry = new ResourceRegistry();
+    const scope = new ResourceScope(registry);
+    const context = resolvePageContext(document, 'douyin', URL, 1);
+    let allowed = true;
+    const env: EnhancementEnvironment = {
+      document,
+      getUrl: () => URL,
+      runtime: {
+        hub: ObserverHub.forDocument(document),
+        scope,
+        scheduler: new TaskScheduler(),
+        session: new Map(),
+        getContext: () => context,
+        allows: () => allowed,
+      },
+    };
+    const button = document.querySelector<HTMLButtonElement>('#danmaku')!;
+    let clicks = 0;
+    button.addEventListener('click', () => {
+      clicks += 1;
+      button.setAttribute(
+        'aria-checked',
+        button.getAttribute('aria-checked') === 'true' ? 'false' : 'true',
+      );
+    });
+    const layer = createDouyinPlayerPreferences(env, allFeatures());
+    layer.start();
+    expect(clicks).toBe(1);
+    expect(button.getAttribute('aria-checked')).toBe('false');
+
+    // The video surface moves without resetting the switch. Ownership must
+    // survive the rescan so the gate can still restore the native state.
+    document.querySelector('video')!.setAttribute('src', 'b.mp4');
+    document.body.append(document.createElement('div'));
+    await flush();
+    expect(clicks).toBe(1);
+    expect(layer.getDiagnostics?.()?.danmaku).toBe('applied');
+
+    allowed = false;
+    layer.refresh?.();
+    document.body.append(document.createElement('div'));
+    await flush();
+    expect(clicks).toBe(2);
+    expect(button.getAttribute('aria-checked')).toBe('true');
+    expect(layer.getDiagnostics?.()?.danmaku).toBe('blocked');
+
+    allowed = true;
+    layer.refresh?.();
+    document.body.append(document.createElement('div'));
+    await flush();
+    expect(clicks).toBe(3);
+    expect(button.getAttribute('aria-checked')).toBe('false');
+    expect(layer.getDiagnostics?.()?.danmaku).toBe('applied');
+
+    layer.dispose();
+    expect(clicks).toBe(4);
+    expect(button.getAttribute('aria-checked')).toBe('true');
+    scope.dispose();
+  });
+  it('retries an ignored first toggle and confirms the observed result', async () => {
+    document.body.innerHTML = '<button data-e2e="danmaku-switch" aria-pressed="true"></button>';
+    const button = document.querySelector('button')!;
+    let clicks = 0;
+    button.addEventListener('click', () => {
+      clicks += 1;
+      if (clicks >= 2) button.setAttribute('aria-pressed', 'false');
+    });
+    const layer = setup();
+    try {
+      expect(clicks).toBe(1);
+      expect(layer.getDiagnostics?.()?.danmaku).toBe('unconfirmed');
+      vi.advanceTimersByTime(600);
+      expect(clicks).toBe(2);
+      expect(layer.getDiagnostics?.()?.danmaku).toBe('applied');
+      vi.advanceTimersByTime(5000);
+      expect(clicks).toBe(2);
+    } finally {
+      layer.dispose();
+    }
+  });
+  it('reapplies after a video surface change and follows native reset state', async () => {
+    document.body.innerHTML =
+      '<div class="xgplayer"><video src="a.mp4"></video><button id="danmaku" data-e2e="danmaku-switch" aria-checked="true"></button></div>';
+    const counters = { immersive: { total: 0 }, danmaku: { total: 0 } };
+    const layer = setup(URL, allFeatures(), counters);
+    try {
+      expect(counters.danmaku.total).toBe(1);
+      expect(layer.getDiagnostics?.()?.danmaku).toBe('applied');
+      document.querySelector('video')!.setAttribute('src', 'b.mp4');
+      document.getElementById('danmaku')!.setAttribute('aria-checked', 'true');
+      document.body.append(document.createElement('div'));
+      await flush();
+      expect(counters.danmaku.total).toBe(2);
+      expect(layer.getDiagnostics?.()?.danmaku).toBe('applied');
+      expect(layer.getDiagnostics?.()?.surfaceChanges).toBe(1);
     } finally {
       layer.dispose();
     }

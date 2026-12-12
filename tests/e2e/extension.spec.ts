@@ -1281,10 +1281,10 @@ test('popup: minimal UI without footer, real status, and a nine-section info cen
   await expect(
     info
       .locator('.row-value')
-      .filter({ hasText: /^0\.5\.0-alpha\.2$/ })
+      .filter({ hasText: /^0\.5\.0-alpha\.3$/ })
       .first(),
   ).toBeVisible();
-  await expect(info).toContainText('v0.5.0-alpha.2');
+  await expect(info).toContainText('v0.5.0-alpha.3');
   await expect(info).toContainText('v0.5.0-alpha.1');
   await expect(info).toContainText('v0.4.0-rc.2');
   await expect(info).toContainText('网站访问权限');

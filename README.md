@@ -5,7 +5,7 @@ Open the web. Close the noise.
 
 Wumen 是一个本地优先的 Chrome 扩展：在用户授予站点访问后，自动移除登录遮罩、广告和 App 引导，恢复正文复制与视频页体验。v0.4.0 引入 Gate Intelligence：先判断站点在阻止什么、内容是否真的可用，再决定自动恢复还是如实说明。所有修改可逆，暂停即恢复原页面。
 
-> 本分支为 `v0.5.0-alpha.2`，Chrome 版本号为 `0.5.0.2`。开关表示站点设置，下一行说明当前页面的实际效果。抖音沿用原生清屏、弹幕开关，保留用户手动选择。参见[实测记录](docs/testing/douyin-v0.5.0-alpha.2.md)和[六站验收矩阵](docs/testing/PLATFORM_ACCEPTANCE_MATRIX.md)。
+> 本分支为 `v0.5.0-alpha.3`，Chrome 版本号为 `0.5.0.3`。开关表示站点设置，下一行说明当前页面的实际效果。抖音沿用原生清屏、弹幕开关，换片后重新读取并保留用户手动选择。参见[实测记录](docs/testing/douyin-next-video-v0.5.0-alpha.3.md)和[六站验收矩阵](docs/testing/PLATFORM_ACCEPTANCE_MATRIX.md)。
 
 ![Popup 主界面](docs/testing/screenshots/alpha2-popup-main.png)
 
@@ -123,15 +123,16 @@ pnpm exec playwright install chromium
 
 ## 当前验证状态
 
-| 项目                       | 状态                                                                                                                                |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Typecheck / Lint / Format  | 通过                                                                                                                                |
-| 单元 + 集成测试            | 172 项通过                                                                                                                          |
-| Playwright E2E             | 28 项通过（含 RedNote `/zh` 首页/详情、抖音 `/jingxuan`、Bilibili 首页直播过滤、Gate 判定、真实复制、暂停恢复）                     |
-| 压力测试（15 分钟 soak）   | 449 轮、长任务 133 个（最大 116ms）、堆 +669,980 B；见 `docs/testing/perf-v0.4.0-rc.1.json` 与 `docs/testing/soak-v0.4.0-rc.1.json` |
-| 正式构建 manifest 权限门禁 | 通过（精确六个站点、十三条 origin；无 `all_urls`、无 E2E 消息）                                                                     |
-| 下载资产复核               | 已发布归档 SHA-256 匹配；`release-verify` 44/44 通过（全新安装 + v0.2.0-rc.1 升级）                                                 |
-| 真实平台人工验收           | 未执行；rc.2 仅做匿名局部观察，RedNote 详情与抖音 `/video` 被服务端阻断                                                             |
+| 项目                       | 状态                                                                                                                          |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Typecheck / Lint / Format  | 通过                                                                                                                          |
+| 单元 + 集成测试            | 323 项通过                                                                                                                    |
+| Playwright E2E             | 34 项通过（含 RedNote `/zh` 首页/详情、抖音 `/jingxuan`、Bilibili 首页直播过滤、Gate 判定、真实复制、暂停恢复、弹窗信息中心） |
+| 性能配对（5 对）           | 选择器扫描中位 5232→2352（-55.0%），规则 p50/p95 不变，长任务 0；见 `docs/testing/performance-v0.5.0-alpha.3.json`            |
+| 压力测试（30 分钟 soak）   | 831 轮、59 个样本，长任务 1228 个（最大 321 ms），JS 堆 +4,204,480 B；见 `docs/testing/soak-v0.5.0-alpha.3.json`              |
+| 正式构建 manifest 权限门禁 | 通过（精确六个站点、十三条 origin；无 `all_urls`、无 E2E 消息）                                                               |
+| 下载资产复核               | 已发布归档 SHA-256 匹配；`release-verify` 44/44 通过（全新安装 + v0.2.0-rc.1 升级）                                           |
+| 真实平台人工验收           | 未执行；rc.2 仅做匿名局部观察，RedNote 详情与抖音 `/video` 被服务端阻断                                                       |
 
 v0.3.0 的真实平台自动观测记录：知乎跳转 `/signin` 并命中验证码；小红书跳转 `/website-login/error` 并提示网络风险；抖音命中验证码；微博跳转 `/newlogin`；四者均记录为 `restricted`，未伪装成成功。Bilibili 视频详情页在未登录状态可访问，Wumen 注入并隐藏 4 个已审查广告标记，记录为 `live: running`。这些是 v0.3.0 证据，不能写成 v0.4.0 的真实平台通过。rc.2 的公网观察与 blocked 项见 [rc.2 验收记录](docs/testing/acceptance-2026-12-11-v0.4.0-rc.2.md)。
 
