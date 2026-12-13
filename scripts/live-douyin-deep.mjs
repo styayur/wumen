@@ -151,7 +151,7 @@ async function installProbe() {
     const probe = {
       seq: 0,
       ids: new WeakMap(),
-      lastRoot: null,
+      lastSig: null,
       clicks: { clear: 0, danmaku: 0, trusted: 0 },
     };
     const id = (el) => {
@@ -268,11 +268,32 @@ async function installProbe() {
         clicks: { ...probe.clicks },
       };
     };
-    probe.remember = () => {
-      probe.lastRoot = document.querySelector(active);
-      return !!probe.lastRoot;
+    const surfaceSig = () => {
+      const root = document.querySelector(active);
+      const video = root?.querySelector('video') ?? document.querySelector('video') ?? null;
+      const src = video ? video.currentSrc || video.src || '' : '';
+      return {
+        root: id(root),
+        video: id(video),
+        src: digest(src) || null,
+        clear: id(document.querySelector(clear)),
+        dan: id(document.querySelector(dan)),
+      };
     };
-    probe.changed = () => document.querySelector(active) !== probe.lastRoot;
+    probe.remember = () => {
+      probe.lastSig = surfaceSig();
+      return probe.lastSig.root !== null;
+    };
+    probe.changed = () => {
+      const current = surfaceSig();
+      return (
+        current.root !== probe.lastSig?.root ||
+        current.video !== probe.lastSig?.video ||
+        current.src !== probe.lastSig?.src ||
+        current.clear !== probe.lastSig?.clear ||
+        current.dan !== probe.lastSig?.dan
+      );
+    };
     window.__wumenProbe = probe;
     const record = (kind) => (event) => {
       probe.clicks[kind] += 1;

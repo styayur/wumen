@@ -390,3 +390,146 @@ describe('Douyin native player evidence', () => {
     expect(document.getElementById('immersive')!.getAttribute('aria-checked')).toBe('false');
   });
 });
+
+describe('Douyin same-player surface identity (FIXTURE_VERIFIED)', () => {
+  const MEDIA_EVENTS = ['loadstart', 'emptied', 'loadedmetadata', 'durationchange', 'playing'];
+
+  const markup = (src = 'a.mp4') =>
+    '<div data-e2e="feed-active-video"><div class="xgplayer">' +
+    `<video id="video" src="${src}"></video>` +
+    '<div class="xgplayer-immersive-switch-setting"><button class="xg-switch" id="clear" aria-checked="false"></button></div>' +
+    '<button data-e2e="danmaku-switch" id="danmaku" aria-checked="true"></button>' +
+    '</div></div>';
+
+  function start(counters = { clear: { total: 0 }, danmaku: { total: 0 } }) {
+    document.body.innerHTML = markup();
+    bindToggle('clear', counters.clear);
+    bindToggle('danmaku', counters.danmaku);
+    const layer = createDouyinPlayerPreferences({ document, getUrl: () => URL }, allFeatures());
+    layer.start();
+    return { layer, counters };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    document.body.innerHTML = '';
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    document.body.innerHTML = '';
+  });
+
+  it('1. detects an active-player root swap and re-applies on the new surface', async () => {
+    document.body.innerHTML =
+      '<div data-e2e="feed-active-video"><div class="xgplayer"><video src="a.mp4"></video>' +
+      '<div class="xgplayer-immersive-switch-setting"><button class="xg-switch" id="clearA" aria-checked="false"></button></div></div></div>' +
+      '<div data-e2e="feed-video"><div class="xgplayer"><video src="b.mp4"></video>' +
+      '<div class="xgplayer-immersive-switch-setting"><button class="xg-switch" id="clearB" aria-checked="false"></button></div></div></div>';
+    const counters = { a: { total: 0 }, b: { total: 0 } };
+    bindToggle('clearA', counters.a);
+    bindToggle('clearB', counters.b);
+    const layer = createDouyinPlayerPreferences({ document, getUrl: () => URL }, allFeatures());
+    layer.start();
+    expect(counters.a.total).toBe(1);
+    expect(counters.b.total).toBe(0);
+    const [first, second] = [...document.querySelectorAll('[data-e2e]')] as [Element, Element];
+    first.setAttribute('data-e2e', 'feed-video');
+    second.setAttribute('data-e2e', 'feed-active-video');
+    await flush();
+    expect(layer.getDiagnostics?.()?.surfaceChanges).toBe(1);
+    expect(counters.b.total).toBe(1);
+    layer.dispose();
+  });
+
+  it('2. detects a replaced video element under the same player root', async () => {
+    const { layer, counters } = start();
+    expect(counters.clear.total).toBe(1);
+    const old = document.getElementById('video')!;
+    const fresh = document.createElement('video');
+    fresh.setAttribute('src', 'a.mp4');
+    old.replaceWith(fresh);
+    fresh.dispatchEvent(new Event('emptied'));
+    await flush();
+    expect(layer.getDiagnostics?.()?.surfaceChanges).toBe(1);
+    layer.dispose();
+  });
+
+  it('3. detects a media-source change on the same video element', async () => {
+    const { layer } = start();
+    const video = document.getElementById('video')!;
+    video.setAttribute('src', 'b.mp4');
+    video.dispatchEvent(new Event('loadedmetadata'));
+    await flush();
+    expect(layer.getDiagnostics?.()?.surfaceChanges).toBe(1);
+    layer.dispose();
+  });
+
+  it('4. detects a replaced clear-screen switch and re-initializes it', async () => {
+    const { layer, counters } = start();
+    expect(counters.clear.total).toBe(1);
+    const old = document.getElementById('clear')!;
+    const fresh = document.createElement('button');
+    fresh.className = 'xg-switch';
+    fresh.id = 'clear';
+    fresh.setAttribute('aria-checked', 'false');
+    old.replaceWith(fresh);
+    bindToggle('clear', counters.clear);
+    await flush();
+    expect(layer.getDiagnostics?.()?.surfaceChanges).toBe(1);
+    expect(counters.clear.total).toBe(2);
+    expect(fresh.getAttribute('aria-checked')).toBe('true');
+    layer.dispose();
+  });
+
+  it('5. detects a replaced danmaku switch and keeps the preference applied', async () => {
+    const { layer, counters } = start();
+    expect(counters.danmaku.total).toBe(1);
+    const old = document.getElementById('danmaku')!;
+    const fresh = document.createElement('button');
+    fresh.id = 'danmaku';
+    fresh.dataset.e2e = 'danmaku-switch';
+    fresh.setAttribute('aria-checked', 'true');
+    old.replaceWith(fresh);
+    bindToggle('danmaku', counters.danmaku);
+    await flush();
+    expect(layer.getDiagnostics?.()?.surfaceChanges).toBe(1);
+    expect(counters.danmaku.total).toBe(2);
+    expect(fresh.getAttribute('aria-checked')).toBe('false');
+    layer.dispose();
+  });
+
+  for (const event of MEDIA_EVENTS) {
+    const index = 6 + MEDIA_EVENTS.indexOf(event);
+    it(`${index}. re-checks the surface on a ${event} event without appended nodes`, async () => {
+      const { layer } = start();
+      const video = document.getElementById('video')!;
+      video.setAttribute('src', 'b.mp4');
+      video.dispatchEvent(new Event(event));
+      await flush();
+      expect(layer.getDiagnostics?.()?.surfaceChanges).toBe(1);
+      layer.dispose();
+    });
+  }
+
+  it('11. ignores media events from a destroyed video node', async () => {
+    const { layer } = start();
+    const video = document.getElementById('video')!;
+    video.remove();
+    await flush();
+    const before = layer.getDiagnostics?.()?.surfaceChanges ?? 0;
+    video.dispatchEvent(new Event('playing'));
+    await flush();
+    expect(layer.getDiagnostics?.()?.surfaceChanges).toBe(before);
+    layer.dispose();
+  });
+
+  it('12. leaves an unchanged surface stable across repeated media events', async () => {
+    const { layer, counters } = start();
+    const video = document.getElementById('video')!;
+    video.dispatchEvent(new Event('playing'));
+    await flush();
+    expect(layer.getDiagnostics?.()?.surfaceChanges).toBe(0);
+    expect(counters.clear.total).toBe(1);
+    layer.dispose();
+  });
+});

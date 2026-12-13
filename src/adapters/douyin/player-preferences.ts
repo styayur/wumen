@@ -21,6 +21,7 @@ const LOGGED_OUT_DANMAKU =
 const HEADER = 'header, .header-ui';
 const HEADER_ENTRY = 'button, a';
 const HIDE_MARKER = 'data-wumen-player-hidden';
+const MEDIA_EVENTS = ['loadstart', 'emptied', 'loadedmetadata', 'durationchange', 'playing'];
 const NON_PLAYBACK = `${LOGGED_OUT_DANMAKU}, #login-panel, .login-mask, [class*="login-panel"], [data-e2e="live-player"], [data-e2e="feed-live"], [data-e2e="feed-video"], [${HIDE_MARKER}]`;
 const UNAVAILABLE = ':disabled, [aria-disabled="true"], [hidden], [inert], [aria-hidden="true"]';
 const SYNC_DEBOUNCE_MS = 250;
@@ -45,6 +46,14 @@ interface AppliedToggle {
 interface PlayerSession {
   /** Survives adapter rebuilds so a deliberate user choice is never lost. */
   choices: Map<SwitchKind, boolean>;
+}
+
+interface Surface {
+  root: Element | null;
+  video: Element | null;
+  media: string;
+  clear: Element | null;
+  danmaku: Element | null;
 }
 
 function readSwitch(element: Element): boolean | null {
@@ -120,8 +129,8 @@ export function createDouyinPlayerPreferences(
   const known = new Set<Element>();
   const players = new Set<Element>();
   const currentPlayers = new Set<Element>();
-  let surfaceRoot: Element | null = null;
-  let surfaceMedia = '';
+  const videos = new Set<Element>();
+  let surface: Surface = { root: null, video: null, media: '', clear: null, danmaku: null };
   let allowedBefore = false;
   let surfaceChanges = 0;
   function eligible(control: Element): boolean {
@@ -276,11 +285,27 @@ export function createDouyinPlayerPreferences(
     }
   }
 
+  function bindMediaEvents(video: Element): void {
+    if (videos.has(video)) return;
+    videos.add(video);
+    for (const type of MEDIA_EVENTS) scope.listen(video, type, onMediaEvent, true);
+  }
+
+  function onMediaEvent(event: Event): void {
+    if (scope.disposed) return;
+    const video = event.target as Element | null;
+    if (!video?.isConnected || !active()) return;
+    scheduler.schedule(scope, SESSION_KEY, sync, SYNC_DEBOUNCE_MS);
+  }
+
   function discover(root: Element): void {
     forMatches(root, PLAYER + ', ' + ACTIVE_PLAYER, (el) => {
       if (el.matches(PLAYER)) players.add(el);
       if (el.matches(ACTIVE_PLAYER)) currentPlayers.add(el);
+      const video = el.querySelector('video');
+      if (video) bindMediaEvents(video);
     });
+    forMatches(root, 'video', bindMediaEvents);
     forMatches(
       root,
       `${SWITCH}, ${LOGGED_OUT_DANMAKU}, header button, header a, .header-ui button, .header-ui a`,
@@ -337,16 +362,19 @@ export function createDouyinPlayerPreferences(
     target?.click();
   }
 
-  function currentSurface(): { root: Element | null; media: string } {
+  function currentSurface(): Surface {
     const root =
       doc.querySelector(ACTIVE_PLAYER) ??
       doc.querySelector('.modalPlayer.xgplayer') ??
       doc.querySelector(PLAYER) ??
       null;
-    const video = root?.querySelector('video') ?? null;
+    const video = root?.querySelector('video') ?? doc.querySelector('video') ?? null;
     return {
       root,
+      video,
       media: video ? video.currentSrc || video.getAttribute('src') || '' : '',
+      clear: doc.querySelector(IMMERSIVE_SWITCH) ?? null,
+      danmaku: doc.querySelector(DANMAKU_SWITCH) ?? null,
     };
   }
 
@@ -431,13 +459,24 @@ export function createDouyinPlayerPreferences(
       for (const control of known) controls.add(control);
       for (const control of waiting) controls.add(control);
     }
-    const surface = currentSurface();
-    if (surfaceRoot !== surface.root || (!!surface.media && surface.media !== surfaceMedia)) {
-      if (surfaceRoot !== null || surfaceMedia) surfaceChanges += 1;
-      surfaceRoot = surface.root;
-      surfaceMedia = surface.media;
-      // The active video or its player root changed. A recycled control must be
-      // read and initialized against the new media, not the previous video.
+    const next = currentSurface();
+    const sameSurface =
+      surface.root === next.root &&
+      surface.video === next.video &&
+      surface.media === next.media &&
+      surface.clear === next.clear &&
+      surface.danmaku === next.danmaku;
+    if (!sameSurface) {
+      const hadSurface =
+        surface.root !== null ||
+        surface.video !== null ||
+        surface.media !== '' ||
+        surface.clear !== null ||
+        surface.danmaku !== null;
+      if (hadSurface) surfaceChanges += 1;
+      surface = next;
+      // The active video, its source, player root or switch controls moved. A
+      // recycled control must be read and initialized against the new surface.
       for (const control of new Set([...known, ...controls, ...waiting])) {
         initialized.delete(control);
         attempts.delete(control);
@@ -519,6 +558,7 @@ export function createDouyinPlayerPreferences(
         known.clear();
         currentPlayers.clear();
         players.clear();
+        videos.clear();
         controls.clear();
         waiting.clear();
         inputs.clear();
@@ -598,6 +638,7 @@ export function createDouyinPlayerPreferences(
                   inputsDirty = true;
                 }
               }
+              for (const video of videos) if (!video.isConnected) videos.delete(video);
               for (const entry of loginEntries) if (!entry.isConnected) loginEntries.delete(entry);
               for (const control of waiting) if (!control.isConnected) waiting.delete(control);
             }

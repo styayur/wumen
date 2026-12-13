@@ -97,10 +97,11 @@ describe('incremental RuleSpec execution', () => {
       incrementalRuns: 2,
       incrementalNodes: 2,
       uniqueIncrementalNodes: 1,
-      fullPageScans: before.fullPageScans + 2,
+      fullPageScans: before.fullPageScans + 4,
     });
     expect(result.fallbacks).toEqual([
       { reason: 'login-or-scroll', runs: 2, durationMs: expect.any(Number) },
+      { reason: 'context-evidence', runs: 2, durationMs: expect.any(Number) },
     ]);
     expect(engine.getPerformance().selectorScans).toBe(
       result.fullPageScans + result.subtreeQueries,
@@ -116,6 +117,54 @@ describe('incremental RuleSpec execution', () => {
     card.className = 'bili-app-download';
     engine.apply(attributes(card));
     expect(card.getAttribute(hidden)).toContain('bilibili-app-download');
+  });
+
+  it('hides the signed-out nav login promo, the login guide and the download entry only', () => {
+    const engine = run(
+      'bilibili',
+      '<div class="header-avatar-unlogin-wrap"><span>登录</span></div>' +
+        '<div class="login-tip"><div class="login-btn">立即登录</div></div>' +
+        '<a class="left-entry__item-trigger" href="//app.bilibili.com/">下载客户端</a>' +
+        '<a class="left-entry__item-trigger" href="//live.bilibili.com">直播</a>',
+      true,
+    );
+    expect(document.querySelector('.header-avatar-unlogin-wrap')!.hasAttribute(hidden)).toBe(true);
+    expect(document.querySelector('.login-tip')!.hasAttribute(hidden)).toBe(true);
+    expect(document.querySelector('a[href="//app.bilibili.com/"]')!.hasAttribute(hidden)).toBe(
+      true,
+    );
+    expect(document.querySelector('a[href="//live.bilibili.com"]')!.hasAttribute(hidden)).toBe(
+      false,
+    );
+    expect(engine.getRuleStats().map((stat) => stat.ruleId)).toEqual(
+      expect.arrayContaining(['bilibili-nav-login-promo', 'bilibili-app-download']),
+    );
+  });
+
+  it('stands the nav login promo down while the user is actively opening login', () => {
+    const engine = run(
+      'bilibili',
+      '<div class="header-avatar-unlogin-wrap"><span>登录</span></div><button>立即登录</button>',
+      true,
+    );
+    const wrap = document.querySelector('.header-avatar-unlogin-wrap')!;
+    expect(wrap.hasAttribute(hidden)).toBe(true);
+    document.querySelector('button')!.click();
+    engine.apply();
+    expect(wrap.hasAttribute(hidden)).toBe(false);
+  });
+
+  it('keeps the real auth panel intact once the user opens login', () => {
+    const engine = run(
+      'bilibili',
+      '<div class="bili-mini-login">扫码登录</div><button>登录/注册</button>',
+      true,
+    );
+    const panel = document.querySelector('.bili-mini-login')!;
+    expect(panel.hasAttribute(hidden)).toBe(true);
+    document.querySelector('button')!.click();
+    engine.apply();
+    expect(panel.hasAttribute(hidden)).toBe(false);
   });
 
   it('restores protected cards on a Gate transition even without card mutations', () => {
@@ -256,6 +305,29 @@ describe('incremental RuleSpec execution', () => {
     document.body.append(child);
     engine.apply({ ...empty, added: [child], parents: [wrapper, document.body] });
     expect(child.hasAttribute('data-wumen-copy')).toBe(false);
+  });
+});
+
+describe('test-only work counters (W-26 audit)', () => {
+  it('reports raw DOM API work without instrumenting Element.prototype', async () => {
+    vi.useFakeTimers();
+    const engine = run('weibo', '<div adid="1"><section></section></div>');
+    const initial = engine.getWorkCounters();
+    expect(initial.selectorScans).toBeGreaterThan(0);
+    expect(initial.candidateChecks).toBeGreaterThan(0);
+    expect(initial.protectChecks).toBeGreaterThan(0);
+
+    const card = document.createElement('div');
+    card.setAttribute('adid', '2');
+    document.body.append(card);
+    engine.apply({ ...empty, added: [card], parents: [document.body] });
+    const incremental = engine.getWorkCounters();
+    expect(incremental.candidateChecks).toBeGreaterThan(initial.candidateChecks);
+    expect(incremental.subtreeSnapshots).toBeGreaterThan(initial.subtreeSnapshots);
+    expect(incremental.incrementalNodes).toBeGreaterThan(0);
+    expect(incremental.uniqueIncrementalNodes).toBeGreaterThan(0);
+    expect(Reflect.get(Object.prototype, 'matches')).toBeUndefined();
+    expect(Reflect.get(Object.prototype, 'querySelectorAll')).toBeUndefined();
   });
 });
 

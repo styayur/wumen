@@ -11,6 +11,8 @@ const { values } = parseArgs({
     extension: { type: 'string' },
     out: { type: 'string' },
     screenshots: { type: 'string', default: 'docs/testing/screenshots' },
+    width: { type: 'string', default: '1440' },
+    height: { type: 'string', default: '900' },
   },
 });
 if (!values.extension || !values.out)
@@ -22,12 +24,13 @@ mkdirSync(shots, { recursive: true });
 const context = await chromium.launchPersistentContext('', {
   channel: 'chromium',
   locale: 'zh-CN',
-  viewport: { width: 1440, height: 900 },
+  viewport: { width: Number(values.width), height: Number(values.height) },
   args: ['--disable-extensions-except=' + extension, '--load-extension=' + extension],
 });
 const out = {
   date: new Date().toISOString(),
   browser: context.browser()?.version(),
+  viewport: { width: Number(values.width), height: Number(values.height) },
   contentSHA256: createHash('sha256')
     .update(readFileSync(path.join(extension, 'content-scripts/wumen.js')))
     .digest('hex'),
@@ -230,6 +233,35 @@ const probe = () => {
     };
   });
 
+  const navPromo = [
+    ...document.querySelectorAll(
+      '.right-entry__main > .right-entry__item, a.left-entry__item-trigger[href*="app.bilibili.com"], .login-tip, .login-btn',
+    ),
+  ].map(describe);
+
+  const swipe = [...document.querySelectorAll('.recommended-swipe')].map((element) => {
+    const style = getComputedStyle(element);
+    const shim = element.querySelector('.recommended-swipe-shim');
+    const body = element.querySelector('.recommended-swipe-body');
+    const carousel = element.querySelector('.carousel');
+    return {
+      rect: rect(element),
+      display: style.display,
+      shim: shim ? describe(shim) : null,
+      body: body ? describe(body) : null,
+      carousel: carousel
+        ? {
+            ...describe(carousel),
+            children: carousel.children.length,
+            visibleChildren: [...carousel.children].filter(visible).length,
+            imgs: carousel.querySelectorAll('img').length,
+          }
+        : null,
+    };
+  });
+
+  const liveCards = [...document.querySelectorAll('.bili-live-card')].map(describe);
+
   return {
     path: location.pathname,
     title: document.title,
@@ -242,6 +274,9 @@ const probe = () => {
     gaps,
     fixed,
     header,
+    navPromo,
+    swipe,
+    liveCards,
     liveLinks,
     login,
     adLabels,
@@ -340,6 +375,17 @@ try {
   }
   await snapshot('hover');
   await shot('bilibili-alpha3-hover.png');
+
+  stage = 'hover-live';
+  const liveEntry = page.locator('a.left-entry__item-trigger[href*="live.bilibili.com"]').first();
+  if ((await liveEntry.count()) > 0) {
+    await liveEntry.hover({ timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(2000);
+    await snapshot('hover-live');
+    await shot('bilibili-alpha3-hover-live.png');
+    await page.keyboard.press('Escape').catch(() => {});
+    await page.mouse.move(10, 10);
+  }
 
   stage = 'disabled';
   await setBilibiliEnabled(false);

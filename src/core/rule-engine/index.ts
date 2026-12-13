@@ -186,6 +186,11 @@ export class RuleEngine {
     return this.metrics.execution();
   }
 
+  /** Test-only work counters for the W-26 performance audit. */
+  getWorkCounters() {
+    return this.metrics.work();
+  }
+
   apply(batch?: MutationBatch, gateChanged = false): ApplyReport {
     if (this.disposed) {
       return { applied: 0, matchedByRule: [], errors: [], degradations: [] };
@@ -367,6 +372,7 @@ export class RuleEngine {
       else {
         this.metrics.countScan();
         elements = Array.from(this.doc.querySelectorAll(rule.match.selector));
+        this.metrics.countCandidate(elements.length);
       }
     } catch (error) {
       this.reportError(`规则 ${rule.id} 选择器无效: ${sanitizeError(error)}`);
@@ -439,6 +445,7 @@ export class RuleEngine {
       return true;
     for (const exception of rule.match.exceptions ?? []) {
       try {
+        this.metrics.countMatch();
         if (element.matches(exception)) {
           return true;
         }
@@ -482,6 +489,7 @@ export class RuleEngine {
   }
 
   private isProtected(element: Element, rule: DomPlan): boolean {
+    this.metrics.countProtect();
     if (this.protects(element) || element.matches('video, audio, canvas')) {
       return true;
     }
@@ -496,6 +504,7 @@ export class RuleEngine {
     }
     const selector = protect.join(',');
     try {
+      this.metrics.countMatch();
       if (element.matches(selector)) return true;
       this.metrics.countScan(element);
       return element.querySelector(selector) !== null;
@@ -601,6 +610,7 @@ export class RuleEngine {
   private loginContextAncestor(input: Element): Element | null {
     for (const selector of this.site?.loginSelectors ?? []) {
       try {
+        this.metrics.countClosest();
         const hit = input.closest(selector);
         if (hit) {
           return hit;
@@ -610,6 +620,7 @@ export class RuleEngine {
       }
     }
 
+    this.metrics.countClosest();
     const form = input.closest('form');
     if (form && this.looksLikeLogin(form)) {
       return form;
@@ -865,6 +876,7 @@ export class RuleEngine {
       // Only intercept events inside nodes this engine actually restored.
       // Site-owned data-wumen-copy markers and unrelated targets stay native.
       try {
+        this.metrics.countClosest();
         if (!target.closest(`[data-wumen-copy="${this.instanceId}"]`)) {
           return;
         }
@@ -894,12 +906,14 @@ export class RuleEngine {
       }
       let trigger: Element | null = null;
       try {
+        this.metrics.countClosest();
         trigger = target.closest(LOGIN_TRIGGER_SELECTOR);
       } catch {
         trigger = null;
       }
       // A click on the close icon can bubble through a whole panel whose
       // text contains login prompts. It is not a request to open another one.
+      this.metrics.countClosest();
       if (
         !trigger ||
         target.closest('[id^="login-full-panel-"]') ||

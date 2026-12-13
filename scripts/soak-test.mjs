@@ -192,6 +192,16 @@ if (!injected) {
 }
 console.info(`[soak] injected; running for ${minutes} minutes`);
 
+async function setZhihuEnabled(enabled) {
+  await worker.evaluate(async (value) => {
+    const state = (await globalThis.chrome.storage.local.get('wumen.settings.v2'))[
+      'wumen.settings.v2'
+    ] ?? { schemaVersion: 2, sites: {} };
+    state.sites.zhihu = { ...state.sites.zhihu, enabled: value };
+    await globalThis.chrome.storage.local.set({ 'wumen.settings.v2': state });
+  }, enabled);
+}
+
 const samples = [];
 const startedAt = Date.now();
 const deadline = startedAt + minutes * 60_000;
@@ -227,13 +237,15 @@ async function takeSample(phase) {
 try {
   while (Date.now() < deadline) {
     round += 1;
-    const phase = round % 6;
+    const phase = round % 7;
     const phaseStart = Date.now();
 
     if (phase === 0) {
-      // Continuous high-frequency insertion.
+      // Bounded high-frequency insertion: the feed stays at a stable size by
+      // evicting the oldest rows once the cap is exceeded.
       await page.evaluate(async (cycles) => {
         const feed = document.getElementById('feed');
+        const cap = 240;
         for (let batch = 0; batch < cycles; batch += 1) {
           const fragment = document.createDocumentFragment();
           for (let index = 0; index < 20; index += 1) {
@@ -248,6 +260,9 @@ try {
           ad.textContent = '插入广告';
           fragment.appendChild(ad);
           feed.appendChild(fragment);
+          while (feed.childElementCount > cap) {
+            feed.firstElementChild?.remove();
+          }
           await new Promise((resolve) => setTimeout(resolve, 30));
         }
       }, 20);
@@ -326,7 +341,7 @@ try {
         },
         { rounds: 6, round },
       );
-    } else {
+    } else if (phase === 5) {
       // Multi-tab switching: open extra tabs, churn each, close them again.
       const extras = [];
       try {
@@ -358,6 +373,13 @@ try {
           await extra.close().catch(() => {});
         }
       }
+    } else {
+      // Rule toggling: disable then re-enable the zhihu adapter, letting the
+      // engine release and reacquire its ownership markers mid-soak.
+      await setZhihuEnabled(false);
+      await sleep(1_500);
+      await setZhihuEnabled(true);
+      await sleep(2_000);
     }
 
     if (Date.now() >= nextSampleAt) {

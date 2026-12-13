@@ -127,7 +127,10 @@ export class MutationTargets {
     if (!elements) {
       metrics.countScan(root);
       elements = [root, ...root.querySelectorAll('*')];
+      metrics.recordSubtreeSnapshot(elements.length);
       this.snapshots.set(root, elements);
+    } else {
+      metrics.recordSubtreeReuse(elements.length);
     }
     return elements;
   }
@@ -136,6 +139,8 @@ export class MutationTargets {
     const selector = plan.match.selector;
     const result = new Set<Element>();
     const consider = (el: Element) => {
+      metrics.countCandidate();
+      metrics.countMatch();
       if (el.isConnected && el.matches(selector)) result.add(el);
     };
     deferred.forEach(consider);
