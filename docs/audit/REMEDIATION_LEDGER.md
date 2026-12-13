@@ -33,7 +33,7 @@ v0.3.0-rc.1、v0.3.0-rc.2、v0.4.0-rc.1、v0.4.0-rc.2、v0.5.0-alpha.1、v0.5.0-
 | 10   | Gate 真实状态矩阵     | 7 行矩阵（none/app-promo/soft-login×2/auth-required/captcha/user-login-intent）；阻塞登录由原生保护放行，永不被隐藏；`gate-controller.test.ts` 固化                                                                                                                       |
 | 11   | W-26 复审计数器       | 新增仅测试用途的原生 DOM 工作计数器（querySelectorAll/matches/closest/候选/保护/快照复用），不插桩 `Element.prototype`；`incremental-rules.test.ts` 断言增长方向                                                                                                          |
 | 12   | 规则清单缺口审计      | 六站 45 条目录规则逐站复核父-子双重隐藏、广告角标残留、推广与认证混淆、复制恢复、SPA 陈旧规则；同元素异规则由外属所有权跳过，转换规则先释放旧属权                                                                                                                         |
-| 13   | 发布候选              | Chrome MV3 ZIP、源码 ZIP、SHA256SUMS，`release-verify.mjs --candidate` 与重新下载核验；仅预发布                                                                                                                                                                           |
+| 13   | 发布候选              | Chrome MV3 ZIP、源码 ZIP、SHA256SUMS，`release-verify.mjs --candidate` 与重新下载核验均 44/44；标签 `v0.5.0-alpha.3` 打在 `8f1158a`，源码归档注释即该 SHA，包内内容脚本 `a719c50f`；GitHub Pre-release 已发布，仅预发布                                                   |     |
 
 ## 规则与恢复边界
 

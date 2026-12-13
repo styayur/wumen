@@ -62,14 +62,14 @@
 
 ## 预发布和下载验收
 
-发行资产在本地生成，不发布 Stable、不合入 main。源码 ZIP 归档自提交 `2f0fe0e`（代码与验收证据），本节与下载核验结果随后的提交加入 PR（与 alpha.2 相同：不移动标签、不重复归档）。
+发布以独立预发布进行，不合并 main、不发布 Stable。标签 `v0.5.0-alpha.3` 打在提交 `8f1158a`（源码 + 重采验收证据），Chrome MV3 ZIP 与源码 ZIP 均从该标签树生成：源码 `git archive --prefix` 的归档注释即源提交完整 SHA `8f1158a4338c4fd412deee953e0242f420fd0fbc`（非历史候选提交 `2f0fe0e`），Chrome 包内嵌内容脚本 SHA-256 `a719c50f1de7febf607c4ef993046ef42f141214684a1aa91382a655119ed2aa`。GitHub Pre-release：https://github.com/styayur/wumen/releases/tag/v0.5.0-alpha.3 。本节为打标签之后的核验回写，不移动标签、不重复归档（与 alpha.2 相同）。
 
-**PASS** 候选包与「重新下载」两轮 `release-verify` 均为 44/44：新装 + v0.2.0-rc.1 升级，覆盖 13 条精确 host、storage/activeTab/scripting 三项权限、无 `all_urls`/E2E 消息、新装自动增强、RedNote 本地化与受限视图、抖音播放器默认偏好、Bilibili 直播过滤、v1→v2 迁移、暂停站点保持暂停、旧动态脚本移除与 Popup 渲染。原始输出见 [verification-local-candidate.json](../../.cache/release-0.5.0-alpha.3/verification-local-candidate.json) 与 [verification-downloaded.json](../../.cache/release-0.5.0-alpha.3/verification-downloaded.json)。
+**PASS** 候选包与从 GitHub Release「重新下载」两轮 `release-verify` 均为 44/44（发布构建 `a719c50f`）：新装 + v0.2.0-rc.1 原位升级，覆盖 13 条精确 host、storage/activeTab/scripting 三项权限、无 `all_urls`/E2E 消息、新装自动增强、RedNote 本地化与受限视图、抖音播放器默认偏好、Bilibili 直播过滤、v1→v2 迁移、暂停站点保持暂停、旧动态脚本移除与 Popup 渲染。下载三份附件经 `sha256sum -c SHA256SUMS` 逐字节复核，且下载 SHA256SUMS 与本地候选逐字节一致。原始输出见 [verification-local-candidate.json](../../.cache/release-0.5.0-alpha.3/verification-local-candidate.json) 与 [verification-downloaded.json](../../.cache/release-0.5.0-alpha.3/verification-downloaded.json)。
 
-| 发行附件                        | SHA-256                                                            |
-| ------------------------------- | ------------------------------------------------------------------ |
-| Chrome MV3                      | `a9f51598df58d58a1614b9fbd5f66a82a4dffb31858e01fe0f44ed1ed08df523` |
-| 源码 ZIP（git archive 2f0fe0e） | `b08381b3e03ba58d02e989ff734c2fcc72dbf2954ffb8561e416496e5f005394` |
-| SHA256SUMS                      | `0de1fb2d573de5b2dc0bfb399a5f37e55f98a111f2947714ecda6ac43e5d5aa2` |
+| 发行附件                               | SHA-256                                                            |
+| -------------------------------------- | ------------------------------------------------------------------ |
+| Chrome MV3                             | `8d565b90e3e67ae1966243241403f80c0b0e2bd57ca4e7da026c7d1179b2e8a2` |
+| 源码 ZIP（git archive v0.5.0-alpha.3） | `142cc3b47eb480fc151c57d7a2234f8d6106b8d738e2eeda63d851b3bc25b417` |
+| SHA256SUMS                             | `b6d5f4dffd00666e3154ba572b6032c726830cd321bdb45d748031b848316524` |
 
-**待完成** [Draft PR #4](https://github.com/styayur/wumen/pull/4) 已创建，待核验 CI 与 CodeQL；从 GitHub Release 重新下载三份附件并与上面 SHA-256 比对属发布阶段的最后一步，本轮尚未发布 Tag，因此未执行。
+**PASS** [Draft PR #4](https://github.com/styayur/wumen/pull/4) 头 `8f1158a` 的 CI 与 CodeQL 全绿（lint-and-typecheck、analyze、unit-and-integration、build、e2e、audit、CodeQL 均 SUCCESS），发布前未强推、未改写历史。**待完成** 六站完整人工签字与登录态验收仍为保留门槛（见上表）。
