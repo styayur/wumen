@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-13T04:36:59.357Z",
+  "browser": "159.0.8154.6",
+  "contentSHA256": "a719c50f1de7febf607c4ef993046ef42f141214684a1aa91382a655119ed2aa",
+  "result": "BLOCKED",
+  "switches": 10,
+  "samples": [],
+  "failures": [],
+  "blocked": [],
+  "http": 200,
+  "stoppedAt": "player mount",
+  "error": "TimeoutError"
+}

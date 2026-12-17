@@ -33,7 +33,8 @@ const zh = {
     applied: '已应用',
     user: '保留手动选择',
   },
-  currentRelease: 'v0.5.0-alpha.2 区分启用与实际生效状态，改进动态页面识别和播放器保护。',
+  currentRelease:
+    'v0.5.0-alpha.3 换片后重新确认播放器偏好，恢复被 Gate 阻止的原生状态，并合并同批子树扫描。',
   statusPaused: '已暂停',
   statusNeedsPermission: '缺少浏览器访问权限',
   statusRestricted: '已启用 · 网站仍要求登录或受限',
@@ -161,7 +162,7 @@ const en: Dictionary = {
     user: 'User choice',
   },
   currentRelease:
-    'v0.5.0-alpha.2 reports actual changes and improves dynamic discovery and player safeguards.',
+    'v0.5.0-alpha.3 re-verifies player preferences after video switches, restores native state when the gate blocks, and shares subtree scans per batch.',
   statusPaused: 'Paused',
   statusNeedsPermission: 'Browser site access is missing',
   statusRestricted: 'Enabled · the site still requires login or is restricted',

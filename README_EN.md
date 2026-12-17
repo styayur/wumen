@@ -5,7 +5,7 @@
 
 Wumen is a local-first Chrome extension that removes login walls, ads and app prompts on supported sites, restores text copying and improves video pages. v0.4.0 adds Gate Intelligence: it first determines what the site is blocking and whether content is actually available, then either recovers the page or explains the restriction truthfully. Once installed and site access is granted, all six supported sites enhance automatically. Every DOM change is reversible: pause Wumen and the original page returns.
 
-> This branch targets `v0.5.0-alpha.2` (Chrome `0.5.0.2`). The switch shows the site preference. The line below it reports what the adapter actually observed. See the [Douyin evidence](docs/testing/douyin-v0.5.0-alpha.2.md) and [six-site matrix](docs/testing/PLATFORM_ACCEPTANCE_MATRIX.md).
+> This branch targets `v0.5.0-alpha.3` (Chrome `0.5.0.3`). The switch shows the site preference. The line below it reports what the adapter actually observed. Douyin re-reads its native switches after every video switch and keeps manual choices. See the [Douyin evidence](docs/testing/douyin-next-video-v0.5.0-alpha.3.md) and [six-site matrix](docs/testing/PLATFORM_ACCEPTANCE_MATRIX.md).
 
 ![Popup](docs/testing/screenshots/alpha2-popup-main.png)
 
@@ -124,15 +124,16 @@ E2E uses a `WUMEN_E2E=1` build that pre-grants host permissions, because the nat
 
 ## Verification status
 
-| Item                                | Status                                                                                                                                     |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Typecheck / lint / format           | Passing                                                                                                                                    |
-| Unit + integration                  | 172 passing                                                                                                                                |
-| Playwright E2E                      | 28 passing (RedNote `/zh` feed/detail, Douyin `/jingxuan`, Bilibili home live filter, gate classification, real copy, pause/resume)        |
-| Stress test (15-minute soak)        | 449 rounds, 133 long tasks (max 116ms), heap +669,980 B; see `docs/testing/perf-v0.4.0-rc.1.json` and `docs/testing/soak-v0.4.0-rc.1.json` |
-| Production manifest permission gate | Passing (exactly six sites, thirteen origins; no `all_urls`, unrelated or E2E messages)                                                    |
-| Downloaded-asset verification       | Published archive SHA-256 matched; `release-verify` 44/44 (fresh install + v0.2.0-rc.1 upgrade)                                            |
-| Real-platform manual acceptance     | Not executed; rc.2 only made partial anonymous observations, and RedNote detail plus Douyin `/video` were blocked server-side              |
+| Item                                | Status                                                                                                                                                 |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Typecheck / lint / format           | Passing                                                                                                                                                |
+| Unit + integration                  | 323 passing                                                                                                                                            |
+| Playwright E2E                      | 34 passing (RedNote `/zh` feed/detail, Douyin `/jingxuan`, Bilibili home live filter, gate classification, real copy, pause/resume, popup info center) |
+| Performance comparison (5 pairs)    | Selector scans 5232→2352 (-55.0%) median, rule p50/p95 unchanged, 0 long tasks; see `docs/testing/performance-v0.5.0-alpha.3.json`                     |
+| Stress test (30-minute soak)        | 831 rounds, 59 samples, 1228 long tasks (max 321 ms), JS heap +4,204,480 B; see `docs/testing/soak-v0.5.0-alpha.3.json`                                |
+| Production manifest permission gate | Passing (exactly six sites, thirteen origins; no `all_urls`, unrelated or E2E messages)                                                                |
+| Downloaded-asset verification       | Published archive SHA-256 matched; `release-verify` 44/44 (fresh install + v0.2.0-rc.1 upgrade)                                                        |
+| Real-platform manual acceptance     | Not executed; rc.2 only made partial anonymous observations, and RedNote detail plus Douyin `/video` were blocked server-side                          |
 
 v0.3.0 public-network observation: Zhihu redirected to `/signin` with a CAPTCHA; Xiaohongshu redirected to `/website-login/error` with a network-risk message; Douyin showed a CAPTCHA; Weibo redirected to `/newlogin`. All four are recorded as `restricted`, not as success. The Bilibili video page loaded anonymously with Wumen injected and four reviewed ad markers hidden, recorded as `live: running`. These are v0.3.0 results and must not be reported as v0.4.0 real-site success. rc.2 public observations and blocked items: [rc.2 acceptance](docs/testing/acceptance-2026-12-11-v0.4.0-rc.2.md).
 

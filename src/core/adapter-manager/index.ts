@@ -447,7 +447,9 @@ export class BaseAdapter implements SiteAdapter {
       this.lastPolicy = revision;
       this.applyCount += 1;
       this.lastRunAt = new Date().toISOString();
-      if (this.id === 'bilibili') {
+      if (protectionChanged || this.id === 'bilibili') {
+        // A gate revision also covers allow -> deny: the behavior layer must be
+        // able to restore native state before it stops operating.
         if (protectionChanged) this.enhancement?.refresh?.();
       } else if (this.gate && !this.gate.allowsFeature('player')) this.refreshOnAllow = true;
       else if (this.refreshOnAllow) {

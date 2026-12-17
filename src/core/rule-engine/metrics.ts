@@ -23,6 +23,13 @@ export class EngineMetrics {
   private fullPageScans = 0;
   private incrementalNodes = 0;
   private uniqueIncrementalNodes = 0;
+  private matchChecks = 0;
+  private closestChecks = 0;
+  private candidateChecks = 0;
+  private protectChecks = 0;
+  private subtreeSnapshots = 0;
+  private subtreeSnapshotNodes = 0;
+  private subtreeSnapshotReused = 0;
   private readonly visited = new WeakSet<Element>();
   private readonly fallbacks = new Map<string, { runs: number; durationMs: number }>();
   private legacyFallbackRuns = 0;
@@ -68,6 +75,49 @@ export class EngineMetrics {
       this.visited.add(node);
       this.uniqueIncrementalNodes += 1;
     }
+  }
+
+  countMatch(): void {
+    this.matchChecks += 1;
+  }
+
+  countClosest(): void {
+    this.closestChecks += 1;
+  }
+
+  countCandidate(count = 1): void {
+    this.candidateChecks += count;
+  }
+
+  countProtect(): void {
+    this.protectChecks += 1;
+  }
+
+  recordSubtreeSnapshot(nodes: number): void {
+    this.subtreeSnapshots += 1;
+    this.subtreeSnapshotNodes += nodes;
+  }
+
+  recordSubtreeReuse(nodes: number): void {
+    this.subtreeSnapshotReused += 1;
+    this.subtreeSnapshotNodes += nodes;
+  }
+
+  /** Test-only counters: raw DOM API work the engine performs per surface. */
+  work() {
+    return {
+      selectorScans: this.selectorScans,
+      fullPageScans: this.fullPageScans,
+      matchChecks: this.matchChecks,
+      closestChecks: this.closestChecks,
+      candidateChecks: this.candidateChecks,
+      protectChecks: this.protectChecks,
+      subtreeSnapshots: this.subtreeSnapshots,
+      subtreeSnapshotNodes: this.subtreeSnapshotNodes,
+      subtreeSnapshotReused: this.subtreeSnapshotReused,
+      incrementalNodes: this.incrementalNodes,
+      uniqueIncrementalNodes: this.uniqueIncrementalNodes,
+    };
   }
 
   begin(incremental: boolean): void {

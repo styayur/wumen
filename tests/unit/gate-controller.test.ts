@@ -305,6 +305,118 @@ describe('GateController', () => {
     document.documentElement.className = '';
   });
 
+  it('matches the seven-row gate state matrix for real-state transitions', () => {
+    const rows: Array<{
+      name: string;
+      overrides: Partial<GateProfile>;
+      html: string;
+      availability: ContentAvailability;
+      userInitiated?: boolean;
+      gateType: string;
+      action: string;
+      playerAllowed: boolean;
+      restricted: boolean;
+    }> = [
+      {
+        name: 'none/ready',
+        overrides: {},
+        html: '<div class="note-content">正文</div>',
+        availability: 'ready',
+        gateType: 'none',
+        action: 'none',
+        playerAllowed: true,
+        restricted: false,
+      },
+      {
+        name: 'app-promo/ready',
+        overrides: { appPromoSignals: [selector('open-app', ['.open-app-btn'])] },
+        html: '<div class="note-content">正文</div><button class="open-app-btn">打开 App</button>',
+        availability: 'ready',
+        gateType: 'app-promo',
+        action: 'hide-app-promo',
+        playerAllowed: true,
+        restricted: false,
+      },
+      {
+        name: 'soft-login/ready',
+        overrides: {
+          loginSignals: [selector('login', ['.login-container'])],
+          loginContainers: ['.login-container'],
+        },
+        html: '<div class="note-content">正文</div><div class="login-container">登录</div>',
+        availability: 'ready',
+        gateType: 'soft-login',
+        action: 'recover-soft-login',
+        playerAllowed: true,
+        restricted: false,
+      },
+      {
+        name: 'soft-login/empty',
+        overrides: {
+          loginSignals: [selector('login', ['.login-container'])],
+          loginContainers: ['.login-container'],
+        },
+        html: '<div class="login-container">登录</div>',
+        availability: 'empty',
+        gateType: 'soft-login',
+        action: 'recheck',
+        playerAllowed: true,
+        restricted: false,
+      },
+      {
+        name: 'auth-required/empty',
+        overrides: {
+          blockingLoginSignals: [selector('blocking-login', ['[id^="login-full-panel-"] > *'])],
+        },
+        html: '<div id="login-full-panel-x"><div>请登录</div></div>',
+        availability: 'empty',
+        gateType: 'auth-required',
+        // A native blocking login panel is protected, never covered: the adapter
+        // reports restricted but Wumen performs no policy action on it.
+        action: 'none',
+        playerAllowed: false,
+        restricted: true,
+      },
+      {
+        name: 'captcha/empty',
+        overrides: { captchaSignals: [selector('captcha', ['.geetest_panel'])] },
+        html: '<div class="geetest_panel">安全验证</div>',
+        availability: 'empty',
+        gateType: 'captcha',
+        action: 'show-restricted',
+        playerAllowed: false,
+        restricted: true,
+      },
+      {
+        name: 'user-login-intent',
+        overrides: {
+          loginSignals: [selector('login', ['.login-container'])],
+          loginContainers: ['.login-container'],
+        },
+        html: '<div class="login-container">登录</div>',
+        availability: 'empty',
+        userInitiated: true,
+        gateType: 'soft-login',
+        action: 'none',
+        playerAllowed: false,
+        restricted: false,
+      },
+    ];
+
+    for (const row of rows) {
+      document.body.innerHTML = row.html;
+      const gate = controller(profile(row.overrides, { availability: row.availability }), {
+        userInitiated: row.userInitiated ? () => true : undefined,
+      });
+      const diagnostics = gate.getDiagnostics();
+      expect(diagnostics.gateType, row.name).toBe(row.gateType);
+      expect(diagnostics.policyAction, row.name).toBe(row.action);
+      expect(gate.allowsFeature('player'), row.name).toBe(row.playerAllowed);
+      expect(gate.isRestricted, row.name).toBe(row.restricted);
+      gate.dispose();
+    }
+  });
+
   it('evaluates even when mutations keep requesting a debounced pass', () => {
     let inspections = 0;
     const counting: ContentProbe = {

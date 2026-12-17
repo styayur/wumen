@@ -166,6 +166,8 @@ export interface PlayerDiagnostics {
   enabled: boolean;
   immersive: PlayerState;
   danmaku: PlayerState;
+  /** Media-surface transitions observed in this document instance. */
+  surfaceChanges?: number;
 }
 
 export interface AdapterDiagnostics {

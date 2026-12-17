@@ -327,6 +327,57 @@ describe('douyin adapter', () => {
     expect(document.getElementById('desc')?.hasAttribute('data-wumen-hidden')).toBe(false);
     adapter?.dispose();
   });
+
+  it('restores native player preferences on gate deny and reapplies on allow', async () => {
+    document.body.innerHTML = `
+      <div data-e2e="feed-active-video"><div class="xgplayer"><video src="a.mp4"></video>
+        <div class="xgplayer-immersive-switch-setting"><button class="xg-switch" id="clear" aria-checked="false"></button></div>
+        <button data-e2e="danmaku-switch" id="danmaku" aria-checked="true"></button>
+      </div></div>
+    `;
+    const counters = { clear: { total: 0 }, danmaku: { total: 0 } };
+    for (const id of ['clear', 'danmaku'] as const) {
+      const button = document.getElementById(id);
+      button?.addEventListener('click', () => {
+        counters[id].total += 1;
+        button.setAttribute(
+          'aria-checked',
+          button.getAttribute('aria-checked') === 'true' ? 'false' : 'true',
+        );
+      });
+    }
+    const adapter = createAdapterForSite(
+      'douyin',
+      envFor('https://www.douyin.com/jingxuan?modal_id=7710845137894608147'),
+    );
+    await adapter?.initialize();
+
+    const clear = () => document.getElementById('clear')!;
+    const danmaku = () => document.getElementById('danmaku')!;
+    expect(clear().getAttribute('aria-checked')).toBe('true');
+    expect(danmaku().getAttribute('aria-checked')).toBe('false');
+    expect(adapter?.getDiagnostics().corePerformance?.gateAllowed).toBe(true);
+
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div id="login-full-panel-x"><div>请登录</div></div>',
+    );
+    await wait(320);
+    expect(adapter?.getDiagnostics().corePerformance?.gateAllowed).toBe(false);
+    expect(adapter?.getDiagnostics().gate?.gateType).toBe('auth-required');
+    expect(clear().getAttribute('aria-checked')).toBe('false');
+    expect(danmaku().getAttribute('aria-checked')).toBe('true');
+
+    document.getElementById('login-full-panel-x')?.remove();
+    await wait(320);
+    expect(adapter?.getDiagnostics().corePerformance?.gateAllowed).toBe(true);
+    expect(adapter?.getDiagnostics().gate?.gateType).toBe('none');
+    expect(clear().getAttribute('aria-checked')).toBe('true');
+    expect(danmaku().getAttribute('aria-checked')).toBe('false');
+    expect(counters.clear.total).toBe(3);
+    expect(counters.danmaku.total).toBe(3);
+    adapter?.dispose();
+  });
 });
 
 describe('rednote adapter', () => {
@@ -434,7 +485,7 @@ describe('rule catalog', () => {
       for (const rule of rules) {
         expect(rule.platform).toBe(siteId);
         expect(rule.source.length).toBeGreaterThan(0);
-        expect(rule.version).toBe('0.4.0');
+        expect(['0.4.0', '0.5.0']).toContain(rule.version);
         expect(ids.has(rule.id)).toBe(false);
         ids.add(rule.id);
       }
