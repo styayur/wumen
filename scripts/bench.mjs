@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { buildEvidence } from './build-evidence.mjs';
+import { replay } from './replay.mjs';
 
 const [history, current, snapshots] = process.argv.slice(2);
 if (!history || !current) throw new Error('bench.mjs HISTORY_DIR CURRENT_DIR [SNAPSHOTS_DIR]');
@@ -228,6 +229,9 @@ console.info(
   JSON.stringify(
     {
       type: 'offline-synthetic',
+      ...(process.env.REPLAY_DIR
+        ? { replay: await replay(process.env.REPLAY_DIR, history, current) }
+        : {}),
       history: buildEvidence(history),
       current: buildEvidence(current),
       hashes,

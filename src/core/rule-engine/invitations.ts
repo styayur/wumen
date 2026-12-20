@@ -5,6 +5,7 @@ import {
 } from '@/core/rule-spec/invitations';
 import type { FeatureFlags, FeatureId, RuleDegradation } from '@/shared/types';
 import { DomLedger } from './ledger';
+import { commitSurface } from './transaction';
 import { FeatureBudget, SafetyLimit } from './budget';
 import { PRIVATE_ROUTE, RESTRICTED } from './prompts';
 
@@ -187,21 +188,25 @@ class Invitation {
             throw new SafetyLimit('structure-drift');
           if (!this.active) {
             this.background = landmarks.filter((el) => el.getAttribute('aria-hidden') === 'true');
-            for (const el of this.background)
-              this.ledger.write(el, 'aria-hidden', 'false', this.spec.id);
           }
         }
         const marker = instance + ':' + this.spec.id;
-        this.ledger.write(target, HIDDEN, marker, this.spec.id);
+        commitSurface(
+          this.ledger,
+          this.spec.id,
+          content,
+          [
+            ...this.background.map((el) => [el, 'aria-hidden', 'false'] as const),
+            [target, HIDDEN, marker],
+          ],
+          () =>
+            visible(content) &&
+            visible(login) &&
+            (!modal ||
+              (!login.closest('[aria-hidden=true]') && !content.closest('[aria-hidden=true]'))),
+          !intent && modal ? doc.activeElement : null,
+        );
         this.active = target;
-        if (
-          target.getAttribute(HIDDEN) !== marker ||
-          doc.defaultView?.getComputedStyle(target).display !== 'none' ||
-          !visible(content) ||
-          !visible(login) ||
-          (modal && (login.closest('[aria-hidden=true]') || content.closest('[aria-hidden=true]')))
-        )
-          throw new SafetyLimit('verification-failed');
         return modal;
       },
       () => this.restore(),

@@ -39,7 +39,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
-      - run: node --test tests/health-status.test.mjs tests/soak-summary.test.mjs tests/release-provenance.test.mjs
+      - run: node --test tests/*.test.mjs
 
   build:
     runs-on: ubuntu-latest

@@ -38,6 +38,7 @@ test('uses observed CPU time and two regression windows, with absent counters di
 test('refuses short, partial or discontinuous runs and nonnumeric counters', () => {
   for (const change of [
     { actualMinutes: 59.9 },
+    { plannedMinutes: 480 },
     { complete: false },
     { samples: run.samples.slice(0, -1) },
     { samples: run.samples.filter((p) => p.elapsedMinutes < 32 || p.elapsedMinutes > 37) },

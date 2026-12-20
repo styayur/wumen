@@ -41,6 +41,28 @@ async function start(id: SocialSiteId, html: string, route = '') {
   await adapter.initialize();
 }
 describe('public surfaces only', () => {
+  it.each(['auto', 'keyboard', 'pointer'])(
+    'distinguishes %s focus in a welcome dialog',
+    async (mode) => {
+      await start('threads', publicContent.threads);
+      const markup = modal(
+        '<h2>Join Threads</h2><div tabindex="0" role="button">Continue with Instagram</div>',
+      );
+      document.body.insertAdjacentHTML('beforeend', markup);
+      const trigger = document.querySelector<HTMLElement>('[role=button]')!;
+      if (mode === 'keyboard') window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+      if (mode === 'pointer')
+        trigger.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+      trigger.focus();
+      adapter.applyRules();
+      expect(document.querySelector('#prompt')!.hasAttribute('data-wumen-hidden')).toBe(
+        mode === 'auto',
+      );
+      if (mode === 'auto') trigger.blur();
+      adapter.dispose();
+      expect(document.activeElement).toBe(trigger);
+    },
+  );
   it('detects a committed SPA rerender without a navigation event', async () => {
     let url = 'https://www.threads.com/';
     document.body.innerHTML = publicContent.threads + modal();

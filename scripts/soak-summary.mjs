@@ -31,6 +31,7 @@ export function summarize(run) {
     !run.complete ||
     !browser ||
     !(actualMinutes >= 60) ||
+    (run.plannedMinutes !== undefined && !(actualMinutes >= run.plannedMinutes)) ||
     !(rounds > 0) ||
     !Array.isArray(samples) ||
     samples.length < 90 ||

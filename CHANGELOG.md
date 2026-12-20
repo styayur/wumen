@@ -2,7 +2,13 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 的结构，版本号遵循 SemVer。
 
-## [Unreleased] 0.6.0-dev.3 · Resilience
+## [Unreleased] 0.6.0-dev.4 · Resilience
+
+- 公开推广、社交弹窗和邀请共用事务验证。治理导致焦点错位、正文丢失或播放中断时撤销该功能。保留用户打开的登录窗口。
+- Replay 以有限语义和量化几何重建公开结构。新增跨构建对照与分项覆盖报告。未新增权限。
+- Shared transaction checks protect focus, public content and media. Offline structural replay and coverage reports remain development tools. All builds are unsigned previews.
+
+### dev.3
 
 - LinkedIn 组织页和公开帖子独立验证正文、登录入口和原生关闭控件。支持中英文及日语邀请，跳过展开的认证组件。通用规则保护未聚焦的输入框。
 - 页面进入前进后退缓存时释放治理记录，恢复时读取当前开关。静态与弹窗分类器有独立预算和回滚。

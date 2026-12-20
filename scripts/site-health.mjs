@@ -296,6 +296,19 @@ async function sample(site, [host, selector, link]) {
       .catch(() => null);
     if (row.runtime) {
       row.runtime.matches = promptMatches(row.runtime.stats);
+      // Only aggregated matches. A rule hit is not evidence that a user task succeeded.
+      row.runtime.features = {};
+      for (const { ruleId, matched } of row.runtime.stats) {
+        const feature = /-app(?:$|-)|app-download/.test(ruleId)
+          ? 'app-prompt'
+          : /login|signup|invitation/.test(ruleId)
+            ? 'login-wall'
+            : /-ad(?:s|-|$)|sponsor/.test(ruleId)
+              ? 'ads'
+              : null;
+        if (feature && Number.isSafeInteger(matched) && matched >= 0)
+          row.runtime.features[feature] = (row.runtime.features[feature] ?? 0) + matched;
+      }
       row.runtime.staticMatches = row.runtime.stats
         .filter((r) => r.ruleId.includes('-static-'))
         .reduce((sum, r) => sum + r.matched, 0);

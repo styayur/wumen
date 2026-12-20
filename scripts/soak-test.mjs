@@ -24,6 +24,7 @@ import { chromium } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { buildEvidence } from './build-evidence.mjs';
 
 function readArg(name, fallback) {
   const prefix = `--${name}=`;
@@ -80,6 +81,7 @@ if (legacy) {
   }
 }
 
+const build = control ? null : buildEvidence(extensionPath);
 const context = await chromium.launchPersistentContext('', {
   channel: 'chromium',
   headless: true,
@@ -265,7 +267,19 @@ async function takeSample(phase) {
     content: await contentDiagnostics(),
   });
   mkdirSync(path.dirname(outputPath), { recursive: true });
-  writeFileSync(outputPath, JSON.stringify({ complete: false, scriptSha256, label, samples }));
+  writeFileSync(
+    outputPath,
+    JSON.stringify({
+      complete: false,
+      build,
+      browser: context.browser().version(),
+      startedAt: new Date(startedAt).toISOString(),
+      plannedMinutes: minutes,
+      scriptSha256,
+      label,
+      samples,
+    }),
+  );
 }
 
 try {
@@ -450,6 +464,8 @@ try {
   const result = {
     label,
     complete: true,
+    build,
+    startedAt: new Date(startedAt).toISOString(),
     scriptSha256,
     browser: context.browser()?.version(),
     node: process.version,

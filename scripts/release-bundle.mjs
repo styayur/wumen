@@ -48,7 +48,7 @@ function target(suffix) {
 function pack(source, dest) {
   if (process.platform === 'win32') {
     execFileSync(
-      'powershell',
+      'pwsh',
       [
         '-NoProfile',
         '-NonInteractive',

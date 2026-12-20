@@ -6,6 +6,7 @@ coverage
 test-results
 playwright-report
 .cache
+release
 pnpm-lock.yaml
 public/icon
 docs/testing/screenshots

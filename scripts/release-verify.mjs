@@ -28,10 +28,13 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const versionArg = process.argv.find((arg) => arg.startsWith('--version='))?.slice(10);
 const version = versionArg ?? '0.4.0-rc.2';
 if (!/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(version)) throw new Error('Invalid release version');
-const development = /^0\.6\.0-dev\.[123]$/.test(version);
+const development = /^0\.([678])\.0-dev\.([1-9]\d{0,3})$/.exec(version);
 const modern = Number(version.split('.')[0]) > 0 || Number(version.split('.')[1]) >= 6;
 const manifestTarget = development
-  ? '0.5.0.' + (3 + Number(version.split('.').at(-1)))
+  ? '0.' +
+    (Number(development[1]) - 1) +
+    '.0.' +
+    ((development[1] === '6' ? 3 : 0) + Number(development[2]))
   : /^0\.5\.0-alpha\.\d+$/.test(version)
     ? version.replace('0.5.0-alpha.', '0.5.0.')
     : version.split('-')[0];
@@ -155,7 +158,7 @@ function extractZip(zip, destination) {
     const windowsZip = zip.replace(/\//g, '\\').replaceAll("'", "''");
     const windowsDest = destination.replace(/\//g, '\\').replaceAll("'", "''");
     execFileSync(
-      'powershell',
+      'pwsh',
       [
         '-NoProfile',
         '-Command',

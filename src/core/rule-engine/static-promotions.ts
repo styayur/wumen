@@ -1,4 +1,5 @@
 import { boundedAdd, SafetyLimit } from './budget';
+import { commitSurface, type Change } from './transaction';
 import type { MutationBatch } from '@/core/observation';
 import type { FeatureFlags, FeatureId, SiteDefinition } from '@/shared/types';
 import type { DomLedger } from './ledger';
@@ -424,15 +425,16 @@ export class StaticPromotions {
           this.ledger.release(node, part === 'hide' ? HIDDEN : PART, RULE);
     }
     this.current.clear();
-    for (const [el, match] of wanted) {
+    const changes: Change[] = [];
+    for (const match of wanted.values()) {
       for (const [node, part] of match.parts)
-        this.ledger.write(
+        changes.push([
           node,
           part === 'hide' ? HIDDEN : PART,
           this.instance + ':' + (part === 'hide' ? RULE : part),
-          RULE,
-        );
-      this.current.set(el, match);
+        ]);
     }
+    if (content) commitSurface(this.ledger, RULE, content, changes);
+    for (const [el, match] of wanted) this.current.set(el, match);
   }
 }

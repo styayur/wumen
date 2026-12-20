@@ -51,6 +51,8 @@ const HIDE_ACTIONS: ReadonlySet<RuleAction> = new Set<RuleAction>([
 const LOGIN_CLASS = /login|signin|sign-in|passport|signflow|auth/i;
 const LOGIN_TEXT = /登录|登入|注册|扫码|密码|手机号|sign\s?in|log\s?in/i;
 const MASK_CLASS = /mask|backdrop|overlay|shade|cover|layer/i;
+const NATIVE_CONTROLS =
+  'video,audio,canvas,nav,[role="navigation"],[role="search"],form,[data-sitekey],iframe[src*="captcha" i],input[autocomplete="one-time-code"]';
 const LOGIN_TRIGGER_TEXT = /登录|登入|注册|扫码|log\s?in|sign\s?in/i;
 const LOGIN_TRIGGER_SELECTOR = 'button, a, [role="button"], [class*="login"], [class*="signin"]';
 /**
@@ -131,6 +133,7 @@ export class RuleEngine {
   private styleEl: HTMLStyleElement | null = null;
   private copyCleanup: (() => void) | null = null;
   private intentCleanup: (() => void) | null = null;
+  private interacted = false;
   private copySelector = '';
   private applying = false;
   private disposed = false;
@@ -233,7 +236,7 @@ export class RuleEngine {
 
   /** Registered event listeners (copy guard + login intent), for diagnostics. */
   getListenerCount(): number {
-    return (this.copyCleanup ? COPY_EVENTS.length : 0) + (this.intentCleanup ? 3 : 0);
+    return (this.copyCleanup ? COPY_EVENTS.length : 0) + (this.intentCleanup ? 4 : 0);
   }
 
   getExecutionMetrics() {
@@ -322,7 +325,7 @@ export class RuleEngine {
       if (
         prompts &&
         this.socialBudget.run(
-          () => prompts.apply(batch, intent, this.url),
+          () => prompts.apply(batch, intent, this.url, this.interacted),
           () => prompts.dispose(),
           runDegradations,
           () => this.reportError('social-prompt: rule-error'),
@@ -590,11 +593,11 @@ export class RuleEngine {
 
   private isProtected(element: Element, rule: DomPlan): boolean {
     this.metrics.countProtect();
-    if (this.protects(element) || element.matches('video, audio, canvas')) {
+    if (this.protects(element) || element.matches(NATIVE_CONTROLS)) {
       return true;
     }
     this.metrics.countScan(element);
-    if (element.querySelector('video, audio, canvas')) {
+    if (element.querySelector(NATIVE_CONTROLS)) {
       return true;
     }
 
@@ -672,8 +675,11 @@ export class RuleEngine {
       }
       try {
         this.metrics.countScan();
-        return Array.from(this.doc.querySelectorAll(rule.match.selector)).some((candidate) =>
-          this.looksLikeLogin(candidate),
+        return Array.from(this.doc.querySelectorAll(rule.match.selector)).some(
+          (candidate) =>
+            this.looksLikeLogin(candidate) &&
+            !candidate.matches(NATIVE_CONTROLS) &&
+            !candidate.querySelector(NATIVE_CONTROLS),
         );
       } catch {
         return false;
@@ -1000,6 +1006,7 @@ export class RuleEngine {
     }
 
     const markIntent = (event: Event): void => {
+      this.interacted = true;
       const target = event.target;
       if (!isElement(target)) {
         return;
@@ -1054,6 +1061,9 @@ export class RuleEngine {
 
     const releases = [
       this.listen(view, 'pointerdown', markIntent),
+      this.listen(view, 'keydown', () => {
+        this.interacted = true;
+      }),
       this.listen(view, 'click', markIntent),
       this.listen(view, 'focusin', markTyping),
     ];

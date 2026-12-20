@@ -1,4 +1,5 @@
 import { boundedAdd } from './budget';
+import { commitSurface, type Change } from './transaction';
 import type { MutationBatch } from '@/core/observation';
 import type { FeatureFlags, SiteDefinition } from '@/shared/types';
 import type { DomLedger } from './ledger';
@@ -224,7 +225,12 @@ export class SocialPrompts {
       if (!el.isConnected || !el.matches(SURFACE)) this.surfaces.delete(el);
   }
 
-  apply(batch: MutationBatch | undefined, intent: boolean, url: string): boolean {
+  apply(
+    batch: MutationBatch | undefined,
+    intent: boolean,
+    url: string,
+    interacted = false,
+  ): boolean {
     if (
       batch &&
       !this.surfaces.size &&
@@ -263,6 +269,7 @@ export class SocialPrompts {
         'iframe[src*="captcha"],[data-sitekey],input[autocomplete="one-time-code"]',
       );
     for (const surface of this.surfaces) {
+      if (interacted && surface.contains(this.doc.activeElement)) this.manual.add(surface);
       // A site may reuse its welcome container for a form after a deliberate sign-in.
       // Leave an unchanged, already hidden welcome behind the new dialog.
       if (intent && (!this.owned.has(surface) || surface.querySelector('input,form')))
@@ -309,10 +316,11 @@ export class SocialPrompts {
       this.ledger.release(target, HIDDEN, RULE);
       this.owned.delete(surface);
     }
-    for (const [surface, target] of desired) {
-      if (this.ledger.write(target, HIDDEN, this.instance + ':' + RULE, RULE))
-        this.owned.set(surface, target);
-    }
+    const changes: Change[] = [...desired.values()].map((target) => [
+      target,
+      HIDDEN,
+      this.instance + ':' + RULE,
+    ]);
     const unlock = modal && !otherModal;
     const previous = this.background;
     let background =
@@ -338,10 +346,19 @@ export class SocialPrompts {
       background &&
       background.parentElement &&
       !background.closest(SURFACE) &&
-      this.doc.defaultView?.getComputedStyle(background).position === 'fixed' &&
-      this.ledger.write(background, 'aria-hidden', 'false', RULE)
-    )
+      this.doc.defaultView?.getComputedStyle(background).position === 'fixed'
+    ) {
+      changes.push([background, 'aria-hidden', 'false']);
       this.background = background;
+    }
+    const autoFocus =
+      !interacted &&
+      !intent &&
+      [...desired.keys()].some((el) => el.matches(MODAL) && el.contains(this.doc.activeElement))
+        ? this.doc.activeElement
+        : null;
+    if (content) commitSurface(this.ledger, RULE, content, changes, undefined, autoFocus);
+    for (const [surface, target] of desired) this.owned.set(surface, target);
     if (unlock) count('scroll-lock');
     return unlock;
   }

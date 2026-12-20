@@ -1,0 +1,22 @@
+{
+  "format": "wumen-replay/1",
+  "collector": 1,
+  "site": "linkedin",
+  "source": "www.linkedin.com/company/nasa/",
+  "browser": "chromium 159.0.8154.6",
+  "locale": "en-US",
+  "time": "2026-12-20T17:22:35.898Z",
+  "viewport": "desktop",
+  "frames": [
+    {
+      "ms": 318,
+      "content": [0, 60, 63, 36],
+      "nodes": [
+        [-1, "dialog", "app", [0, 64, 63, 9]],
+        [0, "link", "download", [0, 64, 4, 1]],
+        [0, "button", "close", [5, 64, 1, 0]]
+      ]
+    },
+    { "ms": 1032, "content": [5, 47, 37, 58], "nodes": [] }
+  ]
+}

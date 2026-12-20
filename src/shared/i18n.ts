@@ -34,7 +34,7 @@ const zh = {
     user: '保留手动选择',
   },
   currentRelease:
-    'v0.6.0-dev.3 增加全局开关与实验性站点适配。v0.5.0-alpha.3 换片后重新确认播放器偏好，恢复被 Gate 阻止的原生状态，并合并同批子树扫描。',
+    'v0.6.0-dev.4 增加全局开关与实验性站点适配。v0.5.0-alpha.3 换片后重新确认播放器偏好，恢复被 Gate 阻止的原生状态，并合并同批子树扫描。',
   statusPaused: '已暂停',
   statusNeedsPermission: '缺少浏览器访问权限',
   statusRestricted: '已启用 · 网站仍要求登录或受限',
@@ -164,7 +164,7 @@ const en: Dictionary = {
     user: 'User choice',
   },
   currentRelease:
-    'v0.6.0-dev.3 adds global pause and experimental sites. v0.5.0-alpha.3 re-verifies player preferences after video switches, restores native state when the gate blocks, and shares subtree scans per batch.',
+    'v0.6.0-dev.4 adds global pause and experimental sites. v0.5.0-alpha.3 re-verifies player preferences after video switches, restores native state when the gate blocks, and shares subtree scans per batch.',
   statusPaused: 'Paused',
   statusNeedsPermission: 'Browser site access is missing',
   statusRestricted: 'Enabled · the site still requires login or is restricted',

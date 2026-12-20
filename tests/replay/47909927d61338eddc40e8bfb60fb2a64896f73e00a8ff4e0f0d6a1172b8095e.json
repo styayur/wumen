@@ -1,0 +1,20 @@
+{
+  "format": "wumen-replay/1",
+  "collector": 1,
+  "site": "threads",
+  "source": "www.threads.com/",
+  "browser": "chromium 159.0.8154.6",
+  "locale": "en-US",
+  "time": "2026-12-20T17:22:26.743Z",
+  "viewport": "desktop",
+  "frames": [
+    {
+      "ms": 2316,
+      "content": [22, 6, 1, 1],
+      "nodes": [
+        [-1, "dialog", "welcome", [19, 20, 26, 25]],
+        [0, "button", "instagram", [22, 33, 20, 7]]
+      ]
+    }
+  ]
+}
