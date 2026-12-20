@@ -44,11 +44,30 @@ jobs:
         run: |
           prior=$(gh run list -w site-health.yml -b "$GITHUB_REF_NAME" -s success -L 1 --json databaseId --jq '.[0].databaseId // empty')
           if [ -n "$prior" ]; then
-            gh run download "$prior" -n site-health -D .cache/health || echo "::warning::No previous health artifact available"
+            gh run download "$prior" -n site-health -D .cache/prior-health || echo "::warning::No previous health artifact available"
           fi
-      - run: node scripts/site-health.mjs
+      - name: Check all sites and localized Threads and Instagram dialogs
+        run: |
+          status=0
+          HEALTH_HISTORY=.cache/prior-health node scripts/site-health.mjs || status=1
+          for locale in zh-CN zh-TW ja-JP; do
+            theme=dark
+            if [ "$locale" = ja-JP ]; then theme=light; fi
+            HEALTH_HISTORY=".cache/prior-health/$locale" HEALTH_OUT=".cache/health/$locale" \
+              PROBE_LOCALE="$locale" PROBE_THEME="$theme" \
+              node scripts/site-health.mjs threads,instagram || status=1
+          done
+          exit "$status"
       - if: always()
-        run: cat .cache/health/matrix.md >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          for locale in en-US zh-CN zh-TW ja-JP; do
+            file=".cache/health/$locale/matrix.md"
+            if [ "$locale" = en-US ]; then file=.cache/health/matrix.md; fi
+            if [ -f "$file" ]; then
+              printf '\n### %s\n\n' "$locale" >> "$GITHUB_STEP_SUMMARY"
+              cat "$file" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -56,5 +75,7 @@ jobs:
           path: |
             .cache/health/health.json
             .cache/health/matrix.md
+            .cache/health/*/health.json
+            .cache/health/*/matrix.md
           retention-days: 30
           if-no-files-found: error

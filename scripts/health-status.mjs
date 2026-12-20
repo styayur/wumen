@@ -1,3 +1,11 @@
+// Use the requested UI language instead of sending every Chinese locale to zh-cn.
+export function metaLocale(locale) {
+  if (/^ja(?:-|$)/i.test(locale)) return 'ja';
+  if (/^zh-(?:Hant|TW|HK|MO)(?:-|$)/i.test(locale)) return 'zh-tw';
+  if (/^zh(?:-|$)/i.test(locale)) return 'zh-cn';
+  return 'en';
+}
+
 // A public response, an empty page or a missing upsell never proves recovery.
 export function assess({ incomplete, blocked, before, after, runtime, scrolled, navigated }) {
   if (blocked || before?.blocked || after?.blocked) return ['BLOCKED', blocked || 'access-check'];

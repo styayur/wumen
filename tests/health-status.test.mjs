@@ -1,6 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assess, promptMatches } from '../scripts/health-status.mjs';
+import { assess, promptMatches, metaLocale } from '../scripts/health-status.mjs';
+
+test('requests distinct Japanese and Chinese Meta pages for localized probes', () => {
+  assert.deepEqual(['ja-JP', 'zh-TW', 'zh-Hant', 'zh-CN', 'en-US'].map(metaLocale), [
+    'ja',
+    'zh-tw',
+    'zh-tw',
+    'zh-cn',
+    'en',
+  ]);
+});
 
 const sample = {
   before: { content: 5, promo: 1 },

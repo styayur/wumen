@@ -152,6 +152,61 @@ describe('public surfaces only', () => {
     adapter.applyRules();
     expect(el.hasAttribute('data-wumen-hidden')).toBe(false);
   });
+  it.each([
+    ['Threadsでもっと発信しよう', 'Instagramでログイン'],
+    ['加入 Threads 即可分享想法', '使用 Instagram 帳號繼續'],
+  ])(
+    'recognizes the localized Threads welcome and preserves its login entry for %s',
+    async (copy, action) => {
+      await start(
+        'threads',
+        publicContent.threads +
+          '<nav><button>' +
+          action +
+          '</button></nav>' +
+          modal('<h2>' + copy + '</h2><button>' + action + '</button>'),
+      );
+      expect(document.querySelector('#prompt')!.hasAttribute('data-wumen-hidden')).toBe(true);
+      expect(document.querySelector('nav button')!.closest('[data-wumen-hidden]')).toBeNull();
+      document
+        .querySelector('nav button')!
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      document
+        .querySelector('#prompt')!
+        .insertAdjacentHTML(
+          'beforeend',
+          '<form><input type="password"><button aria-label="Close"></button></form>',
+        );
+      adapter.applyRules();
+      expect(document.querySelector('[data-wumen-hidden]')).toBeNull();
+    },
+  );
+
+  it.each([
+    ['註冊以確保不錯過最新消息', '註冊', '關閉', '查看此貼文，註冊或登入以查看文章'],
+    [
+      '登録して、投稿を見逃さないようにしよう',
+      'ログイン',
+      '閉じる',
+      'この投稿を見るには、ログインしてください',
+    ],
+  ])(
+    'restores the Instagram dialog reused for a required detail login in %s',
+    async (pitch, action, close, required) => {
+      const controls =
+        '<button>' + action + '</button><button aria-label="' + close + '"></button>';
+      await start(
+        'instagram',
+        '<main>' + publicContent.instagram + '</main>' + modal(pitch + controls),
+      );
+      const prompt = document.querySelector('#prompt')!;
+      expect(prompt.hasAttribute('data-wumen-hidden')).toBe(true);
+      prompt.innerHTML = required + controls;
+      adapter.applyRules();
+      expect(document.querySelector('[data-wumen-hidden],[data-wumen-scroll]')).toBeNull();
+    },
+  );
+
   it('releases all attributes on interruption and ignores later changes', async () => {
     await start('threads', publicContent.threads + modal());
     const prompt = document.getElementById('prompt')!;

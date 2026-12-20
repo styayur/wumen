@@ -2,7 +2,7 @@ import { chromium } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { assess, promptMatches } from './health-status.mjs';
+import { assess, promptMatches, metaLocale } from './health-status.mjs';
 
 const targets = {
   threads: ['www.threads.com/', 'a[href*="/post/"]', 'a[href*="/post/"]'],
@@ -30,11 +30,15 @@ const targets = {
 const extension = path.resolve(process.env.EXTENSION || '.output/chrome-mv3');
 const out = path.resolve(process.env.HEALTH_OUT || '.cache/health');
 mkdirSync(out, { recursive: true });
-const previous = path.join(out, 'health.json');
-const history = existsSync(previous) ? JSON.parse(readFileSync(previous, 'utf8')).results : [];
+const previous = path.join(process.env.HEALTH_HISTORY || out, 'health.json');
 const screenshots = process.env.LOCAL_SCREENSHOTS === '1' && !process.env.CI;
 const locale = process.env.PROBE_LOCALE || 'en-US',
   colorScheme = process.env.PROBE_THEME || 'light';
+const prior = existsSync(previous) ? JSON.parse(readFileSync(previous, 'utf8')) : null;
+const history =
+  prior?.locale === locale && prior.colorScheme === colorScheme && Array.isArray(prior.results)
+    ? prior.results
+    : [];
 const hash = createHash('sha256')
   .update(readFileSync(path.join(extension, 'content-scripts/wumen.js')))
   .digest('hex');
@@ -80,7 +84,7 @@ async function inspect(page, selector) {
       '[role="dialog"],[aria-modal="true"],.signFlowModal,.login-container,.bili-mini-login,.login-popup,.login-modal,#login-panel,desktop-dynamic-upsell-modal',
     );
     const promo = overlays.filter((e) =>
-      /join threads|continue with instagram|sign up|log ?in|sign in|get the app|better on the app|登录|注册|登入|註冊|ログイン|登録/i.test(
+      /join threads|continue with instagram|sign up|log ?in|sign in|get the app|better on the app|登录|注册|登入|註冊|加入\s*Threads|使用\s*Instagram\s*帳號繼續|ログイン|登録/i.test(
         e.innerText,
       ),
     ).length;
@@ -134,8 +138,7 @@ async function sample(site, [host, selector, link]) {
           .catch(() => {});
     };
     const url = new URL('https://' + host);
-    if (['threads', 'instagram'].includes(site))
-      url.searchParams.set('hl', locale.startsWith('zh') ? 'zh-cn' : 'en');
+    if (['threads', 'instagram'].includes(site)) url.searchParams.set('hl', metaLocale(locale));
     const response = await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 30000 });
     row.http = response?.status();
     await page.waitForTimeout(5500);
@@ -221,7 +224,10 @@ async function sample(site, [host, selector, link]) {
             (!row.navigated &&
               (await page
                 .locator('[role=dialog]:visible')
-                .filter({ hasText: /see this post|登录后查看|查看这篇帖子|ログインしてこの投稿/i })
+                .filter({
+                  hasText:
+                    /see this post|登录后查看|查看(?:这篇|此)帖子|查看(?:這篇|這則|此)貼文|登入後查看|ログインしてこの投稿|この投稿を見る|投稿を見るには/i,
+                })
                 .count()))
           )
             row.blocked = 'detail-access-check';
@@ -266,7 +272,11 @@ async function run() {
           site +
           ' ' +
           reason +
-          ' — reproduce with node scripts/site-health.mjs ' +
+          ' — reproduce with PROBE_LOCALE=' +
+          locale +
+          ' PROBE_THEME=' +
+          colorScheme +
+          ' node scripts/site-health.mjs ' +
           site,
       );
     console.info(site, status, reason);

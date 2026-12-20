@@ -11,13 +11,13 @@ const ACTION = 'button,a[href],[role="button"],[role="link"]';
 const PROTECTED =
   'main,article,nav,video,canvas,audio,[role="main"],[role="article"],[role="feed"],[contenteditable="true"],textarea,iframe,[autocomplete="one-time-code"],[autocomplete*="cc-"],[data-sitekey]';
 const RESTRICTED =
-  /see this post|(?:log ?in|sign in) to (?:see|view) .{0,65}(?:post|video|reel)|查看这篇帖子|查看這篇貼文|ログインしてこの投稿|captcha|challenge|verify|verification|security check|confirm your|one.time code|age.{0,10}(?:check|gate|limit)|over 18|18\+|sensitive content|adult content|members.only|subscri(?:be|ption)|premium|paywall|purchase|consent|cookie|privacy choices|验证码|驗證|验证|安全检查|人机|付费|付費|会员|會員|訂閱|订阅|年[龄齡]|認証|確認|有料|年齢|センシティブ|課金/i;
+  /see this post|(?:log ?in|sign in) to (?:see|view) .{0,65}(?:post|video|reel)|查看(?:这篇|此)帖子|查看(?:這篇|這則|此)貼文|登入後查看|登录后查看|(?:登入|登录)以查看.{0,55}(?:貼文|帖子|影片|视频)|ログインしてこの投稿|この投稿を見る|(?:投稿|動画|リール)を見るには|captcha|challenge|verify|verification|security check|confirm your|one.time code|age.{0,10}(?:check|gate|limit)|over 18|18\+|sensitive content|adult content|members.only|subscri(?:be|ption)|premium|paywall|purchase|consent|cookie|privacy choices|验证码|驗證|验证|安全检查|人机|付费|付費|会员|會員|訂閱|订阅|年[龄齡]|認証|確認|有料|年齢|センシティブ|課金/i;
 const PRIVATE_ROUTE =
   /\/(?:accounts?|auth|login|log-in|signin|sign-in|signup|register|i\/flow|oauth|checkpoint|challenge|captcha|security|verify|settings|messages|direct|checkout|premium|subscribe)(?:\/|$)/i;
 export const AUTH_ACTION =
-  /^(?:log ?in|sign ?in|sign ?up|join now|create (?:a |new )?account|continue with (?:instagram|facebook|google)|(?:使用?|用|透過|通過|通过)?\s*(?:Instagram|Facebook|Google)?\s*(?:登录|登入|注册|註冊)|ログイン|新規登録|アカウントを作成|Instagramで続行|iniciar sesión|registrarte|se connecter|s’inscrire|anmelden|registrieren)/i;
+  /^(?:log ?in|sign ?in|sign ?up|join now|create (?:a |new )?account|continue with (?:instagram|facebook|google)|(?:使用?|用|透過|通過|通过)?\s*(?:Instagram|Facebook|Google)?\s*(?:登录|登入|注册|註冊)|ログイン|新規登録|アカウントを作成|Instagramで(?:続行|ログイン)|(?:代わりに)?ユーザーネームでログイン|使用\s*Instagram\s*帳號繼續|iniciar sesión|registrarte|se connecter|s’inscrire|anmelden|registrieren)/i;
 const INVITE =
-  /join threads|say more with threads|sign up (?:and|to|for)|see more (?:from|on)|see photos|log ?in (?:to|or)|sign in to|join (?:reddit|today|now)|create (?:a |new )?account|never miss|new to |more on |加入\s*Threads|在\s*Threads|注册就|註冊就|注册即|立即注册|註冊即|立即註冊|登录以|登入以|查看更多|更多.{0,10}(?:内容|內容)|Threads[にで]|登録して|ログインして|もっと見る|regístrate para|inscrivez-vous|melde dich/i;
+  /join threads|say more with threads|sign up (?:and|to|for)|see more (?:from|on)|see photos|log ?in (?:to|or)|sign in to|join (?:reddit|today|now)|create (?:a |new )?account|never miss|new to |more on |加入\s*Threads|在\s*Threads|注册就|註冊就|注册即|立即注册|註冊即|註冊以確保不錯過|立即註冊|登录以|登入以|查看更多|更多.{0,10}(?:内容|內容)|Threads[にで]|登録して|ログインして|もっと見る|regístrate para|inscrivez-vous|melde dich/i;
 const APP_ACTION =
   /^(?:get (?:the )?app|open (?:the |in (?:the )?)?app|download (?:the )?app|安装|安裝|下载|下載|打开|開啟|アプリで開く|ダウンロード)/i;
 const APP_PITCH =
@@ -240,7 +240,10 @@ export class SocialPrompts {
         'iframe[src*="captcha"],[data-sitekey],input[autocomplete="one-time-code"]',
       );
     for (const surface of this.surfaces) {
-      if (intent && !this.owned.has(surface)) this.manual.add(surface);
+      // A site may reuse its welcome container for a form after a deliberate sign-in.
+      // Leave an unchanged, already hidden welcome behind the new dialog.
+      if (intent && (!this.owned.has(surface) || surface.querySelector('input,form')))
+        this.manual.add(surface);
       const kind =
         safe && !this.manual.has(surface) && !surface.contains(content)
           ? classify(surface, this.features, this.site)
