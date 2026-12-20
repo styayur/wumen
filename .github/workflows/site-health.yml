@@ -2,6 +2,8 @@ name: Public site health
 on:
   schedule:
     - cron: '17 19 * * 0,3'
+    # Retry the observation window only if the first scheduled report is absent.
+    - cron: '43 4 * * 1,4'
   workflow_dispatch:
   pull_request:
     paths:
@@ -10,6 +12,8 @@ on:
       - scripts/site-support.json
       - scripts/build-evidence.mjs
       - scripts/health-status.mjs
+      - scripts/health-window.mjs
+      - tests/health-window.test.mjs
       - scripts/domain-coverage.mjs
       - scripts/promotion-probe.mjs
       - scripts/public-targets.mjs
@@ -35,11 +39,35 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  probe:
+  window:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      probe: ${{ steps.window.outputs.probe }}
+      prior: ${{ steps.window.outputs.prior }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: node --test tests/health-window.test.mjs
+      - name: Find the last usable scheduled observation
+        id: window
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/health-window.mjs
+
+  probe:
+    needs: window
+    if: needs.window.result == 'success' && (github.event_name == 'pull_request' || needs.window.outputs.probe == 'true')
     outputs:
       plan: ${{ steps.plan.outputs.plan }}
-      prior: ${{ steps.previous.outputs.prior }}
+      prior: ${{ needs.window.outputs.prior }}
     timeout-minutes: 35
     runs-on: ubuntu-latest
     steps:
@@ -55,17 +83,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build && pnpm audit:manifest && node --test tests/health-status.test.mjs
       - run: pnpm exec playwright install --with-deps chromium
-      - name: Read last observation from this branch
-        id: previous
-        if: github.event_name != 'pull_request'
+      - name: Read last scheduled report from this branch
+        if: needs.window.outputs.prior != ''
         env:
           GH_TOKEN: ${{ github.token }}
+          PRIOR: ${{ needs.window.outputs.prior }}
         run: |
-          prior=$(gh run list -w site-health.yml -e schedule -b "$GITHUB_REF_NAME" -s success -L 1 --json databaseId --jq '.[0].databaseId // empty')
-          echo "prior=$prior" >> "$GITHUB_OUTPUT"
-          if [ -n "$prior" ]; then
-            gh run download "$prior" -n site-health -D .cache/prior-health || echo "::warning::No previous health artifact available"
-          fi
+          [[ "$PRIOR" =~ ^[0-9]+$ ]]
+          gh run download "$PRIOR" -n site-health -D .cache/prior-health || echo "::warning::No previous health artifact available"
       - name: Check all sites and localized Threads and Instagram dialogs
         run: |
           status=0
