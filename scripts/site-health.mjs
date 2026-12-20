@@ -1,8 +1,8 @@
 import { chromium } from '@playwright/test';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { assess, promptMatches, metaLocale } from './health-status.mjs';
+import { assess, promptMatches, metaLocale, healthFiles } from './health-status.mjs';
 
 const targets = {
   threads: ['www.threads.com/', 'a[href*="/post/"]', 'a[href*="/post/"]'],
@@ -29,23 +29,18 @@ const targets = {
 };
 const extension = path.resolve(process.env.EXTENSION || '.output/chrome-mv3');
 const out = path.resolve(process.env.HEALTH_OUT || '.cache/health');
-mkdirSync(out, { recursive: true });
-const previous = path.join(process.env.HEALTH_HISTORY || out, 'health.json');
+const files = healthFiles(out, process.env.HEALTH_HISTORY || out);
 const screenshots = process.env.LOCAL_SCREENSHOTS === '1' && !process.env.CI;
 const locale = process.env.PROBE_LOCALE || 'en-US',
   colorScheme = process.env.PROBE_THEME || 'light';
-const prior = existsSync(previous) ? JSON.parse(readFileSync(previous, 'utf8')) : null;
-const history =
-  prior?.locale === locale && prior.colorScheme === colorScheme && Array.isArray(prior.results)
-    ? prior.results
-    : [];
+const history = files.history(locale, colorScheme);
 const hash = createHash('sha256')
   .update(readFileSync(path.join(extension, 'content-scripts/wumen.js')))
   .digest('hex');
 const results = [];
 const report = { measuredAt: new Date().toISOString(), locale, colorScheme, hash, results };
 const save = () => {
-  writeFileSync(previous, JSON.stringify(report, null, 2) + '\n');
+  files.save(report);
   writeFileSync(
     path.join(out, 'matrix.md'),
     [

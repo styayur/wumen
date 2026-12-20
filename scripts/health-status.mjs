@@ -1,3 +1,25 @@
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import path from 'node:path';
+
+export function healthFiles(out, historyDir = out) {
+  mkdirSync(out, { recursive: true });
+  const prior = path.join(historyDir, 'health.json');
+  return {
+    history(locale, colorScheme) {
+      if (!existsSync(prior)) return [];
+      const last = JSON.parse(readFileSync(prior, 'utf8'));
+      return last?.locale === locale &&
+        last.colorScheme === colorScheme &&
+        Array.isArray(last.results)
+        ? last.results
+        : [];
+    },
+    save(report) {
+      writeFileSync(path.join(out, 'health.json'), JSON.stringify(report, null, 2) + '\n');
+    },
+  };
+}
+
 // Use the requested UI language instead of sending every Chinese locale to zh-cn.
 export function metaLocale(locale) {
   if (/^ja(?:-|$)/i.test(locale)) return 'ja';

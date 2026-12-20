@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assess, promptMatches, metaLocale } from '../scripts/health-status.mjs';
+import { existsSync, mkdtempSync, readFileSync, unlinkSync, rmdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { assess, promptMatches, metaLocale, healthFiles } from '../scripts/health-status.mjs';
 
 test('requests distinct Japanese and Chinese Meta pages for localized probes', () => {
   assert.deepEqual(['ja-JP', 'zh-TW', 'zh-Hant', 'zh-CN', 'en-US'].map(metaLocale), [
@@ -10,6 +13,36 @@ test('requests distinct Japanese and Chinese Meta pages for localized probes', (
     'zh-cn',
     'en',
   ]);
+});
+
+test('first CI run writes only to the output directory and keeps locale-specific history intact', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'wumen-health-'));
+  const out = path.join(root, 'current'),
+    prior = path.join(root, 'previous');
+  const report = {
+    locale: 'ja-JP',
+    colorScheme: 'light',
+    results: [{ site: 'threads', lastHealthy: '2026-12-20T00:00:00Z' }],
+  };
+  try {
+    const files = healthFiles(out, prior);
+    assert.deepEqual(files.history('ja-JP', 'light'), []);
+    files.save(report);
+    assert.equal(existsSync(prior), false);
+    assert.deepEqual(JSON.parse(readFileSync(path.join(out, 'health.json'), 'utf8')), report);
+    healthFiles(prior).save(report);
+    files.save({ ...report, results: [] });
+    assert.deepEqual(files.history('ja-JP', 'light'), report.results);
+    assert.deepEqual(files.history('zh-TW', 'light'), []);
+    assert.deepEqual(files.history('ja-JP', 'dark'), []);
+  } finally {
+    for (const dir of [out, prior]) {
+      const file = path.join(dir, 'health.json');
+      if (existsSync(file)) unlinkSync(file);
+      if (existsSync(dir)) rmdirSync(dir);
+    }
+    rmdirSync(root);
+  }
 });
 
 const sample = {
