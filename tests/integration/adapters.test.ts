@@ -485,7 +485,11 @@ describe('rule catalog', () => {
       for (const rule of rules) {
         expect(rule.platform).toBe(siteId);
         expect(rule.source.length).toBeGreaterThan(0);
-        expect(['0.4.0', '0.5.0']).toContain(rule.version);
+        if (rule.id === 'bilibili-nav-login-promo') {
+          expect(rule.version).toBe('0.8.0-dev.2');
+          expect(rule.selector).toBe('.login-tip');
+          expect(rule.guard?.requireAny?.[0]).toContain('.header-avatar-unlogin-wrap');
+        } else expect(['0.4.0', '0.5.0']).toContain(rule.version);
         expect(ids.has(rule.id)).toBe(false);
         ids.add(rule.id);
       }

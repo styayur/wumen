@@ -15,6 +15,14 @@ The published alpha.3 archive covers six sites. The development build adds 11 ex
 - `node scripts/login-probe.mjs` 在空白配置中检查主动登录入口，仅计数可见输入框。站点健康探针的 `PROBE_VIEWPORT=compact` 选择 820 × 900，默认 1280 × 850。`node scripts/soak-test.mjs --extension=DIR --label=BUILD --out=release/soak.json --minutes=60` 在独立进程中运行。将 DIR 换为 none 获取无扩展对照。原始堆与主动 GC 后堆分开记录。进程 CPU 采样可能漏掉短命进程。用 `node scripts/soak-summary.mjs control.json baseline.json candidate.json` 汇总等长三段中位数、剔除前十分钟及最后二十分钟的线性斜率和资源范围。脚本拒绝未跑满一小时或长时间缺失的观测。
 - [上游源码核对与离线 Bench](research/RESILIENCE.md) 列出固定版本、文件与限制。
 
+## 入口回归与跨浏览器检查
+
+运行 `node scripts/bilibili-entry.mjs .cache/entries.json OLD_BUILD NEW_BUILD`。每个目录是独立的 Chromium 生产构建。脚本在临时匿名配置中核对首页停用、启用、暂停、恢复四个阶段的登录入口、搜索框和公开视频卡片。只在确认目标为原生页头登录控件时点击，检查登录框在意图窗口结束后是否仍可见。脚本不填表、不提交，也不保存网页、字段或账号。旧版将页头入口一并收起的行为已列为回归。
+
+The offline `node scripts/browser-smoke.mjs chrome msedge firefox chromium` check uses temporary profiles and a local fixture. To collect public entry observations, explicitly set `PUBLIC_ENTRIES` to the health report directory, choose `PROBE_LOCALE` and `PROBE_VIEWPORT` (desktop or compact) and run the same command. It samples the public Threads, Bilibili and LinkedIn entries with the extension enabled. A positive observation means the content was hit-testable, the entry visible and governance markers present. The browser's requested locale can differ from the document language.
+
+用 `node scripts/acceptance-matrix.mjs REPORT_DIR CHROMIUM_BUILD FIREFOX_BUILD` 汇总。按浏览器、包哈希和视口分别计数。入口观测不填充详情、开关对照或发行验收。受限页面、无推广、交互未确认和未采样各自保留。
+
 ## 规则执行与边界
 
 原有站点适配器继续负责路径判断及复杂交互。LinkedIn 的组织页和帖子页各有两个受限规则，定义见 [本地规则](../src/core/rule-spec/invitations.ts)。构建测试检查 ID、页面、来源、操作、必备按钮、保护条件、预算、回退和夹具。只允许收起已验证的卡片或弹窗容器。规则不接受可执行表达式。语言文案、展开表单、交互意图、独立登录入口、验证控件、正文和布局由[执行器](../src/core/rule-engine/invitations.ts)复核。
