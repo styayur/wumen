@@ -436,6 +436,9 @@ function InfoPanel(props: InfoPanelProps) {
               label={messages.adapterVersion}
               value={site ? site.adapterVersion : messages.none}
             />
+            {site && (
+              <Row label={messages.supportTier} value={messages.supportTiers[site.status]} />
+            )}
             <Row label={messages.currentStatus} value={statusText(props.status)} />
             <Row label={messages.hostMatch} value={site ? messages.yes : messages.no} />
             <Row label={messages.scriptResponds} value={diagnostics ? messages.yes : messages.no} />

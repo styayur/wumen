@@ -21,7 +21,7 @@ export default defineConfig({
     name: 'Wumen 无门',
     short_name: 'Wumen',
     description: '让网页回到内容本身。本地运行的网页增强扩展。',
-    version: '0.5.0.5',
+    version: '0.5.0.6',
     ...(browser === 'firefox'
       ? {
           browser_specific_settings: {
@@ -32,7 +32,7 @@ export default defineConfig({
             },
           },
         }
-      : { version_name: '0.6.0-dev.2', minimum_chrome_version: '116' }),
+      : { version_name: '0.6.0-dev.3', minimum_chrome_version: '116' }),
     default_locale: 'zh_CN',
     permissions: ['storage', 'activeTab', 'scripting'],
     // Reviewed scope: listed platforms only. No <all_urls>, no

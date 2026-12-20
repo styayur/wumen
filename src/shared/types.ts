@@ -89,7 +89,7 @@ export interface SiteDefinition {
   domains: readonly string[];
   matchPatterns: readonly string[];
   adapterVersion: string;
-  status: 'stable' | 'beta' | 'experimental';
+  status: 'stable' | 'beta' | 'experimental' | 'unavailable';
   capabilities: readonly FeatureId[];
   homepage: string;
   semanticPrompts?: boolean;
