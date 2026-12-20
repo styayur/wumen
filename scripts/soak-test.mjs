@@ -23,6 +23,7 @@
 import { chromium } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 
 function readArg(name, fallback) {
   const prefix = `--${name}=`;
@@ -35,6 +36,12 @@ const extensionPath = extensionArg ? path.resolve(extensionArg) : '';
 const label = readArg('label');
 const outputPath = readArg('out');
 const minutes = Number(readArg('minutes', '30'));
+const control = extensionArg === 'none';
+const scriptSha256 = control
+  ? null
+  : createHash('sha256')
+      .update(readFileSync(path.join(extensionPath, 'content-scripts/wumen.js')))
+      .digest('hex');
 const legacy = process.argv.includes('--legacy');
 const SAMPLE_INTERVAL_MS = 30_000;
 
@@ -77,11 +84,15 @@ const context = await chromium.launchPersistentContext('', {
   channel: 'chromium',
   headless: true,
   locale: 'zh-CN',
-  args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
+  args: control
+    ? []
+    : [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
 });
 
-const worker =
-  context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker', { timeout: 30_000 }));
+const worker = control
+  ? null
+  : (context.serviceWorkers()[0] ??
+    (await context.waitForEvent('serviceworker', { timeout: 30_000 })));
 
 await context.route('**/*', async (route) => {
   const url = new URL(route.request().url());
@@ -123,6 +134,14 @@ await page.addInitScript(() => {
   }
 });
 
+const browserCdp = await context.browser().newBrowserCDPSession();
+const cpu = new Map();
+async function cpuSeconds() {
+  // A lower bound. Short-lived renderers may start and exit between observations.
+  const { processInfo } = await browserCdp.send('SystemInfo.getProcessInfo');
+  for (const p of processInfo) cpu.set(p.id, Math.max(cpu.get(p.id) ?? 0, p.cpuTime));
+  return [...cpu.values()].reduce((sum, t) => sum + t, 0);
+}
 const cdp = await context.newCDPSession(page);
 await cdp.send('Performance.enable');
 
@@ -139,6 +158,7 @@ async function longTaskCount() {
 }
 
 async function contentDiagnostics() {
+  if (control) return null;
   try {
     const response = await worker.evaluate(async (fixtureUrl) => {
       const tabs = await globalThis.chrome.tabs.query({});
@@ -155,6 +175,7 @@ async function contentDiagnostics() {
     const counters = diagnostics.resourceCounters ?? {};
     return {
       applyCount: diagnostics.applyCount,
+      p95Ms: diagnostics.performance?.p95Ms ?? null,
       totalRuns: diagnostics.performance?.totalRuns ?? null,
       selectorScans: diagnostics.performance?.selectorScans ?? null,
       ledgerEntries: counters.ledgerEntries ?? null,
@@ -176,15 +197,18 @@ async function contentDiagnostics() {
 
 // Fixture: a permanently growing feed plus rotating churn sources.
 await page.goto('https://www.zhihu.com/question/1', { waitUntil: 'domcontentloaded' });
-const injected = await page
-  .waitForFunction(
-    () =>
-      document.querySelector('[data-wumen-hidden]') !== null ||
-      document.querySelector('style[data-wumen-owner]') !== null,
-    { timeout: 20_000 },
-  )
-  .then(() => true)
-  .catch(() => false);
+const injected =
+  control ||
+  (await page
+    .waitForFunction(
+      () =>
+        document.querySelector('[data-wumen-hidden]') !== null ||
+        document.querySelector('style[data-wumen-owner]') !== null,
+      undefined,
+      { timeout: 20_000 },
+    )
+    .then(() => true)
+    .catch(() => false));
 if (!injected) {
   console.error('soak-test failed: Wumen did not inject on the fixture');
   await context.close();
@@ -193,6 +217,7 @@ if (!injected) {
 console.info(`[soak] injected; running for ${minutes} minutes`);
 
 async function setZhihuEnabled(enabled) {
+  if (control) return;
   await worker.evaluate(async (value) => {
     const state = (await globalThis.chrome.storage.local.get('wumen.settings.v2'))[
       'wumen.settings.v2'
@@ -210,11 +235,18 @@ let nextSampleAt = 0;
 
 async function takeSample(phase) {
   const metrics = await snapshot();
+  await cdp.send('HeapProfiler.collectGarbage');
+  const postGC = await cdp.send('Runtime.getHeapUsage');
+  const dom = await cdp.send('Memory.getDOMCounters');
   samples.push({
     at: new Date().toISOString(),
     elapsedMinutes: Number(((Date.now() - startedAt) / 60_000).toFixed(2)),
     phase,
     longTasks: await longTaskCount(),
+    processCpuSeconds: await cpuSeconds(),
+    postGC: postGC.usedSize,
+    dom,
+    pages: context.pages().length,
     heap: metrics.JSHeapUsedSize,
     heapTotal: metrics.JSHeapTotalSize,
     scriptDuration: metrics.ScriptDuration,
@@ -232,6 +264,8 @@ async function takeSample(phase) {
     resources: metrics.Resources,
     content: await contentDiagnostics(),
   });
+  mkdirSync(path.dirname(outputPath), { recursive: true });
+  writeFileSync(outputPath, JSON.stringify({ complete: false, scriptSha256, label, samples }));
 }
 
 try {
@@ -239,6 +273,7 @@ try {
     round += 1;
     const phase = round % 7;
     const phaseStart = Date.now();
+    await cpuSeconds();
 
     if (phase === 0) {
       // Bounded high-frequency insertion: the feed stays at a stable size by
@@ -414,7 +449,11 @@ try {
 
   const result = {
     label,
-    extensionPath,
+    complete: true,
+    scriptSha256,
+    browser: context.browser()?.version(),
+    node: process.version,
+    platform: process.platform,
     legacySetup: legacy,
     measuredAt: new Date().toISOString(),
     plannedMinutes: minutes,
@@ -430,7 +469,7 @@ try {
     heapSummary,
     heapDeltaBytes: heapSummary.deltaBytes,
     caveat:
-      '本文件只记录原始观测值。未观察到长任务不等于整体性能通过；结论以多版本对照与人工分析为准。回收轮次由两次采样间 JSHeapUsedSize 下降近似得到，Chromium 未通过 Performance.getMetrics 暴露独立 GC 计数。',
+      '每轮采样在原始堆读数后调用 CDP 强制 GC。postGC 是回收后读数，observedCollectionEpochs 仅统计原始读数下降。TaskDuration 是主标签页任务累计耗时，不能当作整机 CPU。',
   };
 
   mkdirSync(path.dirname(outputPath), { recursive: true });
