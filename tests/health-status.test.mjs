@@ -1,3 +1,7 @@
+import { promotionGate } from '../scripts/promotion-probe.mjs';
+import { review } from '../scripts/release-readiness.mjs';
+import { eligible, regression } from '../scripts/repair-plan.mjs';
+import { targets, publicLinks } from '../scripts/public-targets.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, unlinkSync, rmdirSync } from 'node:fs';
@@ -95,4 +99,144 @@ test('Threads is not an ad rule and scroll markers do not prove prompt removal',
     ),
     1,
   );
+});
+
+const now = Date.parse('2026-12-20T08:00:00Z');
+function promotionSample() {
+  const control = {
+    count: 1,
+    card: true,
+    rail: 337,
+    feed: 640,
+    center: 143,
+    own: 0,
+    footer: true,
+    overflow: 0,
+  };
+  const result = {
+    count: 0,
+    card: false,
+    rail: 0,
+    feed: 640,
+    center: 0,
+    account: true,
+    footer: true,
+    overflow: 0,
+    own: 9,
+  };
+  const stage = { content: 17, media: 20, interactive: true, promo: 0, lang: 'en' };
+  const row = {
+    site: 'threads',
+    host: 'www.threads.com/',
+    http: 200,
+    status: 'HEALTHY',
+    staticStatus: 'HEALTHY',
+    runtime: { running: true, errors: 0, staticMatches: 1 },
+    scrolled: true,
+    navigated: true,
+    retained: true,
+    before: { ...stage, static: { ...control } },
+    after: { ...stage, static: { ...result } },
+    restored: { ...stage, static: { ...control } },
+    resumed: { ...stage, static: { ...result } },
+    detail: { ...stage, static: { ...result } },
+  };
+  return {
+    browser: 'chromium',
+    locale: 'en-US',
+    colorScheme: 'light',
+    measuredAt: new Date(now - 10000).toISOString(),
+    hash: 'current',
+    results: [row],
+  };
+}
+
+test('requires disappearance, layout, restoration and navigation in the same session', () => {
+  const row = promotionSample().results[0];
+  assert.equal(promotionGate(row)[0], 'HEALTHY');
+  for (const mutate of [
+    (r) => (r.before.static.card = false),
+    (r) => (r.after.static.account = false),
+    (r) => (r.after.static.footer = false),
+    (r) => (r.after.static.center = 100),
+    (r) => (r.after.static.feed = 320),
+    (r) => (r.after.static.overflow = 30),
+    (r) => (r.after.static.rail = 337),
+    (r) => (r.restored.static.own = 3),
+    (r) => (r.resumed.static.count = 1),
+    (r) => (r.retained = false),
+    (r) => (r.after.media = 1),
+    (r) => (r.detail.static.card = true),
+    (r) => (r.runtime.errors = 1),
+    (r) => (r.resumed.interactive = false),
+    (r) => (r.navigated = false),
+    (r) => (r.runtime.staticMatches = 0),
+  ]) {
+    const copy = structuredClone(row);
+    mutate(copy);
+    assert.notEqual(promotionGate(copy)[0], 'HEALTHY', String(mutate));
+  }
+});
+test('access checks during any phase take precedence over rule failures', () => {
+  for (const phase of ['before', 'after', 'restored', 'resumed', 'detail']) {
+    const row = promotionSample().results[0];
+    row[phase].blocked = true;
+    row.after.static.card = true;
+    assert.equal(promotionGate(row)[0], 'BLOCKED');
+    assert.equal(assess({ ...row, staticStatus: 'BLOCKED' })[0], 'BLOCKED');
+  }
+});
+test('rejects stale or incomplete evidence and rechecks the underlying observation', () => {
+  const run = promotionSample();
+  const check = () => review(run, 'en-US', 'current', now, ['threads']);
+  assert.deepEqual(check(), []);
+  assert.ok(review(run, 'en-US', 'current', now).length >= 16);
+  assert.ok(review(run, 'en-US', 'other', now, ['threads']).length);
+  assert.ok(review(run, 'en-US', 'current', now + 8 * 86400000, ['threads']).length);
+  run.results[0].after.lang = 'ja';
+  assert.ok(check().length);
+  run.results[0].after.lang = 'en';
+  run.results[0].after.static.rail = 337;
+  assert.ok(check().length);
+  run.results.push(run.results[0]);
+  assert.ok(check().length);
+});
+test('repair needs an older healthy revision and a confirmed residual card, never a verification wall', () => {
+  const previous = promotionSample(),
+    attempt = promotionSample();
+  previous.hash = 'previous';
+  previous.measuredAt = new Date(now - 86400000).toISOString();
+  const row = attempt.results[0];
+  row.staticStatus = row.status = 'DEGRADED';
+  row.reason = 'static-promotion-remains';
+  row.after.static = row.resumed.static = { ...row.before.static };
+  assert.ok(eligible(previous, attempt, 'current', now));
+  assert.ok(!eligible(null, attempt, 'current', now));
+  assert.ok(!eligible({ ...previous, hash: 'current' }, attempt, 'current', now));
+  assert.ok(!regression(attempt, 'other', now));
+  for (const mutate of [
+    (r) => (r.http = 403),
+    (r) => (r.blocked = 'challenge'),
+    (r) => (r.status = 'BROKEN'),
+    (r) => (r.after.focusedForm = true),
+    (r) => (r.retained = false),
+    (r) => (r.detail.blocked = true),
+    (r) => (r.incomplete = true),
+    (r) => (r.navigated = false),
+    (r) => (r.runtime.errors = 1),
+    (r) => (r.runtime.running = false),
+    (r) => (r.status = 'UNVERIFIED'),
+    (r) => (r.before.static.card = false),
+  ]) {
+    const copy = structuredClone(attempt);
+    mutate(copy.results[0]);
+    assert.ok(!eligible(previous, copy, 'current', now), String(mutate));
+  }
+});
+test('all 17 anonymous entry points have a public detail link and exclude account routes', () => {
+  assert.equal(Object.keys(targets).length, 17);
+  for (const [id, [host, selector, detail]] of Object.entries(targets)) {
+    assert.ok(host && selector && (detail || publicLinks[id]?.[0]));
+    if (!detail) assert.ok(!publicLinks[id][1].test('/login'));
+  }
 });

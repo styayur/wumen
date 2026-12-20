@@ -1,3 +1,4 @@
+import { matchSiteUrl } from '@/shared/sites';
 import { pushError, sanitizeError, sanitizeUrl } from '@/core/diagnostics';
 import type { EnhancementFactory, SiteEnhancement } from '@/core/enhancement';
 import { GateController } from '@/core/gate-intelligence';
@@ -51,6 +52,11 @@ const OBSERVE_ATTRIBUTES = [
   'id',
   'hidden',
   'aria-hidden',
+  'aria-label',
+  'href',
+  'data-testid',
+  'data-test-id',
+  'data-promoted',
   'role',
   'data-e2e',
   'action-type',
@@ -152,13 +158,11 @@ export class BaseAdapter implements SiteAdapter {
   }
 
   match(url: URL | string): boolean {
-    let hostname: string;
     try {
-      hostname = new URL(url, this.env.getUrl()).hostname.toLowerCase();
+      return matchSiteUrl(new URL(url, this.env.getUrl()))?.id === this.id;
     } catch {
       return false;
     }
-    return this.domains.some((domain) => hostname === domain || hostname.endsWith(`.${domain}`));
   }
 
   async initialize(): Promise<void> {

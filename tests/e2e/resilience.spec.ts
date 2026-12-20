@@ -91,3 +91,93 @@ test('delayed multi-layer portal, SPA navigation, resize, recycling, global roll
     await browser.close();
   }
 });
+
+test('P0 static Threads card collapses its column, survives routing and preserves original login and legal links', async () => {
+  const browser = await chromium.launchPersistentContext('', {
+    channel: 'chromium',
+    headless: true,
+    viewport: { width: 1280, height: 820 },
+    args: ['--disable-extensions-except=' + extension, '--load-extension=' + extension],
+  });
+  try {
+    const worker = browser.serviceWorkers()[0] ?? (await browser.waitForEvent('serviceworker'));
+    const toggle = async (enabled: boolean) =>
+      worker.evaluate(async (enabled) => {
+        await (globalThis as any).chrome.storage.local.set({
+          'wumen.settings.v2': { schemaVersion: 2, sites: { threads: { enabled } } },
+        });
+      }, enabled);
+    const page = await browser.newPage();
+    const body = readFileSync('tests/fixtures/threads-sidebar.html', 'utf8');
+    await page.route('**/*', (r) =>
+      new URL(r.request().url()).hostname === 'www.threads.com'
+        ? r.fulfill({ body, contentType: 'text/html' })
+        : r.abort(),
+    );
+    await toggle(false);
+    await page.goto('https://www.threads.com/');
+    const title = page.locator('#title'),
+      account = page.locator('#account');
+    const layout = () =>
+      page.evaluate(() => {
+        const r = document.querySelector('#posts')!.getBoundingClientRect();
+        return [
+          document.querySelector('#right')!.getBoundingClientRect().width,
+          r.width,
+          Math.round(r.left + r.width / 2 - innerWidth / 2),
+          document.documentElement.scrollWidth - innerWidth,
+        ];
+      });
+    const original = await layout();
+    expect(original[0]).toBe(337);
+    await expect(title).toBeVisible();
+    await toggle(true);
+    await expect(title).toBeHidden();
+    await expect.poll(layout).toEqual([0, 640, 0, 0]);
+    await page.locator('footer a').click({ trial: true });
+    await account.click({ trial: true });
+    await expect(page.locator('nav a').first()).toBeVisible();
+    await expect(page.locator('article')).toBeVisible();
+    await expect(page.locator('[data-wumen-scroll]')).toHaveCount(0);
+    await page.setViewportSize({ width: 580, height: 760 });
+    await expect(page.locator('#mobile')).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 820 });
+    await expect.poll(layout).toEqual([0, 640, 0, 0]);
+    await page.evaluate(() => {
+      const slot = document.querySelector('#pitch')!;
+      slot.className = 'random-' + Math.random();
+      slot.querySelector('#title')!.textContent = '登录或注册 Threads';
+      slot.querySelector('[role=button]')!.innerHTML =
+        '<svg><title>Instagram</title></svg>用 Instagram 登录';
+      document.querySelector('#item')!.addEventListener('click', (e) => {
+        e.preventDefault();
+        history.pushState({}, '', '/@test/post/abc');
+        slot.replaceWith(slot.cloneNode(true));
+      });
+    });
+    await page.locator('#item').click();
+    await expect(page).toHaveURL(/post\/abc$/);
+    await expect(title).toBeHidden();
+    await expect.poll(layout).toEqual([0, 640, 0, 0]);
+    await page.evaluate(() =>
+      document
+        .querySelector('#right')!
+        .insertAdjacentHTML('beforeend', '<nav id="related"><a href="/more">Related</a></nav>'),
+    );
+    await expect(page.locator('#related')).toBeVisible();
+    await expect.poll(layout).toEqual(original);
+    await page.evaluate(() => document.querySelector('#related')!.remove());
+    await expect.poll(layout).toEqual([0, 640, 0, 0]);
+    await toggle(false);
+    await expect(title).toBeVisible();
+    await expect.poll(layout).toEqual(original);
+    await expect(page.locator('[data-wumen-static],[data-wumen-hidden]')).toHaveCount(0);
+    await toggle(true);
+    await expect(title).toBeHidden();
+    await account.click();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(title).toBeVisible();
+  } finally {
+    await browser.close();
+  }
+});

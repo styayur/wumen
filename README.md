@@ -1,8 +1,8 @@
 # Wumen
 
-Wumen hides unsolicited login and app prompts over public content. Pause it globally or for one site to restore the page.
+Wumen hides unsolicited login prompts, sign-up cards, bottom banners and app invitations around public content. On the tested Threads desktop layout it removes the promotional column while preserving the original login link and footer. Pause it globally or for one site to restore the page.
 
-**Development build 0.6.0-dev.1** adds 11 experimental profiles. The [latest published preview](https://github.com/styayur/Wumen/releases/tag/v0.5.0-alpha.3) still covers the original six sites. Stable release gates remain open. See [evidence and limitations](docs/RESILIENCE.md).
+**Development build 0.6.0-dev.2** adds 11 experimental profiles. The [latest published preview](https://github.com/styayur/Wumen/releases/tag/v0.5.0-alpha.3) still covers the original six sites. Stable release gates remain open. See [evidence and limitations](docs/RESILIENCE.md).
 
 [Install](#install) · [简体中文](README.zh-CN.md)
 

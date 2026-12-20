@@ -11,6 +11,7 @@ import type {
   RuleDegradation,
   SiteDefinition,
 } from '@/shared/types';
+import { StaticPromotions, staticCss } from './static-promotions';
 import { AUTH_ACTION, SocialPrompts } from './prompts';
 import { DomLedger } from './ledger';
 import { EngineMetrics } from './metrics';
@@ -29,6 +30,7 @@ const MAX_DEGRADATIONS = 8;
  */
 function scopedBaseCss(instanceId: string): string {
   return [
+    staticCss(instanceId),
     `[data-wumen-hidden^="${instanceId}:"]{display:none !important}`,
     `[data-wumen-copy="${instanceId}"]{-webkit-user-select:text !important;user-select:text !important}`,
     `html[data-wumen-scroll="${instanceId}"],body[data-wumen-scroll="${instanceId}"]{overflow-y:auto !important}`,
@@ -135,6 +137,7 @@ export class RuleEngine {
   private unlockRequested = false;
   private forceUnlock = false;
   private readonly prompts?: SocialPrompts;
+  private readonly promotions?: StaticPromotions;
   private readonly session?: Map<string, unknown>;
   private readonly url: string;
   private readonly baseCss: string;
@@ -169,6 +172,28 @@ export class RuleEngine {
     this.session = options.session;
     const until = this.session?.get('login-until');
     if (typeof until === 'number' && this.now() < until) this.loginIntent = { until, root: null };
+    if (this.site) {
+      this.promotions = new StaticPromotions(
+        this.doc,
+        this.site,
+        this.ledger,
+        this.instanceId,
+        this.features,
+        this.allows,
+        this.protects,
+      );
+      this.observedAttributes.push(
+        'href',
+        'aria-label',
+        'data-testid',
+        'data-test-id',
+        'data-promoted',
+        'data-sitekey',
+        'inert',
+        'contenteditable',
+        'lang',
+      );
+    }
     if (this.site?.semanticPrompts) {
       this.prompts = new SocialPrompts(
         this.doc,
@@ -177,21 +202,7 @@ export class RuleEngine {
         this.instanceId,
         this.features,
       );
-      this.observedAttributes.push(
-        'aria-modal',
-        'aria-label',
-        'open',
-        'inert',
-        'href',
-        'data-testid',
-        'data-test-id',
-        'data-promoted',
-        'lang',
-        'bundlename',
-        'data-sitekey',
-        'contenteditable',
-        'tabindex',
-      );
+      this.observedAttributes.push('aria-modal', 'open', 'bundlename', 'tabindex');
     }
     // Intent listeners attach at construction: a user can start typing into a
     // login form, or click a login trigger, before the first apply() runs, and
@@ -299,6 +310,7 @@ export class RuleEngine {
 
       if (this.prompts?.apply(batch, this.hasActiveLoginIntent(), this.url))
         this.forceUnlock = this.unlockRequested = true;
+      this.promotions?.apply(batch, this.hasActiveLoginIntent(), this.url);
       this.syncScroll();
     } finally {
       this.applying = false;
@@ -322,6 +334,8 @@ export class RuleEngine {
     this.disposed = true;
 
     this.ledger.releaseAll();
+    this.promotions?.dispose();
+    this.prompts?.dispose();
     this.applied.clear();
     this.deferred.clear();
     this.enabled.clear();
@@ -343,7 +357,13 @@ export class RuleEngine {
   }
 
   getRuleStats(): RuleRunReport[] {
-    return this.disposed ? [] : [...this.ruleStats(true), ...(this.prompts?.getStats() ?? [])];
+    return this.disposed
+      ? []
+      : [
+          ...this.ruleStats(true),
+          ...(this.prompts?.getStats() ?? []),
+          ...(this.promotions?.getStats() ?? []),
+        ];
   }
 
   private ruleStats(verify: boolean): RuleRunReport[] {

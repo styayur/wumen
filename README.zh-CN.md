@@ -1,8 +1,8 @@
 # Wumen 无门
 
-Wumen 清理遮挡公开内容的登录弹窗和 App 推广，可全局暂停或暂停当前站点以恢复页面。
+Wumen 清理公开内容周围的登录弹窗、注册卡片、底部横幅和 App 推广。在已验证的 Threads 桌面布局上，开发版会收起推广列，保留原生登录入口和页脚。全局暂停或暂停当前站点可恢复页面。
 
-**开发版 0.6.0-dev.1** 新增 11 个实验性站点。[已发布的预览版](https://github.com/styayur/Wumen/releases/tag/v0.5.0-alpha.3) 仍覆盖原有 6 站。稳定版尚未通过验收，详见[验证结果与限制](docs/RESILIENCE.md)。
+**开发版 0.6.0-dev.2** 新增 11 个实验性站点。[已发布的预览版](https://github.com/styayur/Wumen/releases/tag/v0.5.0-alpha.3) 仍覆盖原有 6 站。稳定版尚未通过验收，详见[验证结果与限制](docs/RESILIENCE.md)。
 
 [安装 Chrome 扩展](#安装) · [English](README.md)
 

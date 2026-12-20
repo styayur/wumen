@@ -1,32 +1,11 @@
+import { inspectPromotions, promotionGate } from './promotion-probe.mjs';
 import { chromium } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { assess, promptMatches, metaLocale, healthFiles } from './health-status.mjs';
 
-const targets = {
-  threads: ['www.threads.com/', 'a[href*="/post/"]', 'a[href*="/post/"]'],
-  instagram: [
-    'www.instagram.com/instagram/',
-    'main a[href*="/p/"],main a[href*="/reel/"],article img',
-    ':is(main a[href*="/p/"],main a[href*="/reel/"])',
-  ],
-  reddit: ['www.reddit.com/r/space/', 'shreddit-post', 'a[href*="/comments/"]'],
-  zhihu: ['www.zhihu.com/question/19550225', '.RichText,.AnswerItem'],
-  xiaohongshu: ['www.xiaohongshu.com/explore', '.note-item'],
-  weibo: ['weibo.com/', 'article,.WB_text'],
-  douyin: ['www.douyin.com/', '[data-e2e="feed-active-video"] video'],
-  bilibili: ['www.bilibili.com/', '.bili-video-card'],
-  rednote: ['www.rednote.com/', '.note-item'],
-  x: ['x.com/NASA', 'article[data-testid="tweet"]'],
-  facebook: ['www.facebook.com/NASA/', '[role=article]'],
-  pinterest: ['www.pinterest.com/', 'a[href*="/pin/"] img'],
-  quora: ['www.quora.com/', '[itemtype$="/Answer"],article [itemprop="text"]'],
-  tiktok: ['www.tiktok.com/', 'main video,a[href*="/video/"] img'],
-  linkedin: ['www.linkedin.com/company/nasa/', 'main article,main .description__text'],
-  youtube: ['www.youtube.com/', 'ytd-rich-item-renderer a[href*="/watch"]'],
-  medium: ['medium.com/', 'article p'],
-};
+import { publicLinks, targets } from './public-targets.mjs';
 const extension = path.resolve(process.env.EXTENSION || '.output/chrome-mv3');
 const out = path.resolve(process.env.HEALTH_OUT || '.cache/health');
 const files = healthFiles(out, process.env.HEALTH_HISTORY || out);
@@ -44,10 +23,15 @@ const save = () => {
   writeFileSync(
     path.join(out, 'matrix.md'),
     [
-      '| Site | Status | Reason | Last healthy UTC |',
-      '|---|---|---|---|',
+      '| Site | Status | Reason | Static P0 | Static evidence | Last healthy UTC |',
+      '|---|---|---|---|---|---|',
       ...results.map(
-        (r) => '| ' + [r.site, r.status, r.reason, r.lastHealthy ?? '—'].join(' | ') + ' |',
+        (r) =>
+          '| ' +
+          [r.site, r.status, r.reason, r.staticStatus, r.staticReason, r.lastHealthy ?? '—'].join(
+            ' | ',
+          ) +
+          ' |',
       ),
     ].join('\n') + '\n',
   );
@@ -126,6 +110,10 @@ async function sample(site, [host, selector, link]) {
       );
     await toggle(false);
     const page = await context.newPage();
+    const observe = async () => ({
+      ...(await inspect(page, selector)),
+      static: await page.evaluate(inspectPromotions, site),
+    });
     const capture = async (phase) => {
       if (screenshots)
         await page
@@ -137,16 +125,73 @@ async function sample(site, [host, selector, link]) {
     const response = await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 30000 });
     row.http = response?.status();
     await page.waitForTimeout(5500);
-    row.before = await inspect(page, selector);
+    row.before = await observe();
+    if (
+      row.http === 200 &&
+      !row.before.blocked &&
+      !row.before.content &&
+      new URL(page.url()).origin === url.origin
+    ) {
+      await page
+        .locator(selector)
+        .first()
+        .waitFor({ state: 'visible', timeout: 6000 })
+        .catch(() => {});
+      row.before = await observe();
+    }
     if (!row.http) row.incomplete = true;
     if (row.http >= 400 || new URL(page.url()).origin !== url.origin || row.before.blocked) {
       row.blocked = row.http >= 400 ? 'http-' + row.http : 'redirect-or-check';
       return row;
     }
+    // A second session deliberately isolates the persistent, nonblocking card.
+    // Use only the native Escape action. Never change a page node or answer a challenge.
+    if (site === 'threads' && process.env.STATIC_ONLY === '1') {
+      row.isolated = true;
+      if (
+        row.before.static.card &&
+        row.before.promo &&
+        !row.before.focusedForm &&
+        row.before.content
+      ) {
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(1300);
+        row.before = await observe();
+      }
+      if (
+        row.before.dialogs ||
+        !row.before.static.card ||
+        !row.before.interactive ||
+        row.before.blocked
+      ) {
+        row.isolationMissing = true;
+        return row;
+      }
+    }
     await capture('before');
+    // Hold identities only in the test tab, never serialize public URLs in the artifact.
+    const publicItems = await page.evaluateHandle(
+      (sel) =>
+        Array.from(document.querySelectorAll(sel))
+          .filter((e) => e.getClientRects().length)
+          .slice(0, 3)
+          .map((e) => ({ node: e, href: e.getAttribute('href') })),
+      selector,
+    );
     await toggle(true);
     await page.waitForTimeout(2200);
-    row.after = await inspect(page, selector);
+    row.after = await observe();
+    row.retained = await publicItems.evaluate(
+      (items) =>
+        items.length > 0 &&
+        items.every(
+          ({ node, href }) =>
+            node.isConnected &&
+            node.getClientRects().length > 0 &&
+            node.getAttribute('href') === href,
+        ),
+    );
+    await publicItems.dispose();
     await capture('after');
     row.runtime = await worker
       .evaluate(async (origin) => {
@@ -170,9 +215,29 @@ async function sample(site, [host, selector, link]) {
       .catch(() => null);
     if (row.runtime) {
       row.runtime.matches = promptMatches(row.runtime.stats);
+      row.runtime.staticMatches = row.runtime.stats
+        .filter((r) => r.ruleId.includes('-static-'))
+        .reduce((sum, r) => sum + r.matched, 0);
       delete row.runtime.stats;
     }
     if (row.after.blocked || !row.after.content) return row;
+    if (row.before.static.count || row.after.static.own) {
+      await toggle(false);
+      await page.waitForTimeout(1200);
+      row.restored = await observe();
+      await capture('restored');
+      if (row.restored.blocked || !row.restored.content) {
+        row.incomplete = true;
+        return row;
+      }
+      await toggle(true);
+      await page.waitForTimeout(1600);
+      row.resumed = await observe();
+      if (row.resumed.blocked || !row.resumed.content) {
+        row.incomplete = true;
+        return row;
+      }
+    }
     const position = () =>
       page.evaluate(() => {
         let el = document.elementFromPoint(innerWidth * 0.37, innerHeight * 0.5),
@@ -190,14 +255,21 @@ async function sample(site, [host, selector, link]) {
     row.scrolled = (await position()) > y + 10;
     await page.mouse.wheel(0, -530);
     await page.waitForTimeout(650);
-    if (link) {
-      const a = page.locator(link + ':visible').first();
+    const [publicLink, route] = publicLinks[site] || [
+      link,
+      /^\/(?:@?[\w.]+\/)?(?:post|p|reel|r\/[\w]+\/comments)\/[\w-]+/,
+    ];
+    if (publicLink && (link || row.before.static.count || row.before.promo)) {
+      const a = page.locator(publicLink + ':visible').first();
       const href = await a.getAttribute('href', { timeout: 2000 }).catch(() => null);
       if (href) {
         const next = new URL(href, page.url());
         if (
           next.origin === url.origin &&
-          /^\/(?:@?[\w.]+\/)?(?:post|p|reel|r\/[\w]+\/comments)\/[\w-]+/.test(next.pathname)
+          route.test(next.pathname) &&
+          next.pathname !== new URL(page.url()).pathname &&
+          !next.username &&
+          !next.password
         ) {
           await a.click({ timeout: 4500 }).catch(() => {});
           await page.waitForTimeout(4200);
@@ -208,9 +280,11 @@ async function sample(site, [host, selector, link]) {
               ? 'article img,article video,main video,[role="dialog"] video'
               : selector,
           );
+          row.detail.static = await page.evaluate(inspectPromotions, site);
           row.navigated =
             dest.origin === next.origin &&
             dest.pathname === next.pathname &&
+            (site !== 'youtube' || dest.searchParams.get('v') === next.searchParams.get('v')) &&
             !!row.detail.content &&
             !row.detail.blocked &&
             !row.detail.promo;
@@ -252,7 +326,14 @@ async function run() {
       host: target[0],
       incomplete: true,
     }));
+    const [p0, reasonP0] = promotionGate(row);
+    row.staticStatus = p0;
+    row.staticReason = reasonP0;
     const [status, reason] = assess(row);
+    if (status === 'BLOCKED') {
+      row.staticStatus = status;
+      row.staticReason = reason;
+    }
     const last = history.find((r) => r.site === site)?.lastHealthy;
     const lastHealthy =
       status === 'HEALTHY'

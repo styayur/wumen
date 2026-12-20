@@ -19,15 +19,18 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readiness } from './release-readiness.mjs';
 import { chromium } from '@playwright/test';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const versionArg = process.argv.find((arg) => arg.startsWith('--version='))?.slice(10);
 const version = versionArg ?? '0.4.0-rc.2';
 if (!/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(version)) throw new Error('Invalid release version');
-const development = version === '0.6.0-dev.1';
+const development = ['0.6.0-dev.1', '0.6.0-dev.2'].includes(version);
 const manifestTarget = development
-  ? '0.5.0.4'
+  ? version === '0.6.0-dev.2'
+    ? '0.5.0.5'
+    : '0.5.0.4'
   : /^0\.5\.0-alpha\.\d+$/.test(version)
     ? version.replace('0.5.0-alpha.', '0.5.0.')
     : version.split('-')[0];
@@ -414,6 +417,11 @@ async function scenarioFreshInstall() {
   rmSync(profileDir, { recursive: true, force: true });
   extractZip(RELEASE_ZIP, extensionDir);
 
+  if (version === '0.6.0') {
+    const gate = readiness(undefined, extensionDir);
+    if (gate.staticGate !== 'PASS')
+      throw new Error('Static promotion P0 blocked\n' + gate.issues.join('\n'));
+  }
   const manifestVersion = readManifestVersion(extensionDir);
   expectTrue(manifestVersion === manifestTarget, scenario, 'manifest-version', manifestVersion);
 

@@ -8,6 +8,15 @@ on:
       - .github/workflows/site-health.yml
       - scripts/site-health.mjs
       - scripts/health-status.mjs
+      - scripts/domain-coverage.mjs
+      - scripts/promotion-probe.mjs
+      - scripts/public-targets.mjs
+      - scripts/repair-plan.mjs
+      - scripts/release-readiness.mjs
+      - tests/health-status.test.mjs
+      - src/shared/sites.ts
+      - src/core/rule-engine/static-promotions.ts
+      - src/core/rule-engine/index.ts
       - src/shared/social-sites.ts
       - src/core/adapter-manager/index.ts
       - src/core/rule-engine/prompts.ts
@@ -23,12 +32,15 @@ concurrency:
 jobs:
   probe:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    timeout-minutes: 20
+    outputs:
+      repair: ${{ steps.trial.outputs.repair }}
+    timeout-minutes: 35
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -57,10 +69,42 @@ jobs:
               PROBE_LOCALE="$locale" PROBE_THEME="$theme" \
               node scripts/site-health.mjs threads,instagram || status=1
           done
+          STATIC_ONLY=1 HEALTH_OUT=.cache/health/isolated PROBE_LOCALE=zh-CN \
+            node scripts/site-health.mjs threads || status=1
+          node scripts/domain-coverage.mjs || status=1
           exit "$status"
+      - name: Record P0 readiness separately from probe execution
+        if: always()
+        run: node scripts/release-readiness.mjs --report
+      - name: Reproduce an observed regression on the default branch
+        id: reproduce
+        if: github.event_name == 'schedule' && github.ref_name == github.event.repository.default_branch
+        run: |
+          if [ "$(node scripts/repair-plan.mjs plan)" = true ]; then
+            HEALTH_OUT=.cache/repeat node scripts/site-health.mjs threads
+            echo "confirmed=$(node scripts/repair-plan.mjs confirm)" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Test a single-file rollback in a read-only job
+        id: trial
+        if: steps.reproduce.outputs.confirmed == 'true'
+        run: |
+          rule=src/core/rule-engine/static-promotions.ts
+          previous=$(git log -2 --format=%H -- "$rule" | sed -n '2p')
+          if [ -z "$previous" ]; then exit 0; fi
+          git restore --source="$previous" --worktree -- "$rule"
+          pnpm check
+          pnpm test:e2e
+          pnpm build
+          pnpm audit:manifest
+          HEALTH_OUT=.cache/repair node scripts/site-health.mjs threads
+          for locale in zh-CN zh-TW ja-JP; do
+            HEALTH_OUT=".cache/repair/$locale" PROBE_LOCALE="$locale" PROBE_THEME=dark node scripts/site-health.mjs threads
+          done
+          node scripts/repair-plan.mjs validate
+          echo "repair=true" >> "$GITHUB_OUTPUT"
       - if: always()
         run: |
-          for locale in en-US zh-CN zh-TW ja-JP; do
+          for locale in en-US zh-CN zh-TW ja-JP isolated; do
             file=".cache/health/$locale/matrix.md"
             if [ "$locale" = en-US ]; then file=.cache/health/matrix.md; fi
             if [ -f "$file" ]; then
@@ -73,9 +117,53 @@ jobs:
         with:
           name: site-health
           path: |
+            .cache/health/readiness.json
+            .cache/health/domains.json
             .cache/health/health.json
             .cache/health/matrix.md
             .cache/health/*/health.json
             .cache/health/*/matrix.md
           retention-days: 30
           if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.reproduce.outputs.confirmed == 'true'
+        with:
+          name: repair-evidence
+          path: |
+            .cache/repeat/health.json
+            .cache/repair/**/health.json
+          retention-days: 30
+
+  draft:
+    needs: probe
+    if: github.event_name == 'schedule' && github.ref_name == github.event.repository.default_branch && needs.probe.outputs.repair == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Open a draft for review without modifying the default branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin "$GITHUB_REF" | cut -f1)" = "$GITHUB_SHA"
+          rule=src/core/rule-engine/static-promotions.ts
+          previous=$(git log -2 --format=%H -- "$rule" | sed -n '2p')
+          test -n "$previous"
+          branch="codex/threads-repair-$GITHUB_SHA"
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then exit 0; fi
+          git switch -c "$branch"
+          git restore --source="$previous" --worktree -- "$rule"
+          git add -- "$rule"
+          test "$(git diff --cached --name-only)" = "$rule"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Propose previous static classifier for reproduced Threads regression"
+          git push origin "HEAD:refs/heads/$branch"
+          gh pr create --draft --head "$branch" --base "$GITHUB_REF_NAME" \
+            --title 'Review static promotion rollback for Threads' \
+            --body "Two failing samples and a four-locale rollback trial are in $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. Review all sites and require full CI and CodeQL before merging. A token-created draft may require a maintainer to trigger checks."

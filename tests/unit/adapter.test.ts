@@ -17,7 +17,11 @@ describe('BaseAdapter', () => {
   it('matches its own domains only', () => {
     const adapter = createAdapter();
     expect(adapter.match('https://www.zhihu.com/question/1')).toBe(true);
-    expect(adapter.match('https://zhihu.com/')).toBe(true);
+    expect(adapter.match('https://zhihu.com/')).toBe(false);
+    expect(adapter.match('https://zhuanlan.zhihu.com/p/2')).toBe(true);
+    expect(adapter.match('https://login.zhihu.com/')).toBe(false);
+    expect(adapter.match('https://api.zhihu.com/')).toBe(false);
+    expect(adapter.match('ftp://www.zhihu.com/')).toBe(false);
     expect(adapter.match('/question/2')).toBe(true);
     expect(adapter.match('https://www.bilibili.com/video/BV1')).toBe(false);
     expect(adapter.match('https://example.com/')).toBe(false);
