@@ -7,6 +7,8 @@ on:
     paths:
       - .github/workflows/site-health.yml
       - scripts/site-health.mjs
+      - scripts/site-support.json
+      - scripts/build-evidence.mjs
       - scripts/health-status.mjs
       - scripts/domain-coverage.mjs
       - scripts/promotion-probe.mjs
@@ -15,11 +17,12 @@ on:
       - scripts/release-readiness.mjs
       - tests/health-status.test.mjs
       - src/shared/sites.ts
-      - src/core/rule-engine/static-promotions.ts
-      - src/core/rule-engine/index.ts
+      - src/core/rule-engine/**
+      - src/core/rule-spec/**
+      - src/adapters/**
+      - src/entrypoints/wumen.content/**
       - src/shared/social-sites.ts
       - src/core/adapter-manager/index.ts
-      - src/core/rule-engine/prompts.ts
 
 permissions:
   contents: read
@@ -92,7 +95,11 @@ jobs:
           previous=$(git log -2 --format=%H -- "$rule" | sed -n '2p')
           if [ -z "$previous" ]; then exit 0; fi
           git restore --source="$previous" --worktree -- "$rule"
+          pnpm format:check
+          pnpm audit --audit-level high
           pnpm check
+          pnpm build:firefox
+          node --test tests/health-status.test.mjs
           pnpm test:e2e
           pnpm build
           pnpm audit:manifest

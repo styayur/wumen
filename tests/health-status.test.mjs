@@ -1,5 +1,5 @@
 import { promotionGate } from '../scripts/promotion-probe.mjs';
-import { review } from '../scripts/release-readiness.mjs';
+import { acceptanceIssues, tierReview, review } from '../scripts/release-readiness.mjs';
 import { eligible, regression } from '../scripts/repair-plan.mjs';
 import { targets, publicLinks } from '../scripts/public-targets.mjs';
 import { test } from 'node:test';
@@ -52,7 +52,11 @@ test('first CI run writes only to the output directory and keeps locale-specific
 const sample = {
   before: { content: 5, promo: 1 },
   after: { content: 5, interactive: true, promo: 0 },
-  runtime: { running: true, matches: 1 },
+  runtime: { running: true, matches: 1, errors: 0 },
+  retained: true,
+  restored: { content: 5, promo: 1, marked: 0 },
+  resumed: { content: 5, promo: 0, interactive: true },
+  detail: { content: 1, interactive: true },
   navigated: true,
   scrolled: true,
 };
@@ -69,6 +73,9 @@ test('an untested clean page, missing runtime, lost content or missing interacti
     { runtime: null },
     { navigated: false },
     { scrolled: false },
+    { retained: false },
+    { restored: null },
+    { detail: { content: 1, interactive: false } },
   ]) {
     assert.equal(assess({ ...sample, ...patch })[0], 'UNVERIFIED');
   }
@@ -239,4 +246,72 @@ test('all 17 anonymous entry points have a public detail link and exclude accoun
     assert.ok(host && selector && (detail || publicLinks[id]?.[0]));
     if (!detail) assert.ok(!publicLinks[id][1].test('/login'));
   }
+});
+
+const build = { version: '0.5.0.6', displayVersion: '0.6.0-dev.3', buildSha256: 'a'.repeat(64) };
+test('experimental access limits are recorded while safety failures block all tiers', () => {
+  const run = { ...promotionSample(), ...build };
+  const row = {
+    site: 'reddit',
+    host: targets.reddit[0],
+    http: 403,
+    blocked: 'http-403',
+    status: 'BLOCKED',
+    staticStatus: 'BLOCKED',
+    reason: 'http-403',
+  };
+  run.results = [row];
+  const check = () => tierReview(run, 'en-US', 'current', build, ['reddit'], now);
+  assert.deepEqual(check().issues, []);
+  assert.equal(check().warnings.length, 1);
+  row.runtime = { errors: 1 };
+  assert.ok(check().issues.length);
+  delete row.runtime;
+  run.buildSha256 = 'b'.repeat(64);
+  assert.ok(check().issues.includes('en-US different-package'));
+  run.buildSha256 = build.buildSha256;
+  run.results.push(row);
+  assert.ok(check().issues.length);
+});
+test('known stable-target control cannot be replaced by a cleaner label or an off-site target', () => {
+  const run = { ...promotionSample(), ...build };
+  const check = () => tierReview(run, 'en-US', 'current', build, ['threads'], now);
+  const row = run.results[0];
+  row.reason = assess(row)[1];
+  assert.deepEqual(check().issues, []);
+  row.restored.static.rail = 0;
+  assert.ok(check().issues.length);
+  row.host = 'elsewhere';
+  assert.ok(check().issues.length);
+});
+test('rollback, media, login entry and drift are checked separately', () => {
+  assert.equal(assess({ ...sample, restored: { content: 5, promo: 0 } })[0], 'DEGRADED');
+  assert.equal(
+    assess({
+      ...sample,
+      before: { ...sample.before, loginEntries: 1 },
+      after: { ...sample.after, loginEntries: 0 },
+    })[1],
+    'login-entry-lost',
+  );
+  assert.equal(
+    assess({
+      ...sample,
+      before: { ...sample.before, playing: 1 },
+      after: { ...sample.after, playing: 0 },
+    })[1],
+    'media-interrupted',
+  );
+  assert.equal(
+    assess({
+      ...sample,
+      runtime: { ...sample.runtime, limits: [{ reason: 'structure-drift' }] },
+    })[1],
+    'classifier-paused',
+  );
+  assert.ok(acceptanceIssues(null, build, now).length);
+  assert.ok(
+    acceptanceIssues({ ...build, measuredAt: new Date(now).toISOString() }, build, now).length >=
+      13,
+  );
 });

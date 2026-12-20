@@ -40,6 +40,10 @@ export function assess({
   runtime,
   scrolled,
   navigated,
+  retained,
+  restored,
+  resumed,
+  detail,
 }) {
   if (blocked || before?.blocked || after?.blocked || staticStatus === 'BLOCKED')
     return ['BLOCKED', blocked || 'access-check'];
@@ -49,6 +53,9 @@ export function assess({
   if (!runtime.running || runtime.errors) return ['BROKEN', 'adapter-error'];
   if (!after.content) return ['UNVERIFIED', 'content-changed'];
   if (staticStatus === 'DEGRADED') return [staticStatus, staticReason];
+  if (runtime.limits?.length) return ['DEGRADED', 'classifier-paused'];
+  if (before.loginEntries > 0 && after.loginEntries === 0) return ['DEGRADED', 'login-entry-lost'];
+  if (before.playing > 0 && after.playing === 0) return ['UNVERIFIED', 'media-interrupted'];
   if (!before.promo && !before.static?.count) return ['UNVERIFIED', 'no-prompt-observed'];
   if (after.promo && after.focusedForm) return ['UNVERIFIED', 'focused-form-protected'];
   if (after.promo) return ['DEGRADED', 'prompt-remains'];
@@ -56,6 +63,16 @@ export function assess({
     return ['UNVERIFIED', staticReason ?? 'static-check-required'];
   if (!runtime.matches && !runtime.staticMatches) return ['UNVERIFIED', 'no-rule-evidence'];
   if (!after.interactive) return ['DEGRADED', 'content-obstructed'];
+  if (
+    !retained ||
+    !restored?.content ||
+    !resumed?.content ||
+    !detail?.content ||
+    !detail.interactive
+  )
+    return ['UNVERIFIED', 'missing-interaction-or-rollback'];
+  if (restored.marked || restored.promo < before.promo || resumed.promo || !resumed.interactive)
+    return ['DEGRADED', 'rollback-or-resume'];
   if (!scrolled || !navigated) return ['UNVERIFIED', 'interaction-incomplete'];
   return ['HEALTHY', 'prompt-removed-scroll-and-link-verified'];
 }

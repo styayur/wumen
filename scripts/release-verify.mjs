@@ -26,11 +26,10 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const versionArg = process.argv.find((arg) => arg.startsWith('--version='))?.slice(10);
 const version = versionArg ?? '0.4.0-rc.2';
 if (!/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(version)) throw new Error('Invalid release version');
-const development = ['0.6.0-dev.1', '0.6.0-dev.2'].includes(version);
+const development = /^0\.6\.0-dev\.[123]$/.test(version);
+const modern = Number(version.split('.')[0]) > 0 || Number(version.split('.')[1]) >= 6;
 const manifestTarget = development
-  ? version === '0.6.0-dev.2'
-    ? '0.5.0.5'
-    : '0.5.0.4'
+  ? '0.5.0.' + (3 + Number(version.split('.').at(-1)))
   : /^0\.5\.0-alpha\.\d+$/.test(version)
     ? version.replace('0.5.0-alpha.', '0.5.0.')
     : version.split('-')[0];
@@ -285,7 +284,7 @@ async function storageSet(worker, key, value) {
   );
 }
 
-const EXPECTED_ORIGINS = development
+const EXPECTED_ORIGINS = modern
   ? [
       ...NARROWED_ORIGINS,
       'https://www.threads.com/*',
@@ -417,10 +416,10 @@ async function scenarioFreshInstall() {
   rmSync(profileDir, { recursive: true, force: true });
   extractZip(RELEASE_ZIP, extensionDir);
 
-  if (version === '0.6.0') {
+  if (modern && !version.includes('-')) {
     const gate = readiness(undefined, extensionDir);
-    if (gate.staticGate !== 'PASS')
-      throw new Error('Static promotion P0 blocked\n' + gate.issues.join('\n'));
+    if (gate.releaseGate !== 'PASS')
+      throw new Error('Release evidence blocked\n' + gate.issues.join('\n'));
   }
   const manifestVersion = readManifestVersion(extensionDir);
   expectTrue(manifestVersion === manifestTarget, scenario, 'manifest-version', manifestVersion);

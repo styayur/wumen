@@ -1,7 +1,7 @@
 import { inspectPromotions, promotionGate } from './promotion-probe.mjs';
 import { chromium } from '@playwright/test';
-import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { buildEvidence, scriptHash } from './build-evidence.mjs';
+import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { assess, promptMatches, metaLocale, healthFiles } from './health-status.mjs';
 
@@ -13,11 +13,21 @@ const screenshots = process.env.LOCAL_SCREENSHOTS === '1' && !process.env.CI;
 const locale = process.env.PROBE_LOCALE || 'en-US',
   colorScheme = process.env.PROBE_THEME || 'light';
 const history = files.history(locale, colorScheme);
-const hash = createHash('sha256')
-  .update(readFileSync(path.join(extension, 'content-scripts/wumen.js')))
-  .digest('hex');
+const hash = scriptHash(extension);
+const viewport =
+  process.env.PROBE_VIEWPORT === 'compact'
+    ? { width: 820, height: 900 }
+    : { width: 1280, height: 850 };
 const results = [];
-const report = { measuredAt: new Date().toISOString(), locale, colorScheme, hash, results };
+const report = {
+  measuredAt: new Date().toISOString(),
+  locale,
+  colorScheme,
+  viewport,
+  hash,
+  ...buildEvidence(extension),
+  results,
+};
 const save = () => {
   files.save(report);
   writeFileSync(
@@ -63,7 +73,7 @@ async function inspect(page, selector) {
       '[role="dialog"],[aria-modal="true"],.signFlowModal,.login-container,.bili-mini-login,.login-popup,.login-modal,#login-panel,desktop-dynamic-upsell-modal',
     );
     const promo = overlays.filter((e) =>
-      /join threads|continue with instagram|sign up|log ?in|sign in|get the app|better on the app|登录|注册|登入|註冊|加入\s*Threads|使用\s*Instagram\s*帳號繼續|ログイン|登録/i.test(
+      /open the app|join threads|continue with instagram|sign up|log ?in|sign in|get the app|better on the app|登录|注册|登入|註冊|加入\s*Threads|使用\s*Instagram\s*帳號繼續|ログイン|登録/i.test(
         e.innerText,
       ),
     ).length;
@@ -80,6 +90,17 @@ async function inspect(page, selector) {
       ),
       dialogs: overlays.length,
       marked: document.querySelectorAll('[data-wumen-hidden]').length,
+      loginEntries: all('a[href],button,[role=button]').filter(
+        (e) =>
+          !e.closest('[role=dialog],[aria-modal=true],form') &&
+          /^(?:log ?in|sign in|登录|登入|ログイン|改以用戶名稱登入|代わりにユーザーネームでログイン|.*用户名.*登录.*)(?: with username instead)?$/i.test(
+            e.innerText?.trim() ?? '',
+          ),
+      ).length,
+      videos: all('video').length,
+      playing: all('video').filter(
+        (v) => !v.paused && !v.ended && v.readyState >= 2 && v.currentTime > 0,
+      ).length,
       media: all('img,video').filter((m) => m.naturalWidth > 100 || m.readyState >= 2).length,
     };
   }, selector);
@@ -92,7 +113,7 @@ async function sample(site, [host, selector, link]) {
     headless: true,
     locale,
     colorScheme,
-    viewport: { width: 1280, height: 850 },
+    viewport,
     args: ['--disable-extensions-except=' + extension, '--load-extension=' + extension],
   });
   try {
@@ -207,6 +228,17 @@ async function sample(site, [host, selector, link]) {
               running: d.running,
               errors: d.errors.length,
               stats: d.ruleStats,
+              limits: d.degradations
+                .filter((x) =>
+                  [
+                    'candidate-limit',
+                    'time-limit',
+                    'structure-drift',
+                    'verification-failed',
+                    'rule-error',
+                  ].includes(x.reason),
+                )
+                .map((x) => ({ ruleId: x.ruleId, reason: x.reason })),
               runs: d.applyCount,
               callbacks: d.corePerformance?.observation?.callbacks,
             }
@@ -221,7 +253,7 @@ async function sample(site, [host, selector, link]) {
       delete row.runtime.stats;
     }
     if (row.after.blocked || !row.after.content) return row;
-    if (row.before.static.count || row.after.static.own) {
+    if (row.before.content) {
       await toggle(false);
       await page.waitForTimeout(1200);
       row.restored = await observe();
@@ -249,7 +281,7 @@ async function sample(site, [host, selector, link]) {
         return y;
       });
     const y = await position();
-    await page.mouse.move(470, 410);
+    await page.mouse.move(Math.round(viewport.width * 0.37), Math.round(viewport.height / 2));
     await page.mouse.wheel(0, 530);
     await page.waitForTimeout(850);
     row.scrolled = (await position()) > y + 10;
@@ -259,7 +291,7 @@ async function sample(site, [host, selector, link]) {
       link,
       /^\/(?:@?[\w.]+\/)?(?:post|p|reel|r\/[\w]+\/comments)\/[\w-]+/,
     ];
-    if (publicLink && (link || row.before.static.count || row.before.promo)) {
+    if (publicLink && row.before.content && !row.after.focusedForm) {
       const a = page.locator(publicLink + ':visible').first();
       const href = await a.getAttribute('href', { timeout: 2000 }).catch(() => null);
       if (href) {
@@ -271,14 +303,22 @@ async function sample(site, [host, selector, link]) {
           !next.username &&
           !next.password
         ) {
-          await a.click({ timeout: 4500 }).catch(() => {});
+          const clicked = await a.click({ timeout: 4500 }).then(
+            () => true,
+            () => false,
+          );
+          if (!clicked) return row;
           await page.waitForTimeout(4200);
           const dest = new URL(page.url());
           row.detail = await inspect(
             page,
             site === 'instagram'
               ? 'article img,article video,main video,[role="dialog"] video'
-              : selector,
+              : site === 'linkedin'
+                ? 'main article,main [data-test-id="main-feed-activity-card"],main .main-feed-activity-card__commentary'
+                : site === 'bilibili'
+                  ? 'main video,#bilibili-player video'
+                  : selector,
           );
           row.detail.static = await page.evaluate(inspectPromotions, site);
           row.navigated =

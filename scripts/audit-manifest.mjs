@@ -53,6 +53,8 @@ if (manifest.manifest_version !== 3) {
 
 const permissions = manifest.permissions ?? [];
 if (
+  !Array.isArray(permissions) ||
+  new Set(permissions).size !== REQUIRED_PERMISSIONS.size ||
   permissions.length !== REQUIRED_PERMISSIONS.size ||
   permissions.some((permission) => !REQUIRED_PERMISSIONS.has(permission))
 ) {

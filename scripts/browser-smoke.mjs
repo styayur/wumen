@@ -41,7 +41,9 @@ for (const channel of process.argv.slice(2)) {
   const ff = channel === 'firefox';
   const port = ff ? await freePort() : null;
   const dir = path.resolve(
-    ff ? '.output/firefox-mv3' : process.env.EXTENSION || '.output/chrome-mv3',
+    ff
+      ? process.env.FIREFOX_EXTENSION || '.output/firefox-mv3'
+      : process.env.EXTENSION || '.output/chrome-mv3',
   );
   const result = { channel };
   let context, session;
