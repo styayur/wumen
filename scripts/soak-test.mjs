@@ -195,7 +195,7 @@ async function contentDiagnostics() {
   }
 }
 
-// Fixture: a permanently growing feed plus rotating churn sources.
+// Fixture: a bounded feed plus rotating churn sources.
 await page.goto('https://www.zhihu.com/question/1', { waitUntil: 'domcontentloaded' });
 const injected =
   control ||
