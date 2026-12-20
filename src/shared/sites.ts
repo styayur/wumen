@@ -1,3 +1,4 @@
+import { SOCIAL_SITES } from './social-sites';
 import type { SiteDefinition, SiteId } from './types';
 
 export const SITE_DEFINITIONS: readonly SiteDefinition[] = Object.freeze([
@@ -103,6 +104,7 @@ export const SITE_DEFINITIONS: readonly SiteDefinition[] = Object.freeze([
       '.login-mask',
     ],
   },
+  ...SOCIAL_SITES,
 ]);
 
 export const SITE_MATCH_PATTERNS: readonly string[] = Object.freeze(

@@ -1,0 +1,50 @@
+name: Public site health
+on:
+  schedule:
+    - cron: '17 4 * * 2,5'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: public-site-health
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build && pnpm audit:manifest && node --test tests/health-status.test.mjs
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Read last observation from this branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prior=$(gh run list -w site-health.yml -b "$GITHUB_REF_NAME" -s success -L 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [ -n "$prior" ]; then
+            gh run download "$prior" -n site-health -D .cache/health || echo "::warning::No previous health artifact available"
+          fi
+      - run: node scripts/site-health.mjs
+      - if: always()
+        run: cat .cache/health/matrix.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: site-health
+          path: |
+            .cache/health/health.json
+            .cache/health/matrix.md
+          retention-days: 30
+          if-no-files-found: error

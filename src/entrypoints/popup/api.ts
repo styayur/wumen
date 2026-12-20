@@ -6,6 +6,7 @@ import {
   loadSettings,
   setFeatureEnabled,
   setSiteEnabled,
+  setGloballyEnabled,
   type StorageAreaLike,
 } from '@/core/settings';
 import { formatDiagnostics } from '@/core/diagnostics';
@@ -21,6 +22,7 @@ export interface PopupSnapshot {
   site: SiteDefinition | null;
   granted: boolean;
   settings: SiteSettings;
+  globallyEnabled: boolean;
   diagnostics: AdapterDiagnostics | null;
 }
 
@@ -64,6 +66,7 @@ export async function readSnapshot(): Promise<PopupSnapshot> {
     site,
     granted,
     settings: siteSettings,
+    globallyEnabled: settings.globallyEnabled !== false,
     diagnostics,
   };
 }
@@ -91,6 +94,10 @@ export async function enableSite(site: SiteDefinition, tabId: number | null): Pr
   } catch {
     return false;
   }
+}
+
+export async function toggleGlobal(enabled: boolean) {
+  await setGloballyEnabled(storage, enabled);
 }
 
 export async function pauseSite(site: SiteDefinition, tabId: number | null): Promise<void> {

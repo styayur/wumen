@@ -57,6 +57,7 @@ export function normalizeSettings(raw: unknown): WumenSettings {
   if (!raw || typeof raw !== 'object') {
     return settings;
   }
+  if ((raw as Record<string, unknown>).globallyEnabled === false) settings.globallyEnabled = false;
   const sites = (raw as Record<string, unknown>).sites;
   if (!sites || typeof sites !== 'object') {
     return settings;
@@ -107,6 +108,13 @@ export async function loadSettings(area: StorageAreaLike): Promise<WumenSettings
 
 export async function saveSettings(area: StorageAreaLike, settings: WumenSettings): Promise<void> {
   await area.set({ [STORAGE_KEY]: { ...settings, schemaVersion: SETTINGS_SCHEMA_VERSION } });
+}
+
+export async function setGloballyEnabled(area: StorageAreaLike, enabled: boolean) {
+  const settings = await loadSettings(area);
+  if (enabled) delete settings.globallyEnabled;
+  else settings.globallyEnabled = false;
+  await saveSettings(area, settings);
 }
 
 export async function setSiteEnabled(

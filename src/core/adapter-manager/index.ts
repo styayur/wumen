@@ -104,6 +104,7 @@ export class BaseAdapter implements SiteAdapter {
   private routeScope: ResourceScope | null = null;
   private context: PageContext | null = null;
   private url = '';
+  private observedUrl = '';
   private generation = 0;
   private observing = false;
   private running = false;
@@ -171,6 +172,7 @@ export class BaseAdapter implements SiteAdapter {
     if (!this.running || this.url === url) return;
     this.closePage();
     this.url = url;
+    this.observedUrl = this.env.getUrl();
     const document = this.env.document;
     const scope = this.scope.child();
     this.routeScope = scope;
@@ -183,6 +185,8 @@ export class BaseAdapter implements SiteAdapter {
     const allows = (feature: FeatureId) => this.gate?.allowsFeature(feature) ?? true;
     const engine = new RuleEngine({
       document,
+      url,
+      session: this.session,
       specs: this.rules.list({ pageType: this.context.pageType }),
       scheduleContinuation: () => this.queueBatch(scope),
       intentChanged: () => this.queueBatch(scope),
@@ -231,6 +235,8 @@ export class BaseAdapter implements SiteAdapter {
       scope.listen(document, 'loadeddata', onMedia, true);
       scope.listen(document, 'load', onMedia, true);
     }
+    if (this.site.semanticPrompts && document.defaultView)
+      scope.listen(document.defaultView, 'resize', () => this.queueBatch(scope));
     this.observe();
     this.runRules();
     if (scope.disposed) return;
@@ -285,6 +291,12 @@ export class BaseAdapter implements SiteAdapter {
   private queueBatch(scope: ResourceScope, batch?: MutationBatch): void {
     if (scope.disposed || scope !== this.routeScope) return;
     if (batch) {
+      // A browser without the Navigation API can still observe SPA rerenders.
+      const url = this.env.getUrl();
+      if (url !== this.observedUrl && url !== this.url && this.match(url)) {
+        this.changeRoute(url);
+        return;
+      }
       if (!this.context || contextChanged(this.context, batch)) {
         this.context = resolvePageContext(this.env.document, this.id, this.url, this.generation);
       }

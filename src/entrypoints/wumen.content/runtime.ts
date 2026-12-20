@@ -144,7 +144,13 @@ export class ContentRuntime {
   }
 
   private async enableAdapter(siteSettings: SiteSettings): Promise<void> {
-    if (this.disposed || this.adapter || this.departing || !this.isCurrentSite(this.getUrl())) {
+    if (
+      this.settings?.globallyEnabled === false ||
+      this.disposed ||
+      this.adapter ||
+      this.departing ||
+      !this.isCurrentSite(this.getUrl())
+    ) {
       return;
     }
     const scope = this.scope.child();
@@ -213,7 +219,7 @@ export class ContentRuntime {
     this.settings = next;
     const siteSettings = getSiteSettings(next, this.site.id);
 
-    if (!siteSettings.enabled) {
+    if (next.globallyEnabled === false || !siteSettings.enabled) {
       this.disableAdapter();
       return;
     }
@@ -322,7 +328,10 @@ export class ContentRuntime {
     const resources = this.scope.registry.snapshot();
     return {
       ...diagnostics,
-      siteEnabled: this.settings ? getSiteSettings(this.settings, this.site.id).enabled : false,
+      siteEnabled:
+        this.settings && this.settings.globallyEnabled !== false
+          ? getSiteSettings(this.settings, this.site.id).enabled
+          : false,
       errors: [...diagnostics.errors, ...this.errors].slice(0, 20),
       resourceCounters: {
         ledgerEntries: diagnostics.resourceCounters?.ledgerEntries ?? 0,

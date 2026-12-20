@@ -35,6 +35,16 @@ function pageTypeFor(siteId: SiteId, url: URL): PageType {
       '',
     ) || '/';
 
+  const site = requireSiteById(siteId);
+  if (site.semanticPrompts) {
+    if (site.homepage !== url.origin + '/') return 'unknown';
+    if (/\/(?:accounts|login|signup|auth|i\/flow)(?:\/|$)/.test(path)) return 'login';
+    return path === '/'
+      ? 'home'
+      : /\/(?:post|p|reel|comments|status|video|pin|watch)(?:\/|$)/.test(path)
+        ? 'detail'
+        : 'profile';
+  }
   switch (siteId) {
     case 'bilibili':
       if (host === 'live.bilibili.com') return 'live';
@@ -138,7 +148,7 @@ const NOTE_SELECTORS: PageSelectors = {
   detail: '.note-content, .note-detail',
 };
 
-const SELECTORS: Record<SiteId, PageSelectors> = {
+const SELECTORS: Partial<Record<SiteId, PageSelectors>> = {
   bilibili: {
     feed: '.recommended-container, .bili-feed4-layout, .bili-dyn-list',
     card: '.feed-card, .bili-video-card, .bili-dyn-item',
@@ -172,6 +182,11 @@ const SELECTORS: Record<SiteId, PageSelectors> = {
   },
 };
 
+function selectorsFor(siteId: SiteId): PageSelectors {
+  if (SELECTORS[siteId]) return SELECTORS[siteId];
+  const content = requireSiteById(siteId).contentSelectors.join(',');
+  return { card: content, detail: content };
+}
 function find(scope: ParentNode, selector?: string): Element | null {
   return selector ? scope.querySelector(selector) : null;
 }
@@ -189,7 +204,7 @@ export function contextChanged(context: PageContext, batch: MutationBatch): bool
   const surfaces = [root, content, player, feed];
   if (!root || surfaces.some((node) => node && !node.isConnected)) return true;
   if (pageType === 'unknown') return false;
-  const s = SELECTORS[siteId];
+  const s = selectorsFor(siteId);
   const watch: (string | undefined)[] = ['html,body,main,[role="main"]'];
   if (pageType === 'login') watch.push(...requireSiteById(siteId).loginSelectors);
   if (pageType === 'detail') watch.push(s.detail, 'article');
@@ -223,7 +238,7 @@ export function resolvePageContext(
   const route = classifyPageRoute(siteId, url);
   const { pageType } = route;
   const site = requireSiteById(siteId);
-  const selectors = SELECTORS[siteId];
+  const selectors = selectorsFor(siteId);
   const body = doc.body;
   const mainSelector = 'main, [role="main"]';
   const main = body?.querySelector(mainSelector) ?? null;

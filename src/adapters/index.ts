@@ -1,4 +1,5 @@
-import type { AdapterEnvironment, SiteAdapter } from '@/core/adapter-manager';
+import { getSiteById } from '@/shared/sites';
+import { BaseAdapter, type AdapterEnvironment, type SiteAdapter } from '@/core/adapter-manager';
 import type { Rule, SiteId } from '@/shared/types';
 import { BilibiliAdapter, BILIBILI_RULES } from './bilibili';
 import { DouyinAdapter, DOUYIN_RULES } from './douyin';
@@ -7,7 +8,7 @@ import { WEIBO_RULES, WeiboAdapter } from './weibo';
 import { XIAOHONGSHU_RULES, XiaohongshuAdapter } from './xiaohongshu';
 import { ZHIHU_RULES, ZhihuAdapter } from './zhihu';
 
-const RULE_CATALOG: Record<SiteId, readonly Rule[]> = {
+const RULE_CATALOG: Partial<Record<SiteId, readonly Rule[]>> = {
   zhihu: ZHIHU_RULES,
   xiaohongshu: XIAOHONGSHU_RULES,
   douyin: DOUYIN_RULES,
@@ -34,8 +35,10 @@ export function createAdapterForSite(siteId: SiteId, env: AdapterEnvironment): S
       return new WeiboAdapter(env);
     case 'rednote':
       return new RedNoteAdapter(env);
-    default:
-      return null;
+    default: {
+      const site = getSiteById(siteId);
+      return site?.semanticPrompts ? new BaseAdapter(site, [], env) : null;
+    }
   }
 }
 

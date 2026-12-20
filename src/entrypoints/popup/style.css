@@ -1,12 +1,12 @@
 :root {
   --bg: #fafaf8;
   --fg: #252622;
-  --secondary: #85877f;
+  --secondary: #60635c;
   --muted: #eaeae5;
   --line: #e2e2dc;
   --accent: #6f7f68;
-  --warn: #b08b4f;
-  --error: #a8645d;
+  --warn: #825f26;
+  --error: #984c45;
 }
 
 * {
@@ -363,4 +363,33 @@ details[open] summary::after {
   color: var(--fg);
   font-size: 12px;
   text-underline-offset: 2px;
+}
+
+.global-row,
+.global-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--fg);
+  font-size: 13px;
+}
+.global-row {
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  justify-content: space-between;
+}
+.global-toggle {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 6px 0;
+}
+.global-row a {
+  color: inherit;
+  padding: 6px 0;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }

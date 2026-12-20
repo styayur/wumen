@@ -3,7 +3,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const outputDir = path.join(root, '.output', 'chrome-mv3');
+const firefox = process.argv.includes('--firefox');
+const outputDir = path.join(root, '.output', firefox ? 'firefox-mv3' : 'chrome-mv3');
 const manifestPath = path.join(outputDir, 'manifest.json');
 
 const SUPPORTED_ORIGINS = new Set([
@@ -20,6 +21,17 @@ const SUPPORTED_ORIGINS = new Set([
   '*://s.weibo.com/*',
   'https://rednote.com/*',
   'https://www.rednote.com/*',
+  'https://www.threads.com/*',
+  'https://www.instagram.com/*',
+  'https://www.reddit.com/*',
+  'https://x.com/*',
+  'https://www.facebook.com/*',
+  'https://www.pinterest.com/*',
+  'https://www.quora.com/*',
+  'https://www.tiktok.com/*',
+  'https://www.linkedin.com/*',
+  'https://www.youtube.com/*',
+  'https://medium.com/*',
 ]);
 const REQUIRED_PERMISSIONS = new Set(['storage', 'activeTab', 'scripting']);
 const CONTENT_SCRIPT_FILE = 'content-scripts/wumen.js';
@@ -104,10 +116,18 @@ if (!Array.isArray(script.js) || script.js.length !== 1 || script.js[0] !== CONT
   fail(`unexpected content script bundle: ${JSON.stringify(script.js)}`);
 }
 
-if (manifest.background?.service_worker !== 'background.js') {
+if (firefox) {
+  const gecko = manifest.browser_specific_settings?.gecko;
+  if (
+    !gecko?.id ||
+    JSON.stringify(gecko.data_collection_permissions) !== JSON.stringify({ required: ['none'] }) ||
+    JSON.stringify(manifest.background) !== JSON.stringify({ scripts: ['background.js'] })
+  )
+    fail('unexpected Firefox MV3 configuration');
+} else if (manifest.background?.service_worker !== 'background.js') {
   fail('MV3 background service worker is missing');
 }
-if (manifest.background?.scripts) {
+if (!firefox && manifest.background?.scripts) {
   fail('MV3 background must not use background.scripts');
 }
 

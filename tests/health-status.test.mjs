@@ -1,0 +1,47 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { assess, promptMatches } from '../scripts/health-status.mjs';
+
+const sample = {
+  before: { content: 5, promo: 1 },
+  after: { content: 5, interactive: true, promo: 0 },
+  runtime: { running: true, matches: 1 },
+  navigated: true,
+  scrolled: true,
+};
+test('network and verification failures take precedence over extension symptoms', () => {
+  for (const blocked of ['network-or-timeout', 'http-403', 'detail-access-check']) {
+    assert.equal(assess({ ...sample, blocked, runtime: { running: false } })[0], 'BLOCKED');
+  }
+  assert.equal(assess({ ...sample, after: { blocked: true } })[0], 'BLOCKED');
+});
+test('an untested clean page, missing runtime, lost content or missing interaction cannot pass', () => {
+  for (const patch of [
+    { before: { content: 1 } },
+    { after: { content: 0 } },
+    { runtime: null },
+    { navigated: false },
+    { scrolled: false },
+  ]) {
+    assert.equal(assess({ ...sample, ...patch })[0], 'UNVERIFIED');
+  }
+});
+test('distinguishes regression symptoms from verified recovery', () => {
+  assert.equal(assess(sample)[0], 'HEALTHY');
+  assert.equal(assess({ ...sample, after: { content: 5, promo: 1 } })[0], 'DEGRADED');
+  assert.equal(assess({ ...sample, runtime: { running: true, errors: 1 } })[0], 'BROKEN');
+});
+test('Threads is not an ad rule and scroll markers do not prove prompt removal', () => {
+  assert.equal(
+    promptMatches(
+      [
+        'threads-signup-invitation',
+        'threads-scroll-lock',
+        'threads-backdrop',
+        'bilibili-ads',
+        'zhihu-copy',
+      ].map((ruleId) => ({ ruleId, matched: 1 })),
+    ),
+    1,
+  );
+});

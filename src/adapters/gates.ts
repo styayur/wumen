@@ -14,6 +14,7 @@ import type {
   GateProfile,
   GateSelectorSignal,
 } from '@/core/gate-intelligence/types';
+import type { SocialSiteId } from '@/shared/social-sites';
 import type { SiteId } from '@/shared/types';
 
 function unknownContent(label: string): ContentProbeResult {
@@ -702,11 +703,12 @@ const WEIBO_GATE: GateProfile = {
   ),
 };
 
-export const GATE_PROFILES: Readonly<Record<SiteId, GateProfile>> = Object.freeze({
-  zhihu: ZHIHU_GATE,
-  xiaohongshu: XIAOHONGSHU_GATE,
-  douyin: DOUYIN_GATE,
-  bilibili: BILIBILI_GATE,
-  weibo: WEIBO_GATE,
-  rednote: REDNOTE_GATE,
-});
+export const GATE_PROFILES: Readonly<Record<Exclude<SiteId, SocialSiteId>, GateProfile>> =
+  Object.freeze({
+    zhihu: ZHIHU_GATE,
+    xiaohongshu: XIAOHONGSHU_GATE,
+    douyin: DOUYIN_GATE,
+    bilibili: BILIBILI_GATE,
+    weibo: WEIBO_GATE,
+    rednote: REDNOTE_GATE,
+  });

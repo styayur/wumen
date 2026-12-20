@@ -11,6 +11,7 @@ import type {
   RuleDegradation,
   SiteDefinition,
 } from '@/shared/types';
+import { AUTH_ACTION, SocialPrompts } from './prompts';
 import { DomLedger } from './ledger';
 import { EngineMetrics } from './metrics';
 
@@ -71,6 +72,8 @@ export interface RuleEngineOptions {
   document: Document;
   rules?: readonly Rule[];
   specs?: readonly RuleSpec[];
+  url?: string;
+  session?: Map<string, unknown>;
   scheduleContinuation?: () => void;
   intentChanged?: () => void;
   features: FeatureFlags;
@@ -131,6 +134,9 @@ export class RuleEngine {
   private loginModalPresent: boolean | null = null;
   private unlockRequested = false;
   private forceUnlock = false;
+  private readonly prompts?: SocialPrompts;
+  private readonly session?: Map<string, unknown>;
+  private readonly url: string;
   private readonly baseCss: string;
 
   constructor(options: RuleEngineOptions) {
@@ -159,6 +165,34 @@ export class RuleEngine {
     instanceCounter += 1;
     this.instanceId = `w${instanceCounter.toString(36)}-${Date.now().toString(36)}`;
     this.baseCss = scopedBaseCss(this.instanceId);
+    this.url = options.url ?? this.doc.URL;
+    this.session = options.session;
+    const until = this.session?.get('login-until');
+    if (typeof until === 'number' && this.now() < until) this.loginIntent = { until, root: null };
+    if (this.site?.semanticPrompts) {
+      this.prompts = new SocialPrompts(
+        this.doc,
+        this.site,
+        this.ledger,
+        this.instanceId,
+        this.features,
+      );
+      this.observedAttributes.push(
+        'aria-modal',
+        'aria-label',
+        'open',
+        'inert',
+        'href',
+        'data-testid',
+        'data-test-id',
+        'data-promoted',
+        'lang',
+        'bundlename',
+        'data-sitekey',
+        'contenteditable',
+        'tabindex',
+      );
+    }
     // Intent listeners attach at construction: a user can start typing into a
     // login form, or click a login trigger, before the first apply() runs, and
     // that signal must still protect the surface.
@@ -263,6 +297,8 @@ export class RuleEngine {
       }
       if (this.deferred.size) this.scheduleContinuation?.();
 
+      if (this.prompts?.apply(batch, this.hasActiveLoginIntent(), this.url))
+        this.forceUnlock = this.unlockRequested = true;
       this.syncScroll();
     } finally {
       this.applying = false;
@@ -307,7 +343,7 @@ export class RuleEngine {
   }
 
   getRuleStats(): RuleRunReport[] {
-    return this.ruleStats(true);
+    return this.disposed ? [] : [...this.ruleStats(true), ...(this.prompts?.getStats() ?? [])];
   }
 
   private ruleStats(verify: boolean): RuleRunReport[] {
@@ -922,10 +958,15 @@ export class RuleEngine {
         return;
       }
       const text = (trigger.textContent ?? '').replace(/\s+/g, ' ').slice(0, 40);
-      if (LOGIN_TRIGGER_TEXT.test(text)) {
+      if (
+        LOGIN_TRIGGER_TEXT.test(text) ||
+        AUTH_ACTION.test(trigger.getAttribute('aria-label')?.trim() || text.trim()) ||
+        trigger.matches('a[href*="/login"],a[href*="/signin"]')
+      ) {
         // The user deliberately opened login: keep every login surface intact
         // for the window, including the one that is about to appear.
         this.loginIntent = { until: this.now() + LOGIN_INTENT_MS, root: null };
+        this.session?.set('login-until', this.loginIntent.until);
         this.intentChanged?.();
       }
     };

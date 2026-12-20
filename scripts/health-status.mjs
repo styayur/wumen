@@ -1,0 +1,24 @@
+// A public response, an empty page or a missing upsell never proves recovery.
+export function assess({ blocked, before, after, runtime, scrolled, navigated }) {
+  if (blocked || before?.blocked || after?.blocked) return ['BLOCKED', blocked || 'access-check'];
+  if (!before?.content) return ['UNVERIFIED', 'no-public-content'];
+  if (!after || !runtime) return ['UNVERIFIED', 'missing-evidence'];
+  if (!runtime.running || runtime.errors) return ['BROKEN', 'adapter-error'];
+  if (!after.content) return ['UNVERIFIED', 'content-changed'];
+  if (!before.promo) return ['UNVERIFIED', 'no-prompt-observed'];
+  if (after.promo) return ['DEGRADED', 'prompt-remains'];
+  if (!runtime.matches) return ['UNVERIFIED', 'no-rule-evidence'];
+  if (!after.interactive) return ['DEGRADED', 'content-obstructed'];
+  if (!scrolled || !navigated) return ['UNVERIFIED', 'interaction-incomplete'];
+  return ['HEALTHY', 'prompt-removed-scroll-and-link-verified'];
+}
+
+export function promptMatches(stats) {
+  return stats
+    .filter((r) =>
+      /-(?:signup-invitation|login-dialog|promotion-card|app-download|login(?:-|$)|app-prompt)/.test(
+        r.ruleId,
+      ),
+    )
+    .reduce((n, r) => n + r.matched, 0);
+}

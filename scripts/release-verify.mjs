@@ -25,9 +25,12 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const versionArg = process.argv.find((arg) => arg.startsWith('--version='))?.slice(10);
 const version = versionArg ?? '0.4.0-rc.2';
 if (!/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(version)) throw new Error('Invalid release version');
-const manifestTarget = /^0\.5\.0-alpha\.\d+$/.test(version)
-  ? version.replace('0.5.0-alpha.', '0.5.0.')
-  : version.split('-')[0];
+const development = version === '0.6.0-dev.1';
+const manifestTarget = development
+  ? '0.5.0.4'
+  : /^0\.5\.0-alpha\.\d+$/.test(version)
+    ? version.replace('0.5.0-alpha.', '0.5.0.')
+    : version.split('-')[0];
 const candidate = process.argv.includes('--candidate');
 if (candidate && !versionArg) throw new Error('--candidate requires --version');
 const releaseEvidence = path.join(root, '.cache', `release-${version}`);
@@ -279,7 +282,23 @@ async function storageSet(worker, key, value) {
   );
 }
 
-async function permissionSnapshot(worker, originsList = NARROWED_ORIGINS) {
+const EXPECTED_ORIGINS = development
+  ? [
+      ...NARROWED_ORIGINS,
+      'https://www.threads.com/*',
+      'https://www.instagram.com/*',
+      'https://www.reddit.com/*',
+      'https://x.com/*',
+      'https://www.facebook.com/*',
+      'https://www.pinterest.com/*',
+      'https://www.quora.com/*',
+      'https://www.tiktok.com/*',
+      'https://www.linkedin.com/*',
+      'https://www.youtube.com/*',
+      'https://medium.com/*',
+    ]
+  : NARROWED_ORIGINS;
+async function permissionSnapshot(worker, originsList = EXPECTED_ORIGINS) {
   return worker.evaluate(async (narrowed) => {
     const all = await globalThis.chrome.permissions.getAll();
     const contains = {};
@@ -400,9 +419,10 @@ async function scenarioFreshInstall() {
 
   const manifest = JSON.parse(readFileSync(path.join(extensionDir, 'manifest.json'), 'utf8'));
   expectTrue(
-    manifest.host_permissions.length === 13,
+    manifest.host_permissions.length === EXPECTED_ORIGINS.length &&
+      EXPECTED_ORIGINS.every((origin) => manifest.host_permissions.includes(origin)),
     scenario,
-    'manifest-thirteen-origins',
+    'manifest-reviewed-origins',
     JSON.stringify(manifest.host_permissions),
   );
   const manifestText = JSON.stringify(manifest);
@@ -421,9 +441,10 @@ async function scenarioFreshInstall() {
 
   const permissions = await permissionSnapshot(worker);
   expectTrue(
-    Object.values(permissions.contains).every(Boolean) && permissions.origins.length === 13,
+    Object.values(permissions.contains).every(Boolean) &&
+      permissions.origins.length === EXPECTED_ORIGINS.length,
     scenario,
-    'permissions-thirteen-origins',
+    'permissions-reviewed-origins',
     JSON.stringify(permissions.origins),
   );
   expectTrue(
