@@ -77,7 +77,40 @@ async function inspect(page, selector) {
         e.innerText,
       ),
     ).length;
+    // No dialog text, URLs, field values or identifiers leave the test tab.
+    // A count alone cannot distinguish a guest offer from a protected form.
+    const surfaces = overlays.slice(0, 4).map((el) => {
+      const copy = el.innerText ?? '';
+      const controls = [...el.querySelectorAll('button,[role=button],a[href]')].filter(visible);
+      const labels = controls.map(
+        (c) => c.getAttribute('aria-label')?.trim() || c.innerText?.trim() || '',
+      );
+      return {
+        modal: el.getAttribute('aria-modal') === 'true',
+        native: el.localName === 'dialog',
+        form: !!el.querySelector('form,input,textarea,select,[contenteditable]'),
+        frame: !!el.querySelector('iframe'),
+        content: !!el.querySelector('video,article,main,audio,canvas,[role=feed]'),
+        sensitive:
+          /\bage\b|verification|captcha|consent|cookies?|security check|sensitive content/i.test(
+            copy,
+          ),
+        loginChooser: /log in to tiktok|sign (up|in) for tiktok/i.test(copy),
+        benefit: /follow creators|like videos|view comments|personalized|enjoy more features/i.test(
+          copy,
+        ),
+        guest: /continue as guest|not now|maybe later|continue without/i.test(copy),
+        dismiss: labels.some((l) => /^(close|dismiss|not now|maybe later|cancel)$/i.test(l)),
+        closeIcon: !!el.querySelector(
+          '[data-e2e="modal-close-inner-button"],[data-e2e="modal-close-button"],svg[aria-label="Close"]',
+        ),
+        controls: controls.length,
+        authActions: labels.filter((l) => /^(log ?in|sign ?up|sign ?in|continue with)/i.test(l))
+          .length,
+      };
+    });
     return {
+      surfaces,
       blocked,
       lang: document.documentElement.lang.slice(0, 12).replace(/[^A-Za-z-]/g, ''),
       content: items.length,
