@@ -1,4 +1,6 @@
 import { CompanyInvitations } from './invitations';
+import { PageIntent } from './intent';
+import { rail } from '../rule-spec/rail';
 import { FeatureBudget } from './budget';
 import type { MutationBatch } from '@/core/observation';
 import { adaptLegacyRule, isBilibiliProceduralHideRule, type RuleSpec } from '@/core/rule-spec';
@@ -133,7 +135,7 @@ export class RuleEngine {
   private styleEl: HTMLStyleElement | null = null;
   private copyCleanup: (() => void) | null = null;
   private intentCleanup: (() => void) | null = null;
-  private interacted = false;
+  private readonly intent: PageIntent;
   private copySelector = '';
   private applying = false;
   private disposed = false;
@@ -143,7 +145,7 @@ export class RuleEngine {
   private forceUnlock = false;
   private readonly company?: CompanyInvitations;
   private readonly socialBudget = new FeatureBudget('social-prompt');
-  private readonly staticBudget = new FeatureBudget('static-promotion');
+  private readonly staticBudget = new FeatureBudget('static-promotion', rail.budgetMs);
   private readonly prompts?: SocialPrompts;
   private readonly promotions?: StaticPromotions;
   private readonly session?: Map<string, unknown>;
@@ -178,6 +180,7 @@ export class RuleEngine {
     this.baseCss = scopedBaseCss(this.instanceId);
     this.url = options.url ?? this.doc.URL;
     this.session = options.session;
+    this.intent = new PageIntent(this.session);
     const until = this.session?.get('login-until');
     if (typeof until === 'number' && this.now() < until) this.loginIntent = { until, root: null };
     if (this.site) {
@@ -321,11 +324,12 @@ export class RuleEngine {
       if (this.deferred.size) this.scheduleContinuation?.();
 
       const intent = this.hasActiveLoginIntent();
+      const explicitDialog = intent || this.intent.protectDialog(this.now());
       const { prompts, promotions } = this;
       if (
         prompts &&
         this.socialBudget.run(
-          () => prompts.apply(batch, intent, this.url, this.interacted),
+          () => prompts.apply(batch, explicitDialog, this.url, this.intent.interacted),
           () => prompts.dispose(),
           runDegradations,
           () => this.reportError('social-prompt: rule-error'),
@@ -350,7 +354,7 @@ export class RuleEngine {
           this.url,
           this.features,
           this.allows,
-          intent,
+          explicitDialog,
           runDegradations,
           () => this.reportError('company-invitation: rule-error'),
         )
@@ -1006,11 +1010,11 @@ export class RuleEngine {
     }
 
     const markIntent = (event: Event): void => {
-      this.interacted = true;
       const target = event.target;
       if (!isElement(target)) {
         return;
       }
+      this.intent.record(target, this.now());
       let trigger: Element | null = null;
       try {
         this.metrics.countClosest();
@@ -1037,6 +1041,7 @@ export class RuleEngine {
         // The user deliberately opened login: keep every login surface intact
         // for the window, including the one that is about to appear.
         this.loginIntent = { until: this.now() + LOGIN_INTENT_MS, root: null };
+        this.intent.record(target, this.now(), true);
         this.session?.set('login-until', this.loginIntent.until);
         this.intentChanged?.();
       }
@@ -1062,7 +1067,7 @@ export class RuleEngine {
     const releases = [
       this.listen(view, 'pointerdown', markIntent),
       this.listen(view, 'keydown', () => {
-        this.interacted = true;
+        this.intent.interacted = true;
       }),
       this.listen(view, 'click', markIntent),
       this.listen(view, 'focusin', markTyping),

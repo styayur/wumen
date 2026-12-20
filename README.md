@@ -2,7 +2,7 @@
 
 Wumen hides unsolicited login prompts, sign-up cards, bottom banners and app invitations around public content. On the tested Threads desktop layout it removes the promotional column while preserving the original login link and footer. Pause it globally or for one site to restore the page.
 
-**Development build 0.6.0-dev.4** covers 17 adapters. On tested LinkedIn company and public post pages, it hides optional invitations and keeps native sign-in available. The info view shows the support tier. A changed form or an over-budget classifier is left to the site. The [latest published preview](https://github.com/styayur/Wumen/releases/tag/v0.5.0-alpha.3) still covers the original six sites. Stable release gates remain open. See [evidence and limitations](docs/RESILIENCE.md) and [structural replay](docs/REPLAY.md).
+**Development build 0.7.0-dev.1** covers 17 adapters. On tested LinkedIn company and public post pages, it hides optional invitations and keeps native sign-in available. The info view shows the support tier. A changed form or an over-budget classifier is left to the site. The [latest published preview](https://github.com/styayur/Wumen/releases/tag/v0.5.0-alpha.3) still covers the original six sites. Stable release gates remain open. See [evidence and limitations](docs/RESILIENCE.md) and [structural replay](docs/REPLAY.md).
 
 [Install](#install) · [简体中文](README.zh-CN.md)
 

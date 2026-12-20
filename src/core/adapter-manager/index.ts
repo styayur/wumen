@@ -243,6 +243,9 @@ export class BaseAdapter implements SiteAdapter {
     }
     if (this.site.semanticPrompts && document.defaultView)
       scope.listen(document.defaultView, 'resize', () => this.queueBatch(scope));
+    scope.listen(document, 'visibilitychange', () => {
+      if (!document.hidden) this.queueBatch(scope);
+    });
     this.observe();
     this.runRules();
     if (scope.disposed) return;
@@ -325,7 +328,7 @@ export class BaseAdapter implements SiteAdapter {
         this.pending = new MutationBuffer();
         this.runRules(merged);
       },
-      firstBody ? 0 : OBSERVE_DEBOUNCE_MS,
+      firstBody ? 0 : batch && this.env.document.hidden ? 500 : OBSERVE_DEBOUNCE_MS,
     );
   }
 
