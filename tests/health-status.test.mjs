@@ -1,6 +1,6 @@
 import { promotionGate } from '../scripts/promotion-probe.mjs';
 import { acceptanceIssues, tierReview, review } from '../scripts/release-readiness.mjs';
-import { eligible, regression } from '../scripts/repair-plan.mjs';
+import { confirmed, eligible, regression } from '../scripts/repair-plan.mjs';
 import { targets, publicLinks, protectedRoute } from '../scripts/public-targets.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -218,6 +218,33 @@ test('repair needs an older healthy revision and a confirmed residual card, neve
   row.reason = 'static-promotion-remains';
   row.after.static = row.resumed.static = { ...row.before.static };
   assert.ok(eligible(previous, attempt, 'current', now));
+  const first = {
+    ...attempt,
+    viewport: { width: 1280, height: 850 },
+    buildSha256: 'a'.repeat(64),
+    workflow: { run: '6', attempt: '1', job: 'probe', commit: 'b'.repeat(40) },
+  };
+  const repeat = structuredClone(first);
+  repeat.workflow.job = 'reproduce';
+  repeat.measuredAt = new Date(now - 1000).toISOString();
+  const check = (r) => confirmed(previous, first, r, 'current', first.buildSha256, now);
+  assert.equal(check(repeat), true);
+  for (const mutate of [
+    (r) => delete r.workflow,
+    (r) => (r.workflow.job = 'probe'),
+    (r) => (r.workflow.run = '7'),
+    (r) => (r.workflow.attempt = '2'),
+    (r) => (r.workflow.commit = 'c'.repeat(40)),
+    (r) => (r.buildSha256 = 'd'.repeat(64)),
+    (r) => (r.viewport.width = 820),
+    (r) => (r.measuredAt = first.measuredAt),
+    (r) => (r.results[0].runtime.limits = [{ reason: 'structure-drift' }]),
+    (r) => (r.results[0].detail.blocked = true),
+  ]) {
+    const copy = structuredClone(repeat);
+    mutate(copy);
+    assert.equal(check(copy), false, String(mutate));
+  }
   assert.ok(!eligible(null, attempt, 'current', now));
   assert.ok(!eligible({ ...previous, hash: 'current' }, attempt, 'current', now));
   assert.ok(!regression(attempt, 'other', now));

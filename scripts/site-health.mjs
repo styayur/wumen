@@ -21,6 +21,16 @@ const viewport =
 const results = [];
 const report = {
   measuredAt: new Date().toISOString(),
+  ...(process.env.GITHUB_ACTIONS === 'true'
+    ? {
+        workflow: {
+          run: process.env.GITHUB_RUN_ID,
+          attempt: process.env.GITHUB_RUN_ATTEMPT,
+          job: process.env.GITHUB_JOB,
+          commit: process.env.GITHUB_SHA,
+        },
+      }
+    : {}),
   locale,
   colorScheme,
   viewport,
