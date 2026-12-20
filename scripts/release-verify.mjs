@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Release-asset verification for Wumen v0.4.0-rc.2.
+ * Release-asset verification for Wumen (legacy default v0.4.0-rc.2).
  *
  * Runs against the archives downloaded from the published GitHub Release
  * (not the local build), proving the shipped bytes install and migrate:
@@ -19,15 +19,25 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildEvidence } from './build-evidence.mjs';
+import { verifyAssets } from './release-provenance.mjs';
+import { readiness } from './release-readiness.mjs';
 import { chromium } from '@playwright/test';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const versionArg = process.argv.find((arg) => arg.startsWith('--version='))?.slice(10);
 const version = versionArg ?? '0.4.0-rc.2';
 if (!/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(version)) throw new Error('Invalid release version');
-const manifestTarget = /^0\.5\.0-alpha\.\d+$/.test(version)
-  ? version.replace('0.5.0-alpha.', '0.5.0.')
-  : version.split('-')[0];
+const development = /^0\.([678])\.0-dev\.([1-9]\d{0,3})$/.exec(version);
+const modern = Number(version.split('.')[0]) > 0 || Number(version.split('.')[1]) >= 6;
+const manifestTarget = development
+  ? '0.' +
+    (Number(development[1]) - 1) +
+    '.0.' +
+    ((development[1] === '6' ? 3 : 0) + Number(development[2]))
+  : /^0\.5\.0-alpha\.\d+$/.test(version)
+    ? version.replace('0.5.0-alpha.', '0.5.0.')
+    : version.split('-')[0];
 const candidate = process.argv.includes('--candidate');
 if (candidate && !versionArg) throw new Error('--candidate requires --version');
 const releaseEvidence = path.join(root, '.cache', `release-${version}`);
@@ -39,6 +49,11 @@ const RELEASE_DIR = versionArg
   : path.join(root, '.output', 'release-verify-040rc2');
 const RELEASE_ZIP = path.join(RELEASE_DIR, `wumen-${version}-chrome-mv3.zip`);
 const SOURCE_ZIP = path.join(RELEASE_DIR, `wumen-${version}-source.zip`);
+const multiplatform = modern && !['0.6.0-dev.1', '0.6.0-dev.2'].includes(version);
+const bundles = ['chrome', 'msedge', 'firefox'].map((name) =>
+  path.join(RELEASE_DIR, 'wumen-' + version + '-' + name + '-mv3.zip'),
+);
+const archives = multiplatform ? [...bundles, SOURCE_ZIP] : [RELEASE_ZIP, SOURCE_ZIP];
 const SUMS_FILE = path.join(RELEASE_DIR, 'SHA256SUMS');
 const V020_ZIP = path.join(root, 'release', 'download-verify', 'wumen-0.2.0-rc.1-chrome-mv3.zip');
 const WORK_DIR = versionArg
@@ -143,7 +158,7 @@ function extractZip(zip, destination) {
     const windowsZip = zip.replace(/\//g, '\\').replaceAll("'", "''");
     const windowsDest = destination.replace(/\//g, '\\').replaceAll("'", "''");
     execFileSync(
-      'powershell',
+      'pwsh',
       [
         '-NoProfile',
         '-Command',
@@ -279,7 +294,23 @@ async function storageSet(worker, key, value) {
   );
 }
 
-async function permissionSnapshot(worker, originsList = NARROWED_ORIGINS) {
+const EXPECTED_ORIGINS = modern
+  ? [
+      ...NARROWED_ORIGINS,
+      'https://www.threads.com/*',
+      'https://www.instagram.com/*',
+      'https://www.reddit.com/*',
+      'https://x.com/*',
+      'https://www.facebook.com/*',
+      'https://www.pinterest.com/*',
+      'https://www.quora.com/*',
+      'https://www.tiktok.com/*',
+      'https://www.linkedin.com/*',
+      'https://www.youtube.com/*',
+      'https://medium.com/*',
+    ]
+  : NARROWED_ORIGINS;
+async function permissionSnapshot(worker, originsList = EXPECTED_ORIGINS) {
   return worker.evaluate(async (narrowed) => {
     const all = await globalThis.chrome.permissions.getAll();
     const contains = {};
@@ -367,7 +398,7 @@ async function openPopup(context, extensionId) {
 /** Verifies the SHA256SUMS file against the downloaded archives. */
 function verifySums() {
   const lines = readFileSync(SUMS_FILE, 'utf8').trim().split('\n');
-  const paths = new Map([RELEASE_ZIP, SOURCE_ZIP].map((file) => [path.basename(file), file]));
+  const paths = new Map(archives.map((file) => [path.basename(file), file]));
   for (const line of lines) {
     const entry = /^([\da-f]{64})\s+\*?(\S+)$/i.exec(line.trim());
     const file = entry?.[2];
@@ -380,7 +411,7 @@ function verifySums() {
   expectTrue(
     paths.size === 0,
     'checksums',
-    'sha256sums-covers-both-archives',
+    'sha256sums-covers-all-archives',
     `${lines.length} entries`,
   );
 }
@@ -395,14 +426,20 @@ async function scenarioFreshInstall() {
   rmSync(profileDir, { recursive: true, force: true });
   extractZip(RELEASE_ZIP, extensionDir);
 
+  if (modern && !version.includes('-')) {
+    const gate = readiness(undefined, extensionDir);
+    if (gate.releaseGate !== 'PASS')
+      throw new Error('Release evidence blocked\n' + gate.issues.join('\n'));
+  }
   const manifestVersion = readManifestVersion(extensionDir);
   expectTrue(manifestVersion === manifestTarget, scenario, 'manifest-version', manifestVersion);
 
   const manifest = JSON.parse(readFileSync(path.join(extensionDir, 'manifest.json'), 'utf8'));
   expectTrue(
-    manifest.host_permissions.length === 13,
+    manifest.host_permissions.length === EXPECTED_ORIGINS.length &&
+      EXPECTED_ORIGINS.every((origin) => manifest.host_permissions.includes(origin)),
     scenario,
-    'manifest-thirteen-origins',
+    'manifest-reviewed-origins',
     JSON.stringify(manifest.host_permissions),
   );
   const manifestText = JSON.stringify(manifest);
@@ -421,9 +458,10 @@ async function scenarioFreshInstall() {
 
   const permissions = await permissionSnapshot(worker);
   expectTrue(
-    Object.values(permissions.contains).every(Boolean) && permissions.origins.length === 13,
+    Object.values(permissions.contains).every(Boolean) &&
+      permissions.origins.length === EXPECTED_ORIGINS.length,
     scenario,
-    'permissions-thirteen-origins',
+    'permissions-reviewed-origins',
     JSON.stringify(permissions.origins),
   );
   expectTrue(
@@ -769,16 +807,61 @@ async function scenarioMigrateFromV020() {
 }
 
 async function main() {
-  for (const file of [RELEASE_ZIP, SOURCE_ZIP, SUMS_FILE, V020_ZIP]) {
+  for (const file of [...archives, SUMS_FILE, V020_ZIP]) {
     if (!existsSync(file)) {
       fail(`missing ${path.relative(root, file)} — download the release assets first`);
     }
   }
 
+  // Never install an archive after a failed checksum, even in a disposable profile.
+  verifySums();
+  if (CHECKS.some((c) => !c.passed)) throw new Error('Release checksum mismatch');
+  const digest = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
+  if (digest(V020_ZIP) !== '83f20a3157c85da2907dad5d82aad7ddad927862b4ccb1b11eec2707bf9614f1')
+    throw new Error('Unexpected v0.2.0-rc.1 migration input');
+  const digests = Object.fromEntries(
+    [...archives, SUMS_FILE].map((f) => [path.basename(f), digest(f)]),
+  );
+  const releaseId = versionArg && !candidate ? verifyAssets(version, digests) : null;
   rmSync(WORK_DIR, { recursive: true, force: true });
   mkdirSync(WORK_DIR, { recursive: true });
-
-  verifySums();
+  const builds = {};
+  if (multiplatform) {
+    for (const zip of bundles) {
+      const browser = path.basename(zip).split('-').at(-2);
+      const dir = path.join(WORK_DIR, browser);
+      extractZip(zip, dir);
+      execFileSync(
+        process.execPath,
+        [
+          path.join(root, 'scripts/audit-manifest.mjs'),
+          ...(browser === 'firefox' ? ['--firefox'] : []),
+        ],
+        { env: { ...process.env, WUMEN_AUDIT_DIR: dir } },
+      );
+      const item = buildEvidence(dir);
+      expectTrue(
+        item.version === manifestTarget &&
+          (browser === 'firefox' || item.displayVersion === version),
+        'archives',
+        'version-' + browser,
+        item.displayVersion,
+      );
+      builds[browser] = item;
+    }
+    expectTrue(
+      builds.chrome.buildSha256 === builds.msedge.buildSha256,
+      'archives',
+      'edge-chrome-parity',
+    );
+  }
+  if (CHECKS.some((c) => !c.passed)) throw new Error('Archive version or parity check failed');
+  if (modern && !version.includes('-')) {
+    const root = process.env.HEALTH_OUT || '.cache/health';
+    const approval = JSON.parse(readFileSync(path.join(root, 'acceptance.json'), 'utf8'));
+    if (approval.firefoxSha256 !== builds.firefox.buildSha256)
+      throw new Error('Unreviewed Firefox build');
+  }
   const fresh = await scenarioFreshInstall();
   const migrated = await scenarioMigrateFromV020();
 
@@ -787,6 +870,9 @@ async function main() {
     generatedAt: new Date().toISOString(),
     release: `v${version}`,
     assetOrigin,
+    releaseId,
+    digests,
+    builds,
     sources: {
       extensionZip: path.relative(root, RELEASE_ZIP),
       sourceZip: path.relative(root, SOURCE_ZIP),

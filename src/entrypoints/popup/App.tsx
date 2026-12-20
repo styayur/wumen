@@ -27,6 +27,7 @@ import {
   readSnapshot,
   requestSiteAccess,
   updateFeature,
+  toggleGlobal,
 } from './api';
 
 const messages = getMessages();
@@ -43,6 +44,7 @@ type StatusKind =
 
 interface ViewState {
   loading: boolean;
+  globallyEnabled: boolean;
   site: SiteDefinition | null;
   granted: boolean;
   enabled: boolean;
@@ -53,6 +55,7 @@ interface ViewState {
 
 const INITIAL_STATE: ViewState = {
   loading: true,
+  globallyEnabled: true,
   site: null,
   granted: false,
   enabled: false,
@@ -92,7 +95,7 @@ function deriveStatus(state: ViewState): StatusKind {
   if (!state.granted) {
     return 'permission-missing';
   }
-  if (!state.enabled) {
+  if (!state.globallyEnabled || !state.enabled) {
     return 'paused';
   }
   if (!state.diagnostics) {
@@ -191,6 +194,7 @@ export function App() {
       site: snapshot.site,
       granted: snapshot.granted,
       enabled: snapshot.settings.enabled,
+      globallyEnabled: snapshot.globallyEnabled,
       features: snapshot.settings.features,
       tabId: snapshot.tabId,
       diagnostics: snapshot.diagnostics,
@@ -203,6 +207,17 @@ export function App() {
     });
   }, [refresh]);
 
+  const handleGlobal = async () => {
+    setBusy(true);
+    try {
+      await toggleGlobal(!state.globallyEnabled);
+      await refresh();
+    } catch {
+      setNotice(messages.actionFailed);
+    } finally {
+      setBusy(false);
+    }
+  };
   const handleEnable = async () => {
     const site = state.site;
     if (!site || busy) {
@@ -294,7 +309,7 @@ export function App() {
 
   return (
     <div class="app">
-      <header class="header">
+      <header class="header" inert={showInfo}>
         <div class="brand">
           <Logo size={18} />
           <span class="brand-name">{messages.appName}</span>
@@ -314,16 +329,16 @@ export function App() {
       </header>
 
       {state.loading ? (
-        <main class="main">
+        <main class="main" inert={showInfo}>
           <p class="status">{messages.loading}</p>
         </main>
       ) : !site ? (
-        <main class="main">
+        <main class="main" inert={showInfo}>
           <p class="site-name">{messages.unsupported}</p>
           <p class="status">{messages.unsupportedHint}</p>
         </main>
       ) : (
-        <main class="main">
+        <main class="main" inert={showInfo}>
           <div class="site-row">
             <h1 class="site-name">{site.name}</h1>
             <button
@@ -332,7 +347,7 @@ export function App() {
               role="switch"
               aria-checked={checked}
               aria-label={checked ? messages.toggleOff : messages.toggleOn}
-              disabled={busy}
+              disabled={busy || !state.globallyEnabled}
               onClick={() => {
                 void (checked ? handlePause() : handleEnable());
               }}
@@ -340,7 +355,7 @@ export function App() {
               <span class="switch-thumb" aria-hidden="true" />
             </button>
           </div>
-          <p class="status">
+          <p class="status" role="status">
             <span class={statusTone(status)} aria-hidden="true" />
             {statusText(status)}
           </p>
@@ -349,6 +364,24 @@ export function App() {
         </main>
       )}
 
+      {!state.loading && (
+        <div class="global-row" inert={showInfo}>
+          <button
+            class="global-toggle"
+            type="button"
+            role="switch"
+            aria-checked={state.globallyEnabled}
+            disabled={busy}
+            onClick={() => void handleGlobal()}
+          >
+            <span aria-hidden="true" class={state.globallyEnabled ? 'dot dot-on' : 'dot'} />
+            {locale === 'zh' ? '全局启用' : 'Enable globally'}
+          </button>
+          <a href={ISSUES_URL} target="_blank" rel="noreferrer">
+            {messages.feedback}
+          </a>
+        </div>
+      )}
       {showInfo ? (
         <InfoPanel
           state={state}
@@ -403,6 +436,9 @@ function InfoPanel(props: InfoPanelProps) {
               label={messages.adapterVersion}
               value={site ? site.adapterVersion : messages.none}
             />
+            {site && (
+              <Row label={messages.supportTier} value={messages.supportTiers[site.status]} />
+            )}
             <Row label={messages.currentStatus} value={statusText(props.status)} />
             <Row label={messages.hostMatch} value={site ? messages.yes : messages.no} />
             <Row label={messages.scriptResponds} value={diagnostics ? messages.yes : messages.no} />

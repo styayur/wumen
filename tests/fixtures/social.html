@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Public feed</title>
+    <style>
+      body {
+        overflow: hidden;
+        margin: 0;
+      }
+      main {
+        min-height: 2400px;
+      }
+      .layer {
+        position: fixed;
+        inset: 0;
+        background: #0009;
+      }
+      #feed {
+        position: fixed;
+        inset: 0;
+        overflow-y: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="feed" aria-hidden="true">
+      <main>
+        <a href="/@demo/post/public" id="post">Read public post</a>
+        <a href="/demo/p/public/">View photo</a>
+        <button aria-label="Log in" id="login">Log in</button>
+      </main>
+    </div>
+    <div id="portal">
+      <div aria-hidden="true">
+        <div><div class="layer"></div></div>
+      </div>
+      <div>
+        <div>
+          <div class="layer"></div>
+          <div tabindex="-1">
+            <div>
+              <div>
+                <div role="dialog" aria-modal="true">
+                  <h2>Join Threads</h2>
+                  <button>Continue with Instagram</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

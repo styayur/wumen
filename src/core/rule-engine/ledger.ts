@@ -10,6 +10,7 @@ export interface LedgerEntry {
   hadAttribute: boolean;
   previousValue: string | null;
   writtenValue: string;
+  autoFocus?: WeakRef<Element>;
 }
 
 export interface LedgerReleaseReport {
@@ -50,14 +51,19 @@ export class DomLedger {
       previousValue: element.getAttribute(attribute),
       writtenValue: value,
     };
-    element.setAttribute(attribute, value);
-
     if (!attributes) {
       this.byElement.set(element, new Map([[attribute, entry]]));
     } else {
       attributes.set(attribute, entry);
     }
     this.size += 1;
+    // Record ownership before synchronous custom element callbacks.
+    try {
+      element.setAttribute(attribute, value);
+    } catch (error) {
+      this.release(element, attribute, ruleId);
+      throw error;
+    }
     return entry;
   }
 
@@ -170,6 +176,17 @@ export class DomLedger {
       element.setAttribute(attribute, entry.previousValue ?? '');
     } else {
       element.removeAttribute(attribute);
+    }
+    const previousFocus = entry.autoFocus?.deref();
+    const doc = entry.element.ownerDocument;
+    if (
+      previousFocus &&
+      previousFocus.isConnected &&
+      entry.element.contains(previousFocus) &&
+      doc.activeElement === doc.body &&
+      previousFocus instanceof HTMLElement
+    ) {
+      previousFocus.focus({ preventScroll: true });
     }
     return { restored: 1, relinquished: 0 };
   }

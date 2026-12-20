@@ -1,3 +1,5 @@
+import { CompanyInvitations } from './invitations';
+import { FeatureBudget } from './budget';
 import type { MutationBatch } from '@/core/observation';
 import { adaptLegacyRule, isBilibiliProceduralHideRule, type RuleSpec } from '@/core/rule-spec';
 import { compilePlan, matchesPredicate, MutationTargets, type DomPlan } from './plan';
@@ -11,6 +13,8 @@ import type {
   RuleDegradation,
   SiteDefinition,
 } from '@/shared/types';
+import { StaticPromotions, staticCss } from './static-promotions';
+import { AUTH_ACTION, SocialPrompts } from './prompts';
 import { DomLedger } from './ledger';
 import { EngineMetrics } from './metrics';
 
@@ -28,6 +32,7 @@ const MAX_DEGRADATIONS = 8;
  */
 function scopedBaseCss(instanceId: string): string {
   return [
+    staticCss(instanceId),
     `[data-wumen-hidden^="${instanceId}:"]{display:none !important}`,
     `[data-wumen-copy="${instanceId}"]{-webkit-user-select:text !important;user-select:text !important}`,
     `html[data-wumen-scroll="${instanceId}"],body[data-wumen-scroll="${instanceId}"]{overflow-y:auto !important}`,
@@ -46,6 +51,8 @@ const HIDE_ACTIONS: ReadonlySet<RuleAction> = new Set<RuleAction>([
 const LOGIN_CLASS = /login|signin|sign-in|passport|signflow|auth/i;
 const LOGIN_TEXT = /登录|登入|注册|扫码|密码|手机号|sign\s?in|log\s?in/i;
 const MASK_CLASS = /mask|backdrop|overlay|shade|cover|layer/i;
+const NATIVE_CONTROLS =
+  'video,audio,canvas,nav,[role="navigation"],[role="search"],form,[data-sitekey],iframe[src*="captcha" i],input[autocomplete="one-time-code"]';
 const LOGIN_TRIGGER_TEXT = /登录|登入|注册|扫码|log\s?in|sign\s?in/i;
 const LOGIN_TRIGGER_SELECTOR = 'button, a, [role="button"], [class*="login"], [class*="signin"]';
 /**
@@ -71,6 +78,8 @@ export interface RuleEngineOptions {
   document: Document;
   rules?: readonly Rule[];
   specs?: readonly RuleSpec[];
+  url?: string;
+  session?: Map<string, unknown>;
   scheduleContinuation?: () => void;
   intentChanged?: () => void;
   features: FeatureFlags;
@@ -124,6 +133,7 @@ export class RuleEngine {
   private styleEl: HTMLStyleElement | null = null;
   private copyCleanup: (() => void) | null = null;
   private intentCleanup: (() => void) | null = null;
+  private interacted = false;
   private copySelector = '';
   private applying = false;
   private disposed = false;
@@ -131,6 +141,13 @@ export class RuleEngine {
   private loginModalPresent: boolean | null = null;
   private unlockRequested = false;
   private forceUnlock = false;
+  private readonly company?: CompanyInvitations;
+  private readonly socialBudget = new FeatureBudget('social-prompt');
+  private readonly staticBudget = new FeatureBudget('static-promotion');
+  private readonly prompts?: SocialPrompts;
+  private readonly promotions?: StaticPromotions;
+  private readonly session?: Map<string, unknown>;
+  private readonly url: string;
   private readonly baseCss: string;
 
   constructor(options: RuleEngineOptions) {
@@ -159,6 +176,46 @@ export class RuleEngine {
     instanceCounter += 1;
     this.instanceId = `w${instanceCounter.toString(36)}-${Date.now().toString(36)}`;
     this.baseCss = scopedBaseCss(this.instanceId);
+    this.url = options.url ?? this.doc.URL;
+    this.session = options.session;
+    const until = this.session?.get('login-until');
+    if (typeof until === 'number' && this.now() < until) this.loginIntent = { until, root: null };
+    if (this.site) {
+      this.promotions = new StaticPromotions(
+        this.doc,
+        this.site,
+        this.ledger,
+        this.instanceId,
+        this.features,
+        this.allows,
+        this.protects,
+      );
+      this.observedAttributes.push(
+        'href',
+        'aria-label',
+        'data-testid',
+        'data-test-id',
+        'data-promoted',
+        'data-sitekey',
+        'inert',
+        'contenteditable',
+        'lang',
+      );
+    }
+    if (this.site?.id === 'linkedin') {
+      this.company = new CompanyInvitations();
+      this.observedAttributes.push('title', 'src', 'autocomplete', 'type');
+    }
+    if (this.site?.semanticPrompts) {
+      this.prompts = new SocialPrompts(
+        this.doc,
+        this.site,
+        this.ledger,
+        this.instanceId,
+        this.features,
+      );
+      this.observedAttributes.push('aria-modal', 'open', 'bundlename', 'tabindex');
+    }
     // Intent listeners attach at construction: a user can start typing into a
     // login form, or click a login trigger, before the first apply() runs, and
     // that signal must still protect the surface.
@@ -174,12 +231,12 @@ export class RuleEngine {
   }
 
   getOwnedAttributeCount(): number {
-    return this.ledger.ownedAttributes;
+    return this.ledger.ownedAttributes + (this.company?.entries ?? 0);
   }
 
   /** Registered event listeners (copy guard + login intent), for diagnostics. */
   getListenerCount(): number {
-    return (this.copyCleanup ? COPY_EVENTS.length : 0) + (this.intentCleanup ? 3 : 0);
+    return (this.copyCleanup ? COPY_EVENTS.length : 0) + (this.intentCleanup ? 4 : 0);
   }
 
   getExecutionMetrics() {
@@ -263,6 +320,42 @@ export class RuleEngine {
       }
       if (this.deferred.size) this.scheduleContinuation?.();
 
+      const intent = this.hasActiveLoginIntent();
+      const { prompts, promotions } = this;
+      if (
+        prompts &&
+        this.socialBudget.run(
+          () => prompts.apply(batch, intent, this.url, this.interacted),
+          () => prompts.dispose(),
+          runDegradations,
+          () => this.reportError('social-prompt: rule-error'),
+        )
+      )
+        this.forceUnlock = this.unlockRequested = true;
+      if (promotions)
+        this.staticBudget.run(
+          () => {
+            promotions.apply(batch, intent, this.url);
+            return false;
+          },
+          () => promotions.dispose(),
+          runDegradations,
+          () => this.reportError('static-promotion: rule-error'),
+        );
+
+      if (
+        this.company?.apply(
+          this.doc,
+          this.instanceId,
+          this.url,
+          this.features,
+          this.allows,
+          intent,
+          runDegradations,
+          () => this.reportError('company-invitation: rule-error'),
+        )
+      )
+        this.forceUnlock = this.unlockRequested = true;
       this.syncScroll();
     } finally {
       this.applying = false;
@@ -286,6 +379,9 @@ export class RuleEngine {
     this.disposed = true;
 
     this.ledger.releaseAll();
+    this.promotions?.dispose();
+    this.prompts?.dispose();
+    this.company?.dispose();
     this.applied.clear();
     this.deferred.clear();
     this.enabled.clear();
@@ -307,7 +403,14 @@ export class RuleEngine {
   }
 
   getRuleStats(): RuleRunReport[] {
-    return this.ruleStats(true);
+    return this.disposed
+      ? []
+      : [
+          ...this.ruleStats(true),
+          ...(this.company?.getStats() ?? []),
+          ...(this.prompts?.getStats() ?? []),
+          ...(this.promotions?.getStats() ?? []),
+        ];
   }
 
   private ruleStats(verify: boolean): RuleRunReport[] {
@@ -490,11 +593,11 @@ export class RuleEngine {
 
   private isProtected(element: Element, rule: DomPlan): boolean {
     this.metrics.countProtect();
-    if (this.protects(element) || element.matches('video, audio, canvas')) {
+    if (this.protects(element) || element.matches(NATIVE_CONTROLS)) {
       return true;
     }
     this.metrics.countScan(element);
-    if (element.querySelector('video, audio, canvas')) {
+    if (element.querySelector(NATIVE_CONTROLS)) {
       return true;
     }
 
@@ -572,8 +675,11 @@ export class RuleEngine {
       }
       try {
         this.metrics.countScan();
-        return Array.from(this.doc.querySelectorAll(rule.match.selector)).some((candidate) =>
-          this.looksLikeLogin(candidate),
+        return Array.from(this.doc.querySelectorAll(rule.match.selector)).some(
+          (candidate) =>
+            this.looksLikeLogin(candidate) &&
+            !candidate.matches(NATIVE_CONTROLS) &&
+            !candidate.querySelector(NATIVE_CONTROLS),
         );
       } catch {
         return false;
@@ -900,6 +1006,7 @@ export class RuleEngine {
     }
 
     const markIntent = (event: Event): void => {
+      this.interacted = true;
       const target = event.target;
       if (!isElement(target)) {
         return;
@@ -922,10 +1029,15 @@ export class RuleEngine {
         return;
       }
       const text = (trigger.textContent ?? '').replace(/\s+/g, ' ').slice(0, 40);
-      if (LOGIN_TRIGGER_TEXT.test(text)) {
+      if (
+        LOGIN_TRIGGER_TEXT.test(text) ||
+        AUTH_ACTION.test(trigger.getAttribute('aria-label')?.trim() || text.trim()) ||
+        trigger.matches('a[href*="/login"],a[href*="/signin"]')
+      ) {
         // The user deliberately opened login: keep every login surface intact
         // for the window, including the one that is about to appear.
         this.loginIntent = { until: this.now() + LOGIN_INTENT_MS, root: null };
+        this.session?.set('login-until', this.loginIntent.until);
         this.intentChanged?.();
       }
     };
@@ -949,6 +1061,9 @@ export class RuleEngine {
 
     const releases = [
       this.listen(view, 'pointerdown', markIntent),
+      this.listen(view, 'keydown', () => {
+        this.interacted = true;
+      }),
       this.listen(view, 'click', markIntent),
       this.listen(view, 'focusin', markTyping),
     ];

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BaseAdapter } from '@/core/adapter-manager';
 import { requireSiteById } from '@/shared/sites';
 import { allFeatures, makeRule } from '../helpers';
@@ -17,7 +17,11 @@ describe('BaseAdapter', () => {
   it('matches its own domains only', () => {
     const adapter = createAdapter();
     expect(adapter.match('https://www.zhihu.com/question/1')).toBe(true);
-    expect(adapter.match('https://zhihu.com/')).toBe(true);
+    expect(adapter.match('https://zhihu.com/')).toBe(false);
+    expect(adapter.match('https://zhuanlan.zhihu.com/p/2')).toBe(true);
+    expect(adapter.match('https://login.zhihu.com/')).toBe(false);
+    expect(adapter.match('https://api.zhihu.com/')).toBe(false);
+    expect(adapter.match('ftp://www.zhihu.com/')).toBe(false);
     expect(adapter.match('/question/2')).toBe(true);
     expect(adapter.match('https://www.bilibili.com/video/BV1')).toBe(false);
     expect(adapter.match('https://example.com/')).toBe(false);
@@ -57,6 +61,28 @@ describe('BaseAdapter', () => {
     expect(popup.hasAttribute('data-wumen-hidden')).toBe(true);
     expect(adapter.getDiagnostics().applyCount).toBeGreaterThanOrEqual(2);
     adapter.dispose();
+  });
+
+  it('coalesces the first body batch immediately and throttles subsequent inserts', async () => {
+    vi.useFakeTimers();
+    const readyState = vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading');
+    const adapter = createAdapter();
+    try {
+      await adapter.initialize();
+      document.body.innerHTML = '<div class="login-popup"></div>';
+      await vi.advanceTimersByTimeAsync(1);
+      expect(document.querySelector('[data-wumen-hidden]')).not.toBeNull();
+      const count = adapter.getDiagnostics().applyCount;
+      for (let i = 0; i < 6; i++) document.body.append(document.createElement('p'));
+      await vi.advanceTimersByTimeAsync(80);
+      expect(adapter.getDiagnostics().applyCount).toBe(count);
+      await vi.advanceTimersByTimeAsync(50);
+      expect(adapter.getDiagnostics().applyCount).toBe(count + 1);
+    } finally {
+      adapter.dispose();
+      readyState.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it('does not start twice', async () => {

@@ -57,7 +57,7 @@ describe('site registry', () => {
   });
 
   it('exposes the reviewed origin set without <all_urls>', () => {
-    expect(SITE_MATCH_PATTERNS).toHaveLength(13);
+    expect(SITE_MATCH_PATTERNS).toHaveLength(24);
     expect(SITE_MATCH_PATTERNS).toEqual([
       '*://www.zhihu.com/*',
       '*://zhuanlan.zhihu.com/*',
@@ -72,6 +72,17 @@ describe('site registry', () => {
       '*://s.weibo.com/*',
       'https://rednote.com/*',
       'https://www.rednote.com/*',
+      'https://www.threads.com/*',
+      'https://www.instagram.com/*',
+      'https://www.reddit.com/*',
+      'https://x.com/*',
+      'https://www.facebook.com/*',
+      'https://www.pinterest.com/*',
+      'https://www.quora.com/*',
+      'https://www.tiktok.com/*',
+      'https://www.linkedin.com/*',
+      'https://www.youtube.com/*',
+      'https://medium.com/*',
     ]);
     expect(SITE_MATCH_PATTERNS).not.toContain('<all_urls>');
     for (const pattern of SITE_MATCH_PATTERNS) {

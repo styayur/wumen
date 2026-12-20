@@ -1,6 +1,8 @@
 # Wumen
 
-Hide overlays, ads and app prompts on six supported sites in Chrome. Restore scrolling and copying for content already on the page. Pause the extension to undo its changes.
+Wumen hides unsolicited login prompts, sign-up cards, bottom banners and app invitations around public content. On the tested Threads desktop layout it removes the promotional column while preserving the original login link and footer. Pause it globally or for one site to restore the page.
+
+**Development build 0.6.0-dev.4** covers 17 adapters. On tested LinkedIn company and public post pages, it hides optional invitations and keeps native sign-in available. The info view shows the support tier. A changed form or an over-budget classifier is left to the site. The [latest published preview](https://github.com/styayur/Wumen/releases/tag/v0.5.0-alpha.3) still covers the original six sites. Stable release gates remain open. See [evidence and limitations](docs/RESILIENCE.md) and [structural replay](docs/REPLAY.md).
 
 [Install](#install) · [简体中文](README.zh-CN.md)
 
@@ -26,7 +28,7 @@ Playwright test screenshot from alpha.2.
 | Video experience enhancement    | On      |
 | Recommendation filtering        | Off     |
 
-All six supported sites are enabled by default. Pausing a site persists. Revoking site access, including from Chrome's extension manager, keeps that site paused; re-granting access does not silently re-enable it.
+Listed sites start enabled after browser approval. Global pause preserves individual site settings. Revoking site access pauses that site until you explicitly enable it again.
 
 ## Supported sites
 
@@ -39,7 +41,9 @@ All six supported sites are enabled by default. Pausing a site persists. Revokin
 | Bilibili    | P1       | beta         | Gate classification, overlays, ads, app prompts, copy, video |
 | Weibo       | P2       | experimental | Gate classification, overlays, ads, app prompts, copy        |
 
-Rule scope, selectors, upstream sources and limitations: [Site support](docs/SITE_SUPPORT.md), [v0.4.0 upstream audit](docs/research/UPSTREAM_AUDIT_V0.4.0.md), [rc.2 upstream audit](docs/research/UPSTREAM_AUDIT_V0.4.0-RC.2.md) and [Gate Intelligence](docs/GATE_INTELLIGENCE.md).
+The development build also tests Threads, Instagram, Reddit, X, Facebook, Pinterest, Quora, TikTok, LinkedIn, YouTube and Medium. These experimental profiles target login and app prompts only. They require independent evidence of public content and preserve account, payment and verification screens.
+
+For rule scope and limitations see [Site support](docs/SITE_SUPPORT.md), [v0.4.0 upstream audit](docs/research/UPSTREAM_AUDIT_V0.4.0.md), [rc.2 upstream audit](docs/research/UPSTREAM_AUDIT_V0.4.0-RC.2.md) and [Gate Intelligence](docs/GATE_INTELLIGENCE.md).
 
 Acceptance uses four layers: `implementation`, `automated`, `live` and `manual`. Fixture tests count only as `automated`. In the v0.3.0 anonymous public-network run, only Bilibili reached `live: running`; Zhihu, Xiaohongshu, Douyin and Weibo were blocked by a login page, network-risk page, CAPTCHA and login route respectively. rc.2 made only partial anonymous observations of RedNote, Douyin picked feed and the Bilibili home page; RedNote detail and Douyin `/video` were blocked server-side. No platform has `manual` acceptance.
 
@@ -50,7 +54,9 @@ At install time Wumen requests:
 - `storage` — local settings.
 - `scripting` — on-demand re-injection into granted sites.
 - `activeTab` — access the current tab when you click the extension.
-- Host access for exactly thirteen origins across six supported sites: `www.zhihu.com`, `zhuanlan.zhihu.com`, `www.xiaohongshu.com`, `www.douyin.com`, the reviewed Bilibili subdomains, `weibo.com`, `s.weibo.com`, `rednote.com` and `www.rednote.com`.
+- The published alpha.3 uses thirteen host patterns across six sites including `www.zhihu.com`, `zhuanlan.zhihu.com`, `www.xiaohongshu.com`, `www.douyin.com`, the reviewed Bilibili subdomains, `weibo.com`, `s.weibo.com`, `rednote.com` and `www.rednote.com`.
+
+- The development build adds HTTPS access to exactly these hosts for a total of 24 patterns. See [the reviewed list](scripts/audit-manifest.mjs) for all entries. The additional hosts are www.threads.com, www.instagram.com, www.reddit.com, x.com, www.facebook.com, www.pinterest.com, www.quora.com, www.tiktok.com, www.linkedin.com, www.youtube.com and medium.com.
 
 Wumen never asks for `<all_urls>`, `cookies`, `history`, `tabs` or unrelated permissions. RedNote is limited to `https://rednote.com/*` and `https://www.rednote.com/*` with no wildcard subdomains. A static content script runs at `document_start` on those sites, so no per-site "Enable" click is needed after install and access approval.
 
@@ -81,7 +87,7 @@ pnpm install
 pnpm build
 ```
 
-Load `.output/chrome-mv3`.
+Load `.output/chrome-mv3` in Chrome or Edge. Run `pnpm build:firefox` for a temporary Firefox build and load `.output/firefox-mv3/manifest.json` from `about:debugging`. No signed Firefox release is available.
 
 ## Development
 

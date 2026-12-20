@@ -133,7 +133,7 @@ describe('adaptLegacyRule', () => {
     const original = SITE_DEFINITIONS.flatMap(({ id }) => getRulesForSite(id));
     const registry = new RuleRegistry(original.map((rule) => adaptLegacyRule(rule)));
     expect(registry.list()).toHaveLength(original.length);
-    expect(registry.list({ featureId: 'recommend' })).toHaveLength(SITE_DEFINITIONS.length);
+    expect(registry.list({ featureId: 'recommend' })).toHaveLength(6);
   });
 });
 

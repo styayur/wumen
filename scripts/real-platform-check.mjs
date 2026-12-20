@@ -241,7 +241,7 @@ for (const target of TARGETS) {
 
   await page.close();
   targets.push(result);
-  console.log(
+  console.info(
     `${target.id}: ${result.live} | ${result.finalUrl} | hidden=${result.wumen.hiddenCount} | content=${result.content.detected}`,
   );
 }
@@ -273,4 +273,4 @@ const payload = {
   targets,
 };
 writeFileSync(RESULT_FILE, `${JSON.stringify(payload, null, 2)}\n`);
-console.log(`results written to ${RESULT_FILE}`);
+console.info(`results written to ${RESULT_FILE}`);

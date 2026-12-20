@@ -17,16 +17,25 @@ export default defineConfig({
       __WUMEN_E2E__: JSON.stringify(isE2E),
     },
   }),
-  manifest: {
+  manifest: ({ browser }) => ({
     name: 'Wumen 无门',
     short_name: 'Wumen',
     description: '让网页回到内容本身。本地运行的网页增强扩展。',
-    version: '0.5.0.3',
-    version_name: '0.5.0-alpha.3',
+    version: '0.5.0.7',
+    ...(browser === 'firefox'
+      ? {
+          browser_specific_settings: {
+            gecko: {
+              id: 'wumen@styayur.github.io',
+              strict_min_version: '140.0',
+              data_collection_permissions: { required: ['none'] },
+            },
+          },
+        }
+      : { version_name: '0.6.0-dev.4', minimum_chrome_version: '116' }),
     default_locale: 'zh_CN',
-    minimum_chrome_version: '116',
     permissions: ['storage', 'activeTab', 'scripting'],
-    // Reviewed scope: the six supported platforms only. No <all_urls>, no
+    // Reviewed scope: listed platforms only. No <all_urls>, no
     // cookies/history/tabs. Site access can still be restricted or revoked by
     // the user in Chrome, in which case the content script simply never runs.
     host_permissions: [...SITE_MATCH_PATTERNS],
@@ -35,5 +44,5 @@ export default defineConfig({
       default_title: 'Wumen 无门',
       default_icon: { ...ICONS },
     },
-  },
+  }),
 });

@@ -69,8 +69,12 @@ for (const previous of values.previous) {
   const next = await launch();
   try {
     assert.equal(old.details.id, next.details.id);
-    assert.equal(next.details.version, '0.5.0.2');
-    assert.deepEqual(old.details.patterns.sort(), next.details.patterns.sort());
+    const candidateManifest = JSON.parse(
+      readFileSync(path.join(values.candidate, 'manifest.json'), 'utf8'),
+    );
+    assert.equal(next.details.version, candidateManifest.version);
+    assert.deepEqual(next.details.patterns.sort(), candidateManifest.host_permissions.sort());
+    assert.ok(old.details.patterns.every((origin) => next.details.patterns.includes(origin)));
     const html = readFileSync(
       new URL('../tests/fixtures/douyin-player.html', import.meta.url),
       'utf8',
@@ -105,12 +109,30 @@ for (const previous of values.previous) {
       from: old.details.version,
       to: next.details.version,
       sameId: true,
-      sameHostPatterns: true,
+      addedOrigins: next.details.patterns.filter(
+        (origin) => !old.details.patterns.includes(origin),
+      ),
       ...state,
       status: 'PASS',
     });
   } finally {
     await next.context.close();
+  }
+  renameSync(ext, path.join(tmp, 'candidate'));
+  renameSync(path.join(tmp, 'previous'), ext);
+  const rollback = await launch();
+  try {
+    assert.deepEqual(rollback.details, old.details);
+    assert.deepEqual(
+      await rollback.worker.evaluate(
+        async (key) => (await globalThis.chrome.storage.local.get(key))[key],
+        key,
+      ),
+      seed,
+    );
+    rows.at(-1).rollback = 'PASS';
+  } finally {
+    await rollback.context.close();
   }
 }
 writeFileSync(values.out, JSON.stringify(rows, null, 2) + '\n');

@@ -1,3 +1,4 @@
+import { matchSiteUrl } from '@/shared/sites';
 import { pushError, sanitizeError, sanitizeUrl } from '@/core/diagnostics';
 import type { EnhancementFactory, SiteEnhancement } from '@/core/enhancement';
 import { GateController } from '@/core/gate-intelligence';
@@ -51,6 +52,11 @@ const OBSERVE_ATTRIBUTES = [
   'id',
   'hidden',
   'aria-hidden',
+  'aria-label',
+  'href',
+  'data-testid',
+  'data-test-id',
+  'data-promoted',
   'role',
   'data-e2e',
   'action-type',
@@ -98,12 +104,14 @@ export class BaseAdapter implements SiteAdapter {
   private readonly session: Map<string, unknown>;
   private enhancement: SiteEnhancement | null = null;
   private pending = new MutationBuffer();
+  private awaitingBody = false;
   private lastPolicy = 0;
   private refreshOnAllow = false;
   private refreshProtection = false;
   private routeScope: ResourceScope | null = null;
   private context: PageContext | null = null;
   private url = '';
+  private observedUrl = '';
   private generation = 0;
   private observing = false;
   private running = false;
@@ -150,13 +158,11 @@ export class BaseAdapter implements SiteAdapter {
   }
 
   match(url: URL | string): boolean {
-    let hostname: string;
     try {
-      hostname = new URL(url, this.env.getUrl()).hostname.toLowerCase();
+      return matchSiteUrl(new URL(url, this.env.getUrl()))?.id === this.id;
     } catch {
       return false;
     }
-    return this.domains.some((domain) => hostname === domain || hostname.endsWith(`.${domain}`));
   }
 
   async initialize(): Promise<void> {
@@ -171,7 +177,9 @@ export class BaseAdapter implements SiteAdapter {
     if (!this.running || this.url === url) return;
     this.closePage();
     this.url = url;
+    this.observedUrl = this.env.getUrl();
     const document = this.env.document;
+    this.awaitingBody = document.readyState === 'loading' && !document.body?.firstElementChild;
     const scope = this.scope.child();
     this.routeScope = scope;
     scope.add('context', () => {
@@ -183,6 +191,8 @@ export class BaseAdapter implements SiteAdapter {
     const allows = (feature: FeatureId) => this.gate?.allowsFeature(feature) ?? true;
     const engine = new RuleEngine({
       document,
+      url,
+      session: this.session,
       specs: this.rules.list({ pageType: this.context.pageType }),
       scheduleContinuation: () => this.queueBatch(scope),
       intentChanged: () => this.queueBatch(scope),
@@ -231,6 +241,8 @@ export class BaseAdapter implements SiteAdapter {
       scope.listen(document, 'loadeddata', onMedia, true);
       scope.listen(document, 'load', onMedia, true);
     }
+    if (this.site.semanticPrompts && document.defaultView)
+      scope.listen(document.defaultView, 'resize', () => this.queueBatch(scope));
     this.observe();
     this.runRules();
     if (scope.disposed) return;
@@ -285,6 +297,12 @@ export class BaseAdapter implements SiteAdapter {
   private queueBatch(scope: ResourceScope, batch?: MutationBatch): void {
     if (scope.disposed || scope !== this.routeScope) return;
     if (batch) {
+      // A browser without the Navigation API can still observe SPA rerenders.
+      const url = this.env.getUrl();
+      if (url !== this.observedUrl && url !== this.url && this.match(url)) {
+        this.changeRoute(url);
+        return;
+      }
       if (!this.context || contextChanged(this.context, batch)) {
         this.context = resolvePageContext(this.env.document, this.id, this.url, this.generation);
       }
@@ -295,6 +313,10 @@ export class BaseAdapter implements SiteAdapter {
       this.refreshProtection ||= this.gate?.pending === true;
       this.pending.merge(batch);
     }
+    // At document_start the initial scan often sees only the head. Expedite
+    // the first body batch once, retaining normal throttling for the rest.
+    const firstBody = this.awaitingBody && !!batch && !!this.env.document.body?.firstElementChild;
+    if (firstBody) this.awaitingBody = false;
     this.scheduler.schedule(
       scope,
       'apply',
@@ -303,7 +325,7 @@ export class BaseAdapter implements SiteAdapter {
         this.pending = new MutationBuffer();
         this.runRules(merged);
       },
-      OBSERVE_DEBOUNCE_MS,
+      firstBody ? 0 : OBSERVE_DEBOUNCE_MS,
     );
   }
 

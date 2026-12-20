@@ -1,3 +1,4 @@
+import type { SocialSiteId } from './social-sites';
 import type { GateController } from '@/core/gate-intelligence';
 import type { RuleEngine } from '@/core/rule-engine';
 import type { GateDiagnostics } from '@/core/gate-intelligence/types';
@@ -5,7 +6,8 @@ import type { ObserverHub } from '@/core/observation';
 import type { PageType } from '@/core/page-context';
 import type { TaskScheduler } from '@/core/runtime';
 
-export type SiteId = 'zhihu' | 'xiaohongshu' | 'douyin' | 'bilibili' | 'weibo' | 'rednote';
+export type SiteId =
+  SocialSiteId | 'zhihu' | 'xiaohongshu' | 'douyin' | 'bilibili' | 'weibo' | 'rednote';
 
 export type FeatureId =
   'login-wall' | 'ads' | 'app-prompt' | 'copy' | 'video' | 'recommend' | 'live' | 'player';
@@ -77,6 +79,7 @@ export interface SiteSettings {
 
 export interface WumenSettings {
   schemaVersion: 2;
+  globallyEnabled?: boolean;
   sites: Partial<Record<SiteId, SiteSettings>>;
 }
 
@@ -86,9 +89,10 @@ export interface SiteDefinition {
   domains: readonly string[];
   matchPatterns: readonly string[];
   adapterVersion: string;
-  status: 'stable' | 'beta' | 'experimental';
+  status: 'stable' | 'beta' | 'experimental' | 'unavailable';
   capabilities: readonly FeatureId[];
   homepage: string;
+  semanticPrompts?: boolean;
   /** Selectors that prove the platform rendered real content (not a login-only page). */
   contentSelectors: readonly string[];
   /** Selectors used to tell whether a login wall is still visible. */

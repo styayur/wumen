@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Public feed</title>
+    <style>
+      body {
+        margin: 0;
+      }
+      #layout {
+        display: flex;
+        justify-content: center;
+      }
+      #row {
+        display: flex;
+      }
+      #space {
+        width: 76px;
+      }
+      #posts {
+        width: 640px;
+        max-width: 100vw;
+        min-height: 1600px;
+      }
+      #right {
+        position: sticky;
+        align-self: start;
+        top: 72px;
+        width: 337px;
+        margin: 72px 12px 0;
+      }
+      #pitch {
+        display: flex;
+        flex-direction: column;
+        padding: 32px;
+        background: #aaa;
+      }
+      footer {
+        height: 60px;
+      }
+      @media (max-width: 1076px) {
+        #right,
+        #space {
+          display: none;
+        }
+      }
+      @media (min-width: 1077px) {
+        #mobile {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <nav><a href="/search">Search</a><a href="/login" id="mobile">Log in</a></nav>
+    <div id="layout">
+      <div id="row">
+        <div id="space"></div>
+        <main id="posts">
+          <a href="/@test/post/abc" id="item">A public post</a>
+          <article>Sign up to our discussion<button>Sign up</button></article>
+        </main>
+        <div id="right">
+          <div id="pitch">
+            <span id="title">Log in or sign up for Threads</span
+            ><span>See what people are talking about and join the conversation.</span>
+            <div role="button" tabindex="0">
+              <svg width="12" height="12"><title>Instagram</title></svg>Continue with Instagram
+            </div>
+            <span><a id="account" href="/login">Log in with username instead</a></span>
+          </div>
+          <footer><a href="/terms">Terms</a></footer>
+          <div></div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

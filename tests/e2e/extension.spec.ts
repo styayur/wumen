@@ -10,6 +10,9 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
+const releaseVersion: string = JSON.parse(
+  readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
+).version;
 const EXTENSION_PATH = fileURLToPath(new URL('../../.output/chrome-mv3', import.meta.url));
 const FIXTURES = fileURLToPath(new URL('../fixtures', import.meta.url));
 const SCREENSHOTS = fileURLToPath(new URL('../../.cache/alpha2-screenshots', import.meta.url));
@@ -1235,6 +1238,21 @@ test('popup: minimal UI without footer, real status, and a nine-section info cen
   await expect(page.locator('.site-name')).toHaveText('知乎');
   await expect(page.locator('.status')).toHaveText('已启用');
   await expect(page.locator('button.switch')).toHaveAttribute('aria-checked', 'true');
+  const globalSwitch = page.getByRole('switch', { name: '全局启用' });
+  await expect(globalSwitch).toHaveAttribute('aria-checked', 'true');
+  await globalSwitch.focus();
+  await page.keyboard.press('Space');
+  await expect(page.locator('.status')).toHaveText('已暂停');
+  await expect(page.locator('button.switch')).toBeDisabled();
+  await expect(globalSwitch).toHaveAttribute('aria-checked', 'false');
+  await globalSwitch.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.status')).toHaveText('已启用');
+  await expect(page.locator('button.switch')).toBeEnabled();
+  await expect(page.getByRole('link', { name: '问题反馈' })).toHaveAttribute(
+    'href',
+    /github\.com\/styayur\/wumen\/issues$/i,
+  );
   await expect(page.locator('footer, .footer')).toHaveCount(0);
   await expect(page.getByText('本地运行 · 无浏览记录上传')).toHaveCount(0);
   await expect(page.locator('.info-button')).toBeVisible();
@@ -1278,13 +1296,9 @@ test('popup: minimal UI without footer, real status, and a nine-section info cen
     }
   });
   await expect(info.getByText('AGPL-3.0-only', { exact: true })).toBeVisible();
-  await expect(
-    info
-      .locator('.row-value')
-      .filter({ hasText: /^0\.5\.0-alpha\.3$/ })
-      .first(),
-  ).toBeVisible();
-  await expect(info).toContainText('v0.5.0-alpha.3');
+  await expect(info.getByText(releaseVersion, { exact: true })).toBeVisible();
+  await expect(info).toContainText('v' + releaseVersion);
+  await expect(info.getByText('支持等级', { exact: true })).toBeVisible();
   await expect(info).toContainText('v0.5.0-alpha.1');
   await expect(info).toContainText('v0.4.0-rc.2');
   await expect(info).toContainText('网站访问权限');
