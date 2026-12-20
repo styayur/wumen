@@ -1,8 +1,16 @@
-import { it, expect } from 'vitest';
-import { existsSync } from 'node:fs';
-import { invitationRules, validateInvitations } from '@/core/rule-spec/invitations';
+import { it, expect, vi } from 'vitest';
+import { existsSync, readFileSync } from 'node:fs';
+import {
+  localizedInvitations,
+  invitationRules,
+  validateInvitations,
+} from '@/core/rule-spec/invitations';
 import { FeatureBudget } from '@/core/rule-engine/budget';
-import { vi } from 'vitest';
+
+import { RuleEngine } from '@/core/rule-engine';
+import { requireSiteById } from '@/shared/sites';
+import { allFeatures } from '../helpers';
+
 import type { RuleDegradation } from '@/shared/types';
 
 it('accepts only reviewed capabilities with bounded local inputs', () => {
@@ -51,3 +59,56 @@ it('restores on sustained overrun, pauses until the next page and counts no reco
     spy.mockRestore();
   }
 });
+
+it.each(localizedInvitations)(
+  'requires a public article, separate $login link and exact localized invitation',
+  (entry) => {
+    const spy = vi
+      .spyOn(Element.prototype, 'getClientRects')
+      .mockReturnValue([new DOMRect(0, 0, 200, 50)] as unknown as DOMRectList);
+    const site = requireSiteById('linkedin');
+    const fixture = readFileSync('tests/fixtures/linkedin-company.html', 'utf8');
+    document.body.innerHTML =
+      '<style>.hidden{display:none}</style>' + fixture.split('<body>')[1]!.split('</body>')[0];
+    const header = document.querySelector('header a')!;
+    header.setAttribute('href', 'https://www.linkedin.com/login');
+    header.textContent = entry.login;
+    const node = document.querySelector('section[role=dialog]')!;
+    node.querySelector('h2')!.textContent = entry.posts;
+    node.querySelectorAll('button,a').forEach((el, i) => {
+      el.removeAttribute('aria-label');
+      el.textContent = entry.actions[i]!;
+    });
+    const overlay = node.parentElement!;
+    const engine = new RuleEngine({
+      document,
+      site,
+      url: site.homepage + 'posts/public',
+      features: allFeatures(),
+    });
+    try {
+      engine.apply();
+      expect(overlay.hasAttribute('data-wumen-hidden')).toBe(true);
+      const guard = document.createElement('iframe');
+      guard.title = 'reCAPTCHA';
+      document.body.append(guard);
+      engine.apply();
+      expect(overlay.hasAttribute('data-wumen-hidden')).toBe(false);
+      guard.remove();
+      engine.apply();
+      expect(overlay.hasAttribute('data-wumen-hidden')).toBe(true);
+      node.querySelector('h2')!.textContent = 'Authorize payment';
+      engine.apply();
+      expect(overlay.hasAttribute('data-wumen-hidden')).toBe(false);
+      expect(engine.getDegradations().some((d) => d.reason === 'structure-drift')).toBe(true);
+      node.querySelector('h2')!.textContent = entry.posts;
+      engine.apply();
+      expect(overlay.hasAttribute('data-wumen-hidden')).toBe(false);
+      expect(document.querySelector('main')!.getAttribute('aria-hidden')).toBe('true');
+    } finally {
+      engine.restore();
+      spy.mockRestore();
+      document.body.innerHTML = '';
+    }
+  },
+);

@@ -33,6 +33,59 @@ export const invitationRules = [
     onFailure: 'restore-and-pause',
     fixture: 'linkedin-company.html',
   },
+  {
+    id: 'linkedin-post-invitation',
+    version: 1,
+    origin: 'https://www.linkedin.com',
+    page: 'posts',
+    feature: 'login-wall',
+    surface: 'contextual-sign-in',
+    heading: 'Sign in to view more content',
+    actions: ['Dismiss', 'Sign in with Email', 'Join now'],
+    guard: 'public-post-with-separate-login',
+    operation: 'hide-portal',
+    verify: 'public-content-and-login',
+    budgetMs: 16,
+    onFailure: 'restore-and-pause',
+    fixture: 'linkedin-company.html',
+  },
+  {
+    id: 'linkedin-post-app',
+    version: 1,
+    origin: 'https://www.linkedin.com',
+    page: 'posts',
+    feature: 'app-prompt',
+    surface: 'app-upsell',
+    heading: 'Never miss a beat on the app',
+    actions: ['Open the app', 'Dismiss'],
+    guard: 'public-post-with-separate-login',
+    operation: 'hide-card',
+    verify: 'public-content-and-login',
+    budgetMs: 12,
+    onFailure: 'restore-and-pause',
+    fixture: 'linkedin-company.html',
+  },
+] as const;
+
+export const localizedInvitations = [
+  {
+    company: ['登录看看您认识', '的哪些人'],
+    posts: '登录查看更多内容',
+    login: '登录',
+    actions: ['关闭', '使用邮箱登录', '立即加入'],
+  },
+  {
+    company: ['登入', '後尋找相識的會員'],
+    posts: '登入以瀏覽較多內容',
+    login: '登入',
+    actions: ['關閉', '用 Email 登入', '立即加入'],
+  },
+  {
+    company: ['サインインして', 'の知り合いを見つけましょう'],
+    posts: 'サインインしてコンテンツをさらに表示',
+    login: 'サインイン',
+    actions: ['閉じる', 'メールでサインイン', '今すぐ登録'],
+  },
 ] as const;
 
 export type InvitationRule = (typeof invitationRules)[number];
@@ -89,12 +142,12 @@ export function validateInvitations(data: unknown): void {
     } = record;
     if (
       typeof id !== 'string' ||
-      !/^linkedin-company-[a-z-]+$/.test(id) ||
+      !/^linkedin-(company|post)-(invitation|app)$/.test(id) ||
       ids.has(id) ||
       !Number.isSafeInteger(version) ||
       version < 1 ||
       origin !== 'https://www.linkedin.com' ||
-      page !== 'company' ||
+      !['company', 'posts'].includes(page) ||
       !(
         (surface === 'app-upsell' && feature === 'app-prompt' && operation === 'hide-card') ||
         (surface === 'contextual-sign-in' &&
@@ -112,7 +165,10 @@ export function validateInvitations(data: unknown): void {
       !Array.from(actions).every(
         (a) => typeof a === 'string' && a.trim().length > 0 && a.length <= 48,
       ) ||
-      guard !== 'public-company-with-separate-login' ||
+      guard !==
+        (page === 'posts'
+          ? 'public-post-with-separate-login'
+          : 'public-company-with-separate-login') ||
       verify !== 'public-content-and-login' ||
       !Number.isSafeInteger(budgetMs) ||
       budgetMs < 1 ||

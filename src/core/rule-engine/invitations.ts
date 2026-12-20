@@ -1,4 +1,8 @@
-import { invitationRules, type InvitationRule } from '@/core/rule-spec/invitations';
+import {
+  localizedInvitations,
+  invitationRules,
+  type InvitationRule,
+} from '@/core/rule-spec/invitations';
 import type { FeatureFlags, FeatureId, RuleDegradation } from '@/shared/types';
 import { DomLedger } from './ledger';
 import { FeatureBudget, SafetyLimit } from './budget';
@@ -39,7 +43,11 @@ class Invitation {
 
   private detect(doc: Document, intent: boolean) {
     const spec = this.spec;
-    const matches = doc.querySelectorAll(selectors[spec.surface]);
+    const matches = doc.querySelectorAll(
+      spec.page === 'posts' && spec.operation === 'hide-card'
+        ? 'body > .cta-modal[role=dialog]'
+        : selectors[spec.surface],
+    );
     if (matches.length > 1) throw new SafetyLimit('structure-drift');
     const node = matches[0];
     if (!node) return null;
@@ -55,14 +63,30 @@ class Invitation {
       return null;
     const copy = (node.textContent ?? '').replace(/\s+/g, ' ').trim();
     const heading = modal ? label(node.querySelector('h2') ?? node) : copy;
-    if (!(modal ? heading.startsWith(spec.heading) : heading.includes(spec.heading))) {
+    const local = modal
+      ? localizedInvitations.find((entry) =>
+          spec.page === 'posts'
+            ? heading === entry.posts
+            : heading.startsWith(entry.company[0]) &&
+              heading.endsWith(entry.company[1]) &&
+              heading.length > entry.company.join('').length,
+        )
+      : undefined;
+    const expected = modal
+      ? spec.page === 'posts'
+        ? heading === spec.heading
+        : heading.startsWith(spec.heading)
+      : heading.includes(spec.heading);
+    if (!local && !expected) {
       if (this.active === target) throw new SafetyLimit('structure-drift');
       return null;
     }
     const controls = [...node.querySelectorAll('button,a[href],[role=button]')];
     if (
       controls.length > 14 ||
-      !spec.actions.every((action) => controls.some((c) => label(c) === action)) ||
+      !(local?.actions ?? spec.actions).every((action) =>
+        controls.some((c) => label(c) === action),
+      ) ||
       node.querySelector(
         'nav,article,main,video,audio,canvas,textarea,select,[contenteditable],[role=dialog],[data-sitekey],[autocomplete="one-time-code"]',
       )
@@ -81,7 +105,11 @@ class Invitation {
       node.querySelectorAll('form').length !== 1 ||
       [...node.querySelectorAll('input')].some((field) => !form.contains(field)) ||
       target.childElementCount !== 1 ||
-      RESTRICTED.test(heading) ||
+      RESTRICTED.test(
+        local && spec.page === 'company'
+          ? heading.slice(local.company[0].length, -local.company[1].length)
+          : heading,
+      ) ||
       /captcha|challenge|security check|verify your|verification code|consent required/i.test(copy)
     )
       return null;
@@ -94,7 +122,10 @@ class Invitation {
     }
     if (
       [...doc.querySelectorAll('[aria-modal=true],[role=dialog],dialog[open]')].some(
-        (other) => other !== node && !other.matches(selectors['app-upsell']) && visible(other),
+        (other) =>
+          other !== node &&
+          !other.matches(selectors['app-upsell'] + ',body > .cta-modal[role=dialog]') &&
+          visible(other),
       )
     )
       return null;
@@ -114,15 +145,18 @@ class Invitation {
         if (this.active !== target) this.restore();
         if (!target) return false;
         const content = doc.querySelector(
-          'main article,main .description__text,main [data-test-id="about-us"]',
+          this.spec.page === 'posts'
+            ? 'main article'
+            : 'main article,main .description__text,main [data-test-id="about-us"]',
         );
         const login = [
           ...doc.querySelectorAll<HTMLAnchorElement>('header a[href],nav a[href]'),
         ].find(
           (a) =>
             a.origin === this.spec.origin &&
-            a.pathname === '/login' &&
-            label(a) === 'Sign in' &&
+            ['/login', '/login/zh-cn', '/login/zh-tw', '/login/ja'].includes(a.pathname) &&
+            (label(a) === 'Sign in' ||
+              localizedInvitations.some((entry) => entry.login === label(a))) &&
             visible(a),
         );
         if (
@@ -217,6 +251,7 @@ export class CompanyInvitations {
         blocked ||
         location.origin !== spec.origin ||
         !location.pathname.startsWith('/' + spec.page + '/') ||
+        !/^\/(?:company|posts)\/[^/]+\/?$/.test(location.pathname) ||
         !features[spec.feature] ||
         !allows(spec.feature)
       )

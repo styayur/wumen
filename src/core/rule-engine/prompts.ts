@@ -45,7 +45,8 @@ function classify(
   site: SiteDefinition,
 ): Interference | null {
   if (
-    (site.id === 'linkedin' && node.closest('.modal--contextual-sign-in,.guest-upsells')) ||
+    (site.id === 'linkedin' &&
+      node.closest('.modal--contextual-sign-in,.guest-upsells,body > .cta-modal')) ||
     node.matches(PROTECTED) ||
     node.querySelector('form,input,select,[contenteditable]') ||
     node.querySelector(PROTECTED + ',' + SURFACE) ||

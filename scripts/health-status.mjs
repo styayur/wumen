@@ -80,7 +80,7 @@ export function assess({
 export function promptMatches(stats) {
   return stats
     .filter((r) =>
-      /-(?:company-(?:invitation|app)|signup-invitation|login-dialog|promotion-card|app-download|login(?:-|$)|app-prompt)/.test(
+      /-(?:(?:company|post)-(?:invitation|app)|signup-invitation|login-dialog|promotion-card|app-download|login(?:-|$)|app-prompt)/.test(
         r.ruleId,
       ),
     )
