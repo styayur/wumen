@@ -1,7 +1,7 @@
 import { promotionGate } from '../scripts/promotion-probe.mjs';
 import { acceptanceIssues, tierReview, review } from '../scripts/release-readiness.mjs';
 import { eligible, regression } from '../scripts/repair-plan.mjs';
-import { targets, publicLinks } from '../scripts/public-targets.mjs';
+import { targets, publicLinks, protectedRoute } from '../scripts/public-targets.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, unlinkSync, rmdirSync } from 'node:fs';
@@ -314,4 +314,23 @@ test('rollback, media, login entry and drift are checked separately', () => {
     acceptanceIssues({ ...build, measuredAt: new Date(now).toISOString() }, build, now).length >=
       13,
   );
+});
+
+test('stop on account or verification routes even with public previews', () => {
+  for (const pathname of [
+    '/newlogin',
+    '/newlogin/',
+    '/accounts/login/',
+    '/auth/challenge/x',
+    '/SIGNUP',
+    '/checkpoint',
+  ])
+    assert.ok(protectedRoute(pathname));
+  for (const pathname of [
+    '/company/nasa',
+    '/post/newlogin-news',
+    '/videos/123',
+    '/posts/login-help',
+  ])
+    assert.ok(!protectedRoute(pathname));
 });

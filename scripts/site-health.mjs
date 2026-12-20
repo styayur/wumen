@@ -5,7 +5,7 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { assess, promptMatches, metaLocale, healthFiles } from './health-status.mjs';
 
-import { publicLinks, targets } from './public-targets.mjs';
+import { publicLinks, targets, protectedRoute } from './public-targets.mjs';
 const extension = path.resolve(process.env.EXTENSION || '.output/chrome-mv3');
 const out = path.resolve(process.env.HEALTH_OUT || '.cache/health');
 const files = healthFiles(out, process.env.HEALTH_HISTORY || out);
@@ -48,6 +48,7 @@ const save = () => {
 };
 
 async function inspect(page, selector) {
+  if (protectedRoute(new URL(page.url()).pathname)) return { blocked: true, protectedRoute: true };
   return page.evaluate((selector) => {
     const visible = (e) =>
       e.getClientRects().length > 0 &&
@@ -66,7 +67,7 @@ async function inspect(page, selector) {
       /安全限制|安全验证|验证码中间页|访问异常|异常访问|access denied|blocked by network security|just a moment|security verification|attention required|verify you are human|ip at risk/i.test(
         document.title + ' ' + document.body.innerText.slice(0, 450),
       ) ||
-      /\/(?:captcha|login|signin|website-login|challenge|checkpoint)(?:\/|$)/i.test(
+      /\/(?:captcha|login|newlogin|signup|signin|website-login|challenge|checkpoint)(?:\/|$)/i.test(
         location.pathname,
       );
     const overlays = all(
@@ -195,7 +196,12 @@ async function sample(site, [host, selector, link]) {
     }
     if (!row.http) row.incomplete = true;
     if (row.http >= 400 || new URL(page.url()).origin !== url.origin || row.before.blocked) {
-      row.blocked = row.http >= 400 ? 'http-' + row.http : 'redirect-or-check';
+      row.blocked =
+        row.http >= 400
+          ? 'http-' + row.http
+          : row.before.protectedRoute
+            ? 'protected-login-route'
+            : 'redirect-or-check';
       return row;
     }
     // A second session deliberately isolates the persistent, nonblocking card.

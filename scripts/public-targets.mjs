@@ -40,3 +40,10 @@ export const targets = {
   youtube: ['www.youtube.com/', 'ytd-rich-item-renderer a[href*="/watch"]'],
   medium: ['medium.com/', 'article p'],
 };
+
+// Do not interact with sign-in routes, even when they contain a preview feed.
+export function protectedRoute(pathname) {
+  return /\/(?:captcha|login|newlogin|signup|signin|website-login|challenge|checkpoint)(?:\/|$)/i.test(
+    pathname,
+  );
+}
