@@ -66,6 +66,19 @@ test('network and verification failures take precedence over extension symptoms'
   }
   assert.equal(assess({ ...sample, after: { blocked: true } })[0], 'BLOCKED');
 });
+test('losing the native Bilibili header entry is a regression even without a dialog', () => {
+  for (const lost of ['after', 'resumed']) {
+    const row = {
+      ...sample,
+      site: 'bilibili',
+      before: { ...sample.before, promo: 0, headerLogin: true },
+      after: { ...sample.after, headerLogin: true },
+      resumed: { ...sample.resumed, headerLogin: true },
+    };
+    row[lost].headerLogin = false;
+    assert.deepEqual(assess(row), ['DEGRADED', 'login-entry-lost']);
+  }
+});
 test('an untested clean page, missing runtime, lost content or missing interaction cannot pass', () => {
   for (const patch of [
     { before: { content: 1 } },

@@ -33,8 +33,7 @@ const zh = {
     applied: '已应用',
     user: '保留手动选择',
   },
-  currentRelease:
-    'v0.8.0-dev.1 增加全局开关与实验性站点适配。v0.5.0-alpha.3 换片后重新确认播放器偏好，恢复被 Gate 阻止的原生状态，并合并同批子树扫描。',
+  currentRelease: 'v0.8.0-dev.2 修复了 Bilibili 顶部登录入口被隐藏的问题。主动登录时保留原生面板。',
   statusPaused: '已暂停',
   statusNeedsPermission: '缺少浏览器访问权限',
   statusRestricted: '已启用 · 网站仍要求登录或受限',
@@ -164,7 +163,7 @@ const en: Dictionary = {
     user: 'User choice',
   },
   currentRelease:
-    'v0.8.0-dev.1 adds global pause and experimental sites. v0.5.0-alpha.3 re-verifies player preferences after video switches, restores native state when the gate blocks, and shares subtree scans per batch.',
+    'v0.8.0-dev.2 keeps the Bilibili header sign-in entry visible and preserves the panel when you open it.',
   statusPaused: 'Paused',
   statusNeedsPermission: 'Browser site access is missing',
   statusRestricted: 'Enabled · the site still requires login or is restricted',

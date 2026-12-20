@@ -134,6 +134,9 @@ async function inspect(page, selector) {
       ),
       dialogs: overlays.length,
       marked: document.querySelectorAll('[data-wumen-hidden]').length,
+      // Bilibili's native login is a div with nested controls and an attached hover card.
+      headerLogin:
+        location.hostname === 'www.bilibili.com' && all('.header-avatar-unlogin-wrap').length > 0,
       loginEntries: all('a[href],button,[role=button]').filter(
         (e) =>
           !e.closest('[role=dialog],[aria-modal=true],form') &&

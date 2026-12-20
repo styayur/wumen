@@ -54,7 +54,11 @@ export function assess({
   if (!after.content) return ['UNVERIFIED', 'content-changed'];
   if (staticStatus === 'DEGRADED') return [staticStatus, staticReason];
   if (runtime.limits?.length) return ['DEGRADED', 'classifier-paused'];
-  if (before.loginEntries > 0 && after.loginEntries === 0) return ['DEGRADED', 'login-entry-lost'];
+  if (
+    (before.loginEntries > 0 && after.loginEntries === 0) ||
+    (before.headerLogin && (!after.headerLogin || (resumed && !resumed.headerLogin)))
+  )
+    return ['DEGRADED', 'login-entry-lost'];
   if (before.playing > 0 && after.playing === 0) return ['UNVERIFIED', 'media-interrupted'];
   if (!before.promo && !before.static?.count) return ['UNVERIFIED', 'no-prompt-observed'];
   if (after.promo && after.focusedForm) return ['UNVERIFIED', 'focused-form-protected'];

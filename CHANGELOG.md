@@ -2,7 +2,10 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 的结构，版本号遵循 SemVer。
 
-## [Unreleased] 0.8.0-dev.1 · Autonomy
+## [Unreleased] 0.8.0-dev.2 · Autonomy
+
+- 修复 Bilibili 顶部登录入口被当作推广隐藏的问题。独立检测该入口在启用和恢复后是否保留。此前三个开发构建的实站探针未识别这个非标准控件。
+- Preserve the native Bilibili sign-in control. Public probes now check the header separately, including on pages without dialogs.
 
 - 计划维护保留按功能划分的异常和结构变化。修复限于从历史恢复一条允许的 Threads 文案。支持暂停、独立复现和重复草稿检查。
 - 轻量分类器仅在本地模拟数据离线评估。浏览器继续使用确定性证据和原有权限。

@@ -1085,6 +1085,29 @@ test('bilibili home: live cards filtered, ads filtered independently, layout kee
   await page.close();
 });
 
+test('bilibili home keeps native search and the header login that opens a panel', async () => {
+  const page = await context.newPage();
+  await page.goto(BILIBILI_FEED_URL);
+  await expect(page.locator('#ad-card')).toHaveAttribute('data-wumen-hidden');
+  const search = page.getByRole('searchbox');
+  await search.fill('动画');
+  await expect(search).toHaveValue('动画');
+  const entry = page.locator('.header-avatar-unlogin-wrap span');
+  await entry.evaluate((el) =>
+    el.addEventListener('click', () => {
+      const panel = document.createElement('div');
+      panel.className = 'bili-mini-login';
+      panel.textContent = '扫码登录';
+      document.body.append(panel);
+    }),
+  );
+  await entry.click();
+  await expect(page.locator('.bili-mini-login')).toBeVisible();
+  await expect(page.locator('#live-card')).toHaveAttribute('data-wumen-live-hidden', 'live');
+  await expect(entry).toBeVisible();
+  await page.close();
+});
+
 test('douyin keeps the player and description while hiding login, promo and sidebar ad', async () => {
   const page = await context.newPage();
   await page.goto(DOUYIN_URL);

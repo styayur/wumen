@@ -39,7 +39,7 @@ export const SOCIAL_SITES = Object.entries(SOCIAL_PROFILES).map<SiteDefinition>(
     name,
     domains: [host],
     matchPatterns: ['https://' + host + '/*'],
-    adapterVersion: '0.8.0-dev.1',
+    adapterVersion: '0.8.0-dev.2',
     status: 'experimental',
     capabilities: ['login-wall', 'app-prompt'],
     homepage: 'https://' + host + '/',
