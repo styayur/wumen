@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, copyFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { buildEvidence } from './build-evidence.mjs';
+import { verifyMain } from './release-provenance.mjs';
 import { readiness } from './release-readiness.mjs';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
@@ -27,8 +28,15 @@ for (const opts of [[], ['--firefox']])
     stdio: 'inherit',
     env: { ...process.env, WUMEN_AUDIT_DIR: '' },
   });
-if (!version.includes('-') && readiness(undefined, chrome).releaseGate !== 'PASS')
-  throw new Error('Release gate is blocked');
+if (!version.includes('-')) {
+  const root = process.env.HEALTH_OUT || '.cache/health';
+  if (readiness(root, chrome).releaseGate !== 'PASS') throw new Error('Release gate is blocked');
+  verifyMain(
+    JSON.parse(readFileSync(path.join(root, 'acceptance.json'), 'utf8')),
+    git('rev-parse', 'HEAD'),
+    b.buildSha256,
+  );
+}
 mkdirSync(base, { recursive: true });
 mkdirSync(out);
 const files = [];

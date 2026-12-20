@@ -39,7 +39,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
-      - run: node --test tests/health-status.test.mjs tests/soak-summary.test.mjs
+      - run: node --test tests/health-status.test.mjs tests/soak-summary.test.mjs tests/release-provenance.test.mjs
 
   build:
     runs-on: ubuntu-latest
@@ -55,7 +55,6 @@ jobs:
       - name: Verify production manifest scope
         run: pnpm audit:manifest
       - run: pnpm build:firefox
-      - run: node --test tests/health-status.test.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: chrome-mv3
