@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { verifyMain } from '../scripts/release-provenance.mjs';
+import { verifyMain, verifyAssets } from '../scripts/release-provenance.mjs';
 
 const commit = '1'.repeat(40),
   firefoxSha256 = 'a'.repeat(64),
@@ -72,4 +72,29 @@ test('binds the approved PR and both successful push workflows to the release co
     { ci: evidence.ci + '?test' },
   ])
     assert.throws(() => check(responses, { ...evidence, ...change }));
+});
+
+test('published assets require GitHub byte digests and stable Latest status', () => {
+  const digests = { SHA256SUMS: firefoxSha256 };
+  const release = {
+    id: 22,
+    tag_name: 'v0.6.0',
+    draft: false,
+    prerelease: false,
+    assets: [{ name: 'SHA256SUMS', state: 'uploaded', digest: 'sha256:' + firefoxSha256 }],
+  };
+  const get =
+    (overrides = {}, latestId = 22) =>
+    (path) =>
+      path === 'releases/latest' ? { id: latestId } : { ...release, ...overrides };
+  assert.equal(verifyAssets('0.6.0', digests, get()), 22);
+  for (const change of [
+    { draft: true },
+    { prerelease: true },
+    { assets: [] },
+    { assets: [...release.assets, ...release.assets] },
+  ])
+    assert.throws(() => verifyAssets('0.6.0', digests, get(change)));
+  assert.throws(() => verifyAssets('0.6.0', digests, get({}, 21)));
+  assert.throws(() => verifyAssets('0.6.0', { SHA256SUMS: 'b'.repeat(64) }, get()));
 });

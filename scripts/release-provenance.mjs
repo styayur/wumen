@@ -75,3 +75,28 @@ export function verifyMain(acceptance, head, firefoxSha256, get = github) {
       throw new Error('Missing successful main push for ' + workflow);
   }
 }
+
+export function verifyAssets(version, digests, get = github) {
+  if (!/^\d+\.\d+\.\d+(?:-[a-z]+\.\d+)?$/.test(version)) throw new Error('Invalid version');
+  const tag = 'v' + version;
+  const stable = !version.includes('-');
+  const release = get('releases/tags/' + tag);
+  if (
+    release.draft ||
+    release.tag_name !== tag ||
+    release.prerelease !== !stable ||
+    (stable && get('releases/latest').id !== release.id)
+  )
+    throw new Error('Wrong published release or Latest status');
+  for (const [name, digest] of Object.entries(digests)) {
+    const assets = release.assets.filter((a) => a.name === name);
+    if (
+      assets.length !== 1 ||
+      assets[0].state !== 'uploaded' ||
+      !/^[0-9a-f]{64}$/.test(digest) ||
+      assets[0].digest !== 'sha256:' + digest
+    )
+      throw new Error('Unverified GitHub digest for ' + name);
+  }
+  return release.id;
+}

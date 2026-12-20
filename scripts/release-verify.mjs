@@ -20,6 +20,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildEvidence } from './build-evidence.mjs';
+import { verifyAssets } from './release-provenance.mjs';
 import { readiness } from './release-readiness.mjs';
 import { chromium } from '@playwright/test';
 
@@ -809,10 +810,18 @@ async function main() {
     }
   }
 
+  // Never install an archive after a failed checksum, even in a disposable profile.
+  verifySums();
+  if (CHECKS.some((c) => !c.passed)) throw new Error('Release checksum mismatch');
+  const digest = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
+  if (digest(V020_ZIP) !== '83f20a3157c85da2907dad5d82aad7ddad927862b4ccb1b11eec2707bf9614f1')
+    throw new Error('Unexpected v0.2.0-rc.1 migration input');
+  const digests = Object.fromEntries(
+    [...archives, SUMS_FILE].map((f) => [path.basename(f), digest(f)]),
+  );
+  const releaseId = versionArg && !candidate ? verifyAssets(version, digests) : null;
   rmSync(WORK_DIR, { recursive: true, force: true });
   mkdirSync(WORK_DIR, { recursive: true });
-
-  verifySums();
   const builds = {};
   if (multiplatform) {
     for (const zip of bundles) {
@@ -843,6 +852,13 @@ async function main() {
       'edge-chrome-parity',
     );
   }
+  if (CHECKS.some((c) => !c.passed)) throw new Error('Archive version or parity check failed');
+  if (modern && !version.includes('-')) {
+    const root = process.env.HEALTH_OUT || '.cache/health';
+    const approval = JSON.parse(readFileSync(path.join(root, 'acceptance.json'), 'utf8'));
+    if (approval.firefoxSha256 !== builds.firefox.buildSha256)
+      throw new Error('Unreviewed Firefox build');
+  }
   const fresh = await scenarioFreshInstall();
   const migrated = await scenarioMigrateFromV020();
 
@@ -851,6 +867,8 @@ async function main() {
     generatedAt: new Date().toISOString(),
     release: `v${version}`,
     assetOrigin,
+    releaseId,
+    digests,
     builds,
     sources: {
       extensionZip: path.relative(root, RELEASE_ZIP),
