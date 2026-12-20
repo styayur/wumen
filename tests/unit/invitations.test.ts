@@ -19,6 +19,10 @@ it('accepts only reviewed capabilities with bounded local inputs', () => {
     expect(existsSync('tests/fixtures/' + spec.fixture)).toBe(true);
   for (const patch of [
     { eval: 'execute' },
+    { id: 'linkedin-post-invitation' },
+    { id: 'linkedin-company-app' },
+    { actions: ['Dismiss', 'Join now'] },
+    { actions: ['Dismiss', 'Open the app'] },
     { origin: 'https://example.org' },
     { actions: ['Skip'] },
     { operation: 'click' },
@@ -31,6 +35,19 @@ it('accepts only reviewed capabilities with bounded local inputs', () => {
     expect(() => validateInvitations([{ ...invitationRules[0], ...patch }])).toThrow();
   }
   expect(() => validateInvitations([invitationRules[1], invitationRules[1]])).toThrow();
+});
+
+it('rejects executable or sparse list entries without reading them', () => {
+  const get = vi.fn(() => 'Dismiss');
+  const actions = Object.defineProperty([...invitationRules[0].actions], 0, {
+    get,
+    enumerable: true,
+  });
+  const rules = Object.defineProperty([...invitationRules], 0, { get, enumerable: true });
+  expect(() => validateInvitations(rules)).toThrow();
+  expect(() => validateInvitations([{ ...invitationRules[0], actions }])).toThrow();
+  expect(() => validateInvitations(new Array(4))).toThrow();
+  expect(get).not.toHaveBeenCalled();
 });
 
 it('restores on sustained overrun, pauses until the next page and counts no recovery as a hit', () => {

@@ -90,10 +90,27 @@ export const localizedInvitations = [
 
 export type InvitationRule = (typeof invitationRules)[number];
 
+// Reject sparse arrays and accessors before iterating declarative JSON.
+function plainList(value: unknown, max: number): value is unknown[] {
+  if (
+    !Array.isArray(value) ||
+    Object.getPrototypeOf(value) !== Array.prototype ||
+    !value.length ||
+    value.length > max ||
+    Reflect.ownKeys(value).length !== value.length + 1
+  )
+    return false;
+  for (let i = 0; i < value.length; i++) {
+    const field = Object.getOwnPropertyDescriptor(value, i);
+    if (!field?.enumerable || !Object.hasOwn(field, 'value')) return false;
+  }
+  return true;
+}
+
 // Validate JSON at the build/test boundary. The runtime consumes only this
 // local typed registry. Capability pairs cannot be recombined by a rule.
 export function validateInvitations(data: unknown): void {
-  if (!Array.isArray(data) || !data.length) throw new TypeError('Empty invitation registry');
+  if (!plainList(data, 4)) throw new TypeError('Invalid invitation registry');
   const ids = new Set<string>();
   const fields = [
     'id',
@@ -139,15 +156,23 @@ export function validateInvitations(data: unknown): void {
       budgetMs,
       onFailure,
       fixture,
-    } = record;
+    } = record as Record<string, unknown>;
+    const required =
+      surface === 'app-upsell'
+        ? ['Open the app', 'Dismiss']
+        : ['Dismiss', 'Sign in with Email', 'Join now'];
     if (
       typeof id !== 'string' ||
-      !/^linkedin-(company|post)-(invitation|app)$/.test(id) ||
+      id !==
+        'linkedin-' +
+          (page === 'company' ? 'company' : 'post') +
+          (surface === 'app-upsell' ? '-app' : '-invitation') ||
       ids.has(id) ||
+      typeof version !== 'number' ||
       !Number.isSafeInteger(version) ||
       version < 1 ||
       origin !== 'https://www.linkedin.com' ||
-      !['company', 'posts'].includes(page) ||
+      (page !== 'company' && page !== 'posts') ||
       !(
         (surface === 'app-upsell' && feature === 'app-prompt' && operation === 'hide-card') ||
         (surface === 'contextual-sign-in' &&
@@ -157,19 +182,14 @@ export function validateInvitations(data: unknown): void {
       typeof heading !== 'string' ||
       heading.trim().length < 15 ||
       heading.length > 120 ||
-      !Array.isArray(actions) ||
-      actions.length < 2 ||
-      actions.length > 6 ||
-      !actions.includes('Dismiss') ||
-      new Set(actions).size !== actions.length ||
-      !Array.from(actions).every(
-        (a) => typeof a === 'string' && a.trim().length > 0 && a.length <= 48,
-      ) ||
+      !plainList(actions, required.length) ||
+      !required.every((action) => actions.includes(action)) ||
       guard !==
         (page === 'posts'
           ? 'public-post-with-separate-login'
           : 'public-company-with-separate-login') ||
       verify !== 'public-content-and-login' ||
+      typeof budgetMs !== 'number' ||
       !Number.isSafeInteger(budgetMs) ||
       budgetMs < 1 ||
       budgetMs > 20 ||
