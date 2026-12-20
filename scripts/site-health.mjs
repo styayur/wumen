@@ -168,9 +168,9 @@ async function sample(site, [host, selector, link]) {
       ...(await inspect(page, selector)),
       static: await page.evaluate(inspectPromotions, site),
     });
-    const capture = async (phase) => {
+    const capture = async (phase, targetPage = page) => {
       if (screenshots)
-        await page
+        await targetPage
           .screenshot({ timeout: 5500, path: path.join(out, site + '-' + phase + '.png') })
           .catch(() => {});
     };
@@ -324,7 +324,13 @@ async function sample(site, [host, selector, link]) {
       link,
       /^\/(?:@?[\w.]+\/)?(?:post|p|reel|r\/[\w]+\/comments)\/[\w-]+/,
     ];
-    if (publicLink && row.before.content && !row.after.focusedForm) {
+    if (
+      publicLink &&
+      row.before.content &&
+      !row.after.focusedForm &&
+      !row.resumed?.focusedForm &&
+      !row.resumed?.promo
+    ) {
       const a = page.locator(publicLink + ':visible').first();
       const href = await a.getAttribute('href', { timeout: 2000 }).catch(() => null);
       if (href) {
@@ -336,15 +342,27 @@ async function sample(site, [host, selector, link]) {
           !next.username &&
           !next.password
         ) {
+          // Public video links may open a new tab. Never inspect an external destination.
+          let popup;
+          page.once('popup', (p) => {
+            popup = p;
+          });
           const clicked = await a.click({ timeout: 4500 }).then(
             () => true,
             () => false,
           );
           if (!clicked) return row;
           await page.waitForTimeout(4200);
-          const dest = new URL(page.url());
+          const detailPage = popup ?? page;
+          if (detailPage.isClosed()) return row;
+          const dest = new URL(detailPage.url());
+          row.openedTab = !!popup;
+          if (dest.origin !== next.origin || dest.username || dest.password) {
+            row.blocked = 'detail-redirect';
+            return row;
+          }
           row.detail = await inspect(
-            page,
+            detailPage,
             site === 'instagram'
               ? 'article img,article video,main video,[role="dialog"] video'
               : site === 'linkedin'
@@ -353,7 +371,7 @@ async function sample(site, [host, selector, link]) {
                   ? 'main video,#bilibili-player video'
                   : selector,
           );
-          row.detail.static = await page.evaluate(inspectPromotions, site);
+          row.detail.static = await detailPage.evaluate(inspectPromotions, site);
           row.navigated =
             dest.origin === next.origin &&
             dest.pathname === next.pathname &&
@@ -364,7 +382,7 @@ async function sample(site, [host, selector, link]) {
           if (
             row.detail.blocked ||
             (!row.navigated &&
-              (await page
+              (await detailPage
                 .locator('[role=dialog]:visible')
                 .filter({
                   hasText:
@@ -373,7 +391,7 @@ async function sample(site, [host, selector, link]) {
                 .count()))
           )
             row.blocked = 'detail-access-check';
-          if (row.navigated) await capture('detail');
+          if (row.navigated) await capture('detail', detailPage);
         }
       }
     }
