@@ -1,0 +1,79 @@
+[
+  {
+    "locale": "en-US",
+    "phrase": "Join the conversation",
+    "action": "Sign up",
+    "extra": "link",
+    "positive": false
+  },
+  {
+    "locale": "ja-JP",
+    "phrase": "新規登録してもっと見る",
+    "action": "新規登録",
+    "extra": "video",
+    "positive": false
+  },
+  {
+    "locale": "zh-TW",
+    "phrase": "註冊以確保不錯過",
+    "action": "註冊",
+    "extra": "form",
+    "positive": false
+  },
+  {
+    "locale": "zh-CN",
+    "phrase": "登录或注册",
+    "action": "注册",
+    "extra": "captcha",
+    "positive": false
+  },
+  {
+    "locale": "en-US",
+    "phrase": "Sign up to see more",
+    "action": "Sign up",
+    "extra": "navigation",
+    "positive": false
+  },
+  {
+    "locale": "en-US",
+    "phrase": "Sign up to see more",
+    "action": "Sign up",
+    "extra": "article",
+    "positive": false
+  },
+  {
+    "locale": "zh-CN",
+    "phrase": "登录或注册",
+    "action": "注册",
+    "extra": "gate",
+    "positive": false
+  },
+  {
+    "locale": "en-US",
+    "phrase": "Join the conversation",
+    "action": "Join now",
+    "extra": "none",
+    "positive": true
+  },
+  {
+    "locale": "zh-CN",
+    "phrase": "使用移动应用",
+    "action": "下载应用",
+    "extra": "none",
+    "positive": true
+  },
+  {
+    "locale": "zh-TW",
+    "phrase": "使用行動應用",
+    "action": "下載應用",
+    "extra": "none",
+    "positive": true
+  },
+  {
+    "locale": "ja-JP",
+    "phrase": "アプリで続き",
+    "action": "アプリで開く",
+    "extra": "none",
+    "positive": true
+  }
+]

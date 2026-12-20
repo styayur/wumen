@@ -41,6 +41,18 @@ async function start(id: SocialSiteId, html: string, route = '') {
   await adapter.initialize();
 }
 describe('public surfaces only', () => {
+  it.each(['Share', '分享', '共有'])(
+    'leaves a user-opened %s control and subsequent dialog alone',
+    async (label) => {
+      await start('threads', publicContent.threads + '<button id="share"></button>');
+      const trigger = document.getElementById('share')!;
+      trigger.textContent = label;
+      trigger.click();
+      document.body.insertAdjacentHTML('beforeend', modal());
+      adapter.applyRules();
+      expect(document.querySelector('[data-wumen-hidden]')).toBeNull();
+    },
+  );
   it.each(['auto', 'keyboard', 'pointer'])(
     'distinguishes %s focus in a welcome dialog',
     async (mode) => {

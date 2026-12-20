@@ -1,0 +1,25 @@
+// Runtime parameters for the existing reviewed desktop layout.
+export const rail = {
+  schema: 1,
+  vetoes: ['private-route', 'challenge', 'access-limit', 'manual', 'form', 'navigation', 'media'],
+  rollback: 'restore-and-pause',
+  verify: 'public-content-and-login',
+  minWidth: 1000,
+  controlCount: 2,
+  id: 'threads-desktop-rail',
+  revision: 1,
+  site: 'threads',
+  context: 'public-desktop',
+  discover: 'sticky-rail',
+  require: [
+    'public-post',
+    'separate-login',
+    'localized-pitch',
+    'instagram-action',
+    'isolated-column',
+  ],
+  operation: 'collapse-optional-rail',
+  budgetMs: 16,
+  fixture: 'threads-sidebar.html',
+  source: 'public-threads-2026-12-20',
+} as const;

@@ -2,7 +2,13 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 的结构，版本号遵循 SemVer。
 
-## [Unreleased] 0.6.0-dev.4 · Resilience
+## [Unreleased] 0.7.0-dev.1 · Adaptation
+
+- 用页面级意图区分登录、主动窗口、分享、导航和未知交互，后台标签页合并非首次变更。保留正常的原生交互。
+- 构建期校验 LinkedIn 邀请和 Threads 侧栏能力。几何、语义指纹及模糊匹配只在离线实验运行。
+- A fixed holdout and seeded browser mutations exercise restoration and protected controls. No new permissions. See [the experiment](docs/ADAPTATION.md).
+
+## 0.6.0-dev.4 · Resilience preview
 
 - 公开推广、社交弹窗和邀请共用事务验证。治理导致焦点错位、正文丢失或播放中断时撤销该功能。保留用户打开的登录窗口。
 - Replay 以有限语义和量化几何重建公开结构。新增跨构建对照与分项覆盖报告。未新增权限。

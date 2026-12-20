@@ -1,4 +1,5 @@
 import { boundedAdd, SafetyLimit } from './budget';
+import { rail as railRule } from '../rule-spec/rail';
 import { commitSurface, type Change } from './transaction';
 import type { MutationBatch } from '@/core/observation';
 import type { FeatureFlags, FeatureId, SiteDefinition } from '@/shared/types';
@@ -103,14 +104,14 @@ function threadsParts(
     !row ||
     !row.contains(content) ||
     rail.contains(content) ||
-    controls.length !== 2 ||
+    controls.length !== railRule.controlCount ||
     ![...card.children].some((child) => THREADS_TITLE.test(clean(child.textContent))) ||
     ![...card.children].every(
       (child) =>
         child.contains(link) || child.contains(cta) || !child.querySelector('img,svg,' + CONTROL),
     ) ||
     !['flex', 'inline-flex'].includes(win.getComputedStyle(row).display) ||
-    win.innerWidth < 1000 ||
+    win.innerWidth < railRule.minWidth ||
     win.getComputedStyle(rail).position !== 'sticky'
   )
     return null;
