@@ -9,6 +9,16 @@ const site = requireSiteById('bilibili');
 const SOURCE = 'wumen:observed:2026-12';
 const EASYLIST = 'easylistchina@2cbb483';
 const BILIBILI_EVOLVED = 'bilibili-evolved@5015359';
+// Header hover cards share the modal class on the public home page.
+// They must never acquire scroll ownership or conceal a native entry.
+const HEADER_SAFE = [
+  'header *',
+  'nav *',
+  '[role="navigation"] *',
+  '.bili-header *',
+  '.header-avatar-unlogin-wrap',
+  '.header-avatar-unlogin-wrap *',
+];
 const PLAYER_SAFE = [
   '#bilibili-player',
   '.bpx-player-container',
@@ -31,9 +41,9 @@ export const BILIBILI_RULES: readonly Rule[] = Object.freeze([
     confidence: 'high',
     priority: 100,
     enabledByDefault: true,
-    guard: { maxMatches: 6, protect: PLAYER_SAFE },
+    guard: { maxMatches: 6, protect: [...PLAYER_SAFE, ...HEADER_SAFE] },
     source: SOURCE,
-    version: '0.4.0',
+    version: '0.8.0-dev.4',
     unlockScroll: true,
     sideEffects: '播放器、弹幕与评论区不会被隐藏；用户主动登录时暂时让行。',
   },
@@ -68,20 +78,11 @@ export const BILIBILI_RULES: readonly Rule[] = Object.freeze([
       requireAny: [
         '.header-avatar-unlogin-wrap:not([hidden],[aria-hidden="true"],[data-wumen-hidden])',
       ],
-      protect: [
-        ...PLAYER_SAFE,
-        '.header-avatar-unlogin-wrap',
-        '.header-avatar-unlogin-wrap *',
-        'header *',
-        'nav *',
-        '[role="navigation"] *',
-        'input',
-        'iframe',
-      ],
+      protect: [...PLAYER_SAFE, ...HEADER_SAFE, 'input', 'iframe'],
       requireLoginSignal: true,
     },
     source: SOURCE,
-    version: '0.8.0-dev.2',
+    version: '0.8.0-dev.4',
     sideEffects: '缺少独立的顶部登录入口或用户主动登录时，保留引导卡。',
   },
   {

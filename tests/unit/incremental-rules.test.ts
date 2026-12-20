@@ -173,6 +173,21 @@ describe('incremental RuleSpec execution', () => {
     expect(guide.hasAttribute(hidden)).toBe(false);
   });
 
+  it('never changes document scrolling for a header hover card, including after class reuse', () => {
+    const engine = run(
+      'bilibili',
+      '<div class="bili-header"><div class="login-panel-popover">登录后你可以查看更多</div></div>',
+      true,
+    );
+    const popover = document.querySelector('.login-panel-popover')!;
+    expect(popover.hasAttribute(hidden)).toBe(false);
+    expect(document.querySelector('[data-wumen-scroll]')).toBeNull();
+    popover.className = 'login-panel';
+    engine.apply(attributes(popover));
+    expect(popover.hasAttribute(hidden)).toBe(false);
+    expect(document.querySelector('[data-wumen-scroll]')).toBeNull();
+  });
+
   it('keeps the real auth panel intact once the user opens login', () => {
     const engine = run(
       'bilibili',

@@ -2,7 +2,10 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 的结构，版本号遵循 SemVer。
 
-## [Unreleased] 0.8.0-dev.3 · Autonomy
+## [Unreleased] 0.8.0-dev.4 · Autonomy
+
+- Bilibili 原生页头悬浮提示不再触发页面滚动解锁。加入页面滚动与复用节点回归检查。
+- Keep native scrolling on Bilibili when the header contains a login hover card. Pin text asset line endings across Windows and Linux builds.
 
 - 修复 Threads 侧栏文案变化时通用推广规则可能隐藏整个账号选择区的问题。未识别的链接或多个登录操作保留原样。
 - Keep the native Threads account chooser when the title or layout changes. A generic invitation rule cannot claim the full rail on a partial match.

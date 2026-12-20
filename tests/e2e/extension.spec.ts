@@ -1090,6 +1090,16 @@ test('bilibili home keeps native search and the header login that opens a panel'
   await page.goto(BILIBILI_FEED_URL);
   await expect(page.locator('#ad-card')).toHaveAttribute('data-wumen-hidden');
   const search = page.getByRole('searchbox');
+  await expect(page.locator('.login-panel-popover')).not.toHaveAttribute('data-wumen-hidden');
+  await expect(page.locator('[data-wumen-scroll]')).toHaveCount(0);
+  await page.evaluate(() => {
+    document.body.style.minHeight = '240vh';
+  });
+  await page.mouse.move(420, 360);
+  await page.mouse.wheel(0, 500);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+  await page.mouse.wheel(0, -500);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await search.fill('动画');
   await expect(search).toHaveValue('动画');
   const entry = page.locator('.header-avatar-unlogin-wrap span');
