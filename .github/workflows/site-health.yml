@@ -9,6 +9,7 @@ on:
       - scripts/site-health.mjs
       - scripts/health-status.mjs
       - src/shared/social-sites.ts
+      - src/core/adapter-manager/index.ts
       - src/core/rule-engine/prompts.ts
 
 permissions:

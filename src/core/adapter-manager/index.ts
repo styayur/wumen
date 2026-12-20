@@ -98,6 +98,7 @@ export class BaseAdapter implements SiteAdapter {
   private readonly session: Map<string, unknown>;
   private enhancement: SiteEnhancement | null = null;
   private pending = new MutationBuffer();
+  private awaitingBody = false;
   private lastPolicy = 0;
   private refreshOnAllow = false;
   private refreshProtection = false;
@@ -174,6 +175,7 @@ export class BaseAdapter implements SiteAdapter {
     this.url = url;
     this.observedUrl = this.env.getUrl();
     const document = this.env.document;
+    this.awaitingBody = document.readyState === 'loading' && !document.body?.firstElementChild;
     const scope = this.scope.child();
     this.routeScope = scope;
     scope.add('context', () => {
@@ -307,6 +309,10 @@ export class BaseAdapter implements SiteAdapter {
       this.refreshProtection ||= this.gate?.pending === true;
       this.pending.merge(batch);
     }
+    // At document_start the initial scan often sees only the head. Expedite
+    // the first body batch once, retaining normal throttling for the rest.
+    const firstBody = this.awaitingBody && !!batch && !!this.env.document.body?.firstElementChild;
+    if (firstBody) this.awaitingBody = false;
     this.scheduler.schedule(
       scope,
       'apply',
@@ -315,7 +321,7 @@ export class BaseAdapter implements SiteAdapter {
         this.pending = new MutationBuffer();
         this.runRules(merged);
       },
-      OBSERVE_DEBOUNCE_MS,
+      firstBody ? 0 : OBSERVE_DEBOUNCE_MS,
     );
   }
 

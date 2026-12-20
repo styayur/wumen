@@ -45,6 +45,10 @@ The published alpha.3 archive covers six sites. The development build adds 11 ex
 | BLOCKED    | HTTP、网络、验证页或详情登录要求阻断                                         |
 | UNVERIFIED | 其余证据不足的情况，包括聚焦输入框、没有弹窗、无有效对照或未测导航           |
 
+## 性能与参考项目
+
+使用同一台机器和单独的未打包扩展目录运行 `node scripts/startup.mjs BASELINE_DIR CANDIDATE_DIR`。每个版本打开 20 个本地知乎样本页，记录导航开始至首个样式与首次隐藏的延迟。耗时包括浏览器加载和调度。另见[上游审计与本地对照](research/RESILIENCE.md)。
+
 ## 稳定发行门禁
 
 当前没有可确认的登录态真实账号验收。不得导入用户个人配置、Cookie 或凭据。仍需获授权的登录测试环境和允许访问的公开站点样本。浏览器临时安装、模拟登录控件、CI 成功均不能替代真实验收。受限页面保持原状。

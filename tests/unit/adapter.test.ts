@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BaseAdapter } from '@/core/adapter-manager';
 import { requireSiteById } from '@/shared/sites';
 import { allFeatures, makeRule } from '../helpers';
@@ -57,6 +57,28 @@ describe('BaseAdapter', () => {
     expect(popup.hasAttribute('data-wumen-hidden')).toBe(true);
     expect(adapter.getDiagnostics().applyCount).toBeGreaterThanOrEqual(2);
     adapter.dispose();
+  });
+
+  it('coalesces the first body batch immediately and throttles subsequent inserts', async () => {
+    vi.useFakeTimers();
+    const readyState = vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading');
+    const adapter = createAdapter();
+    try {
+      await adapter.initialize();
+      document.body.innerHTML = '<div class="login-popup"></div>';
+      await vi.advanceTimersByTimeAsync(1);
+      expect(document.querySelector('[data-wumen-hidden]')).not.toBeNull();
+      const count = adapter.getDiagnostics().applyCount;
+      for (let i = 0; i < 6; i++) document.body.append(document.createElement('p'));
+      await vi.advanceTimersByTimeAsync(80);
+      expect(adapter.getDiagnostics().applyCount).toBe(count);
+      await vi.advanceTimersByTimeAsync(50);
+      expect(adapter.getDiagnostics().applyCount).toBe(count + 1);
+    } finally {
+      adapter.dispose();
+      readyState.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it('does not start twice', async () => {
