@@ -10,6 +10,9 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
+const releaseVersion: string = JSON.parse(
+  readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
+).version;
 const EXTENSION_PATH = fileURLToPath(new URL('../../.output/chrome-mv3', import.meta.url));
 const FIXTURES = fileURLToPath(new URL('../fixtures', import.meta.url));
 const SCREENSHOTS = fileURLToPath(new URL('../../.cache/alpha2-screenshots', import.meta.url));
@@ -1293,13 +1296,9 @@ test('popup: minimal UI without footer, real status, and a nine-section info cen
     }
   });
   await expect(info.getByText('AGPL-3.0-only', { exact: true })).toBeVisible();
-  await expect(
-    info
-      .locator('.row-value')
-      .filter({ hasText: /^0\.6\.0-dev\.2$/ })
-      .first(),
-  ).toBeVisible();
-  await expect(info).toContainText('v0.6.0-dev.3');
+  await expect(info.getByText(releaseVersion, { exact: true })).toBeVisible();
+  await expect(info).toContainText('v' + releaseVersion);
+  await expect(info.getByText('支持等级', { exact: true })).toBeVisible();
   await expect(info).toContainText('v0.5.0-alpha.1');
   await expect(info).toContainText('v0.4.0-rc.2');
   await expect(info).toContainText('网站访问权限');

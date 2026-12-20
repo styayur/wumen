@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const firefox = process.argv.includes('--firefox');
-const outputDir = path.join(root, '.output', firefox ? 'firefox-mv3' : 'chrome-mv3');
+const outputDir =
+  process.env.WUMEN_AUDIT_DIR || path.join(root, '.output', firefox ? 'firefox-mv3' : 'chrome-mv3');
 const manifestPath = path.join(outputDir, 'manifest.json');
 
 const SUPPORTED_ORIGINS = new Set([
