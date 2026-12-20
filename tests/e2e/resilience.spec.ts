@@ -136,6 +136,20 @@ test('P0 static Threads card collapses its column, survives routing and preserve
     await expect.poll(layout).toEqual([0, 640, 0, 0]);
     await page.locator('footer a').click({ trial: true });
     await account.click({ trial: true });
+    // An unknown title still matches generic invitation copy. Neither that
+    // rule nor a fresh scan may consume the independent account link.
+    await title.evaluate((el) => (el.textContent = 'Log in or sign up for Threads today'));
+    await expect.poll(layout).toEqual(original);
+    await expect(title).toBeVisible();
+    await account.click({ trial: true });
+    await toggle(false);
+    await toggle(true);
+    await page.waitForTimeout(600);
+    await expect(title).toBeVisible();
+    await account.click({ trial: true });
+    await title.evaluate((el) => (el.textContent = 'Log in or sign up for Threads'));
+    await expect.poll(layout).toEqual([0, 640, 0, 0]);
+    await account.click({ trial: true });
     await expect(page.locator('nav a').first()).toBeVisible();
     await expect(page.locator('article')).toBeVisible();
     await expect(page.locator('[data-wumen-scroll]')).toHaveCount(0);

@@ -119,7 +119,7 @@ describe('incremental RuleSpec execution', () => {
     expect(card.getAttribute(hidden)).toContain('bilibili-app-download');
   });
 
-  it('hides the signed-out nav login promo, the login guide and the download entry only', () => {
+  it('keeps the signed-out nav login and hides the separate guide and download entry only', () => {
     const engine = run(
       'bilibili',
       '<div class="header-avatar-unlogin-wrap"><span>登录</span></div>' +
@@ -128,7 +128,7 @@ describe('incremental RuleSpec execution', () => {
         '<a class="left-entry__item-trigger" href="//live.bilibili.com">直播</a>',
       true,
     );
-    expect(document.querySelector('.header-avatar-unlogin-wrap')!.hasAttribute(hidden)).toBe(true);
+    expect(document.querySelector('.header-avatar-unlogin-wrap')!.hasAttribute(hidden)).toBe(false);
     expect(document.querySelector('.login-tip')!.hasAttribute(hidden)).toBe(true);
     expect(document.querySelector('a[href="//app.bilibili.com/"]')!.hasAttribute(hidden)).toBe(
       true,
@@ -141,17 +141,51 @@ describe('incremental RuleSpec execution', () => {
     );
   });
 
-  it('stands the nav login promo down while the user is actively opening login', () => {
+  it('stands the detached promo down while the user is actively opening login', () => {
     const engine = run(
       'bilibili',
-      '<div class="header-avatar-unlogin-wrap"><span>登录</span></div><button>立即登录</button>',
+      '<div class="header-avatar-unlogin-wrap"><span>登录</span></div><button>立即登录</button>' +
+        '<div class="login-tip">立即登录</div>',
       true,
     );
     const wrap = document.querySelector('.header-avatar-unlogin-wrap')!;
-    expect(wrap.hasAttribute(hidden)).toBe(true);
+    const guide = document.querySelector('.login-tip')!;
+    expect(wrap.hasAttribute(hidden)).toBe(false);
+    expect(guide.hasAttribute(hidden)).toBe(true);
     document.querySelector('button')!.click();
     engine.apply();
+    expect(guide.hasAttribute(hidden)).toBe(false);
     expect(wrap.hasAttribute(hidden)).toBe(false);
+  });
+
+  it('releases the login guide when the alternate entry disappears and protects nested variants', () => {
+    const engine = run(
+      'bilibili',
+      '<div class="header-avatar-unlogin-wrap"><span class="login-tip">登录</span></div>' +
+        '<div id="guide" class="login-tip">立即登录</div>' +
+        '<div class="login-tip">立即登录<input type="password"></div>',
+      true,
+    );
+    const guide = document.querySelector('#guide')!;
+    expect([...document.querySelectorAll('[data-wumen-hidden]')]).toEqual([guide]);
+    document.querySelector('.header-avatar-unlogin-wrap')!.remove();
+    engine.apply();
+    expect(guide.hasAttribute(hidden)).toBe(false);
+  });
+
+  it('never changes document scrolling for a header hover card, including after class reuse', () => {
+    const engine = run(
+      'bilibili',
+      '<div class="bili-header"><div class="login-panel-popover">登录后你可以查看更多</div></div>',
+      true,
+    );
+    const popover = document.querySelector('.login-panel-popover')!;
+    expect(popover.hasAttribute(hidden)).toBe(false);
+    expect(document.querySelector('[data-wumen-scroll]')).toBeNull();
+    popover.className = 'login-panel';
+    engine.apply(attributes(popover));
+    expect(popover.hasAttribute(hidden)).toBe(false);
+    expect(document.querySelector('[data-wumen-scroll]')).toBeNull();
   });
 
   it('keeps the real auth panel intact once the user opens login', () => {

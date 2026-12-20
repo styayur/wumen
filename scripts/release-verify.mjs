@@ -686,7 +686,14 @@ async function scenarioMigrateFromV020() {
 
   const oldContext = await launchWithExtension(profileDir, extensionDir);
   const oldWorker = await getWorker(oldContext);
-  // Let the old worker finish its install-time reconciliation before seeding the migration fixture.
+  // CDP can report a worker before its storage and permission services
+  // respond. Start the settling interval after a successful read barrier.
+  // Never retry a failed seed assertion or overwrite a migrated preference.
+  await oldWorker.evaluate(async () => {
+    await globalThis.chrome.permissions.getAll();
+    await globalThis.chrome.storage.local.get('wumen.settings.v1');
+    await globalThis.chrome.scripting.getRegisteredContentScripts();
+  });
   await sleep(1000);
   const v1Seed = { schemaVersion: 1, sites: seedFeatures };
   await storageSet(oldWorker, LEGACY_STORAGE_KEY, v1Seed);

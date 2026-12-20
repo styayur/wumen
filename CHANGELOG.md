@@ -2,7 +2,22 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 的结构，版本号遵循 SemVer。
 
-## [Unreleased] 0.7.0-dev.1 · Adaptation
+## [Unreleased] 0.8.0-dev.4 · Autonomy
+
+- Bilibili 原生页头悬浮提示不再触发页面滚动解锁。加入页面滚动与复用节点回归检查。
+- Keep native scrolling on Bilibili when the header contains a login hover card. Pin text asset line endings across Windows and Linux builds.
+
+- 修复 Threads 侧栏文案变化时通用推广规则可能隐藏整个账号选择区的问题。未识别的链接或多个登录操作保留原样。
+- Keep the native Threads account chooser when the title or layout changes. A generic invitation rule cannot claim the full rail on a partial match.
+
+- 修复 Bilibili 顶部登录入口被当作推广隐藏的问题。独立检测该入口在启用和恢复后是否保留。此前三个开发构建的实站探针未识别这个非标准控件。
+- Preserve the native Bilibili sign-in control. Public probes now check the header separately, including on pages without dialogs.
+
+- 计划维护保留按功能划分的异常和结构变化。修复限于从历史恢复一条允许的 Threads 文案。支持暂停、独立复现和重复草稿检查。
+- 轻量分类器仅在本地模拟数据离线评估。浏览器继续使用确定性证据和原有权限。
+- Scheduled observations now record feature evidence and structural changes. Automated proposals can only restore one previously reviewed Threads title. See [maintenance and limits](docs/AUTONOMY.md).
+
+## 0.7.0-dev.1 · Adaptation preview
 
 - 用页面级意图区分登录、主动窗口、分享、导航和未知交互，后台标签页合并非首次变更。保留正常的原生交互。
 - 构建期校验 LinkedIn 邀请和 Threads 侧栏能力。几何、语义指纹及模糊匹配只在离线实验运行。

@@ -1,5 +1,6 @@
 import { boundedAdd, SafetyLimit } from './budget';
 import { rail as railRule } from '../rule-spec/rail';
+import titles from '../rule-spec/threads-titles.json';
 import { commitSurface, type Change } from './transaction';
 import type { MutationBatch } from '@/core/observation';
 import type { FeatureFlags, FeatureId, SiteDefinition } from '@/shared/types';
@@ -43,8 +44,7 @@ const APP =
   /^(?:get (?:the )?app|open (?:the |in (?:the )?)?app|download (?:the )?app|(?:安装|安裝|下载|下載|打开|開啟).{0,16}(?:app|客户端|應用|应用|客戶端)|アプリで開く|アプリをダウンロード)/i;
 const OFFER =
   /sign up (?:today|now)|don['’]t miss (?:out|what)|new to (?:x|reddit|facebook)|join (?:the conversation|the community)|log in or sign up|登录或注册|登入或註冊|注册以|註冊以|立即登入|登录后可|登入後可|注册即可|ログインするかサインアップ|新規登録して/i;
-const THREADS_TITLE =
-  /^(?:log in or sign up (?:for|to) threads|登录或注册\s*threads|登入或註冊\s*threads|threadsにログインするかサインアップ)$/i;
+const threadTitle = (el: Element) => titles.includes(clean(el.textContent).toLowerCase());
 const HIDDEN = 'data-wumen-hidden';
 const PART = 'data-wumen-static';
 const RULE = 'static-promotion';
@@ -105,7 +105,7 @@ function threadsParts(
     !row.contains(content) ||
     rail.contains(content) ||
     controls.length !== railRule.controlCount ||
-    ![...card.children].some((child) => THREADS_TITLE.test(clean(child.textContent))) ||
+    ![...card.children].some(threadTitle) ||
     ![...card.children].every(
       (child) =>
         child.contains(link) || child.contains(cta) || !child.querySelector('img,svg,' + CONTROL),
@@ -313,15 +313,18 @@ export class StaticPromotions {
     const controls = [...el.querySelectorAll(CONTROL)];
     if (!controls.length || controls.length > 6) return null;
     const auth = this.features['login-wall'] && this.allows('login-wall');
-    if (
-      this.site.id === 'threads' &&
-      auth &&
-      [...el.children].some((child) => THREADS_TITLE.test(clean(child.textContent)))
-    ) {
-      const parts = threadsParts(el, controls, content);
-      if (parts) return { kind: 'sidebar', parts };
-      // Never hide a whole account chooser if its layout or controls changed.
-      if (controls.some((control) => control.matches('a[href*="/login"]'))) return null;
+    if (this.site.id === 'threads') {
+      if (auth && [...el.children].some(threadTitle)) {
+        const parts = threadsParts(el, controls, content);
+        if (parts) return { kind: 'sidebar', parts };
+      }
+      // An unrecognized title, changed layout or missing title revision must
+      // never let the generic offer rule hide the account chooser wholesale.
+      if (
+        controls.some((control) => control.matches('a[href],[role="link"]')) ||
+        controls.filter((control) => AUTH_ACTION.test(label(control))).length > 1
+      )
+        return null;
     }
     const actions = controls.map(label);
     const app =

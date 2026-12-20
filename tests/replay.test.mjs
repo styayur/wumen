@@ -21,6 +21,31 @@ test('keeps missing browser, language, page and build evidence separate', () => 
   assert.equal(result.rows.filter((r) => r.status === 'SAMPLED').length, 1);
   assert.equal(result.rows.find((r) => r.status === 'SAMPLED').evidence[0].status, 'BLOCKED');
 });
+test('an entry observation cannot attest a detail visit, another browser or a different package', () => {
+  const base = {
+    browser: '159',
+    channel: 'firefox',
+    kind: 'entry-only',
+    viewport: { width: 820, height: 900 },
+    locale: 'ja-JP',
+    results: [
+      { site: 'threads', host: 'www.threads.com/', status: 'OBSERVED', detail: { content: 1 } },
+    ],
+  };
+  const data = matrix(
+    [
+      { ...base, buildSha256: 'ff' },
+      { ...base, buildSha256: 'chrome' },
+    ],
+    { buildSha256: 'chrome' },
+    { buildSha256: 'ff' },
+  );
+  const hits = data.rows.filter((r) => r.evidence.length);
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].evidence.length, 1);
+  assert.equal(hits[0].browser, 'firefox');
+  assert.equal(hits[0].page, 'entry');
+});
 const box = [0, 8, 40, 16];
 const sample = {
   format: 'wumen-replay/1',

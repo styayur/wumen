@@ -20,7 +20,7 @@ export const capabilities = Object.fromEntries(
   ]),
 );
 
-export function matrix(reports, build) {
+export function matrix(reports, build, firefox) {
   const rows = [];
   for (const [site, features] of Object.entries(capabilities)) {
     for (const browser of ['chromium', 'chrome', 'msedge', 'firefox']) {
@@ -29,11 +29,12 @@ export function matrix(reports, build) {
           const same = reports.filter(
             (r) =>
               r.locale === locale &&
-              r.buildSha256 === build.buildSha256 &&
+              !!r.buildSha256 &&
+              r.buildSha256 === (browser === 'firefox' ? firefox : build)?.buildSha256 &&
               r.viewport?.width === (viewport === 'desktop' ? 1280 : 820) &&
               r.viewport?.height === (viewport === 'desktop' ? 850 : 900) &&
               r.browser &&
-              browser === 'chromium',
+              (r.channel ?? 'chromium') === browser,
           );
           const probes = same.flatMap((r) =>
             r.results
@@ -42,11 +43,14 @@ export function matrix(reports, build) {
           );
           for (const page of ['entry', 'detail']) {
             const evidence = probes.flatMap(({ r, v }) =>
-              page === 'detail' && !v.detail
+              page === 'detail' && (!v.detail || r.kind === 'entry-only')
                 ? []
                 : [
                     {
-                      time: r.measuredAt,
+                      time: v.at ?? r.measuredAt,
+                      kind: r.kind ?? 'health',
+                      buildSha256: r.buildSha256,
+                      ...(v.observed ? { observed: v.observed, entryHit: v.entryHit } : {}),
                       version: r.browser,
                       status:
                         page === 'entry' ? v.status : v.navigated ? 'NAVIGATED' : 'UNVERIFIED',
@@ -73,17 +77,22 @@ export function matrix(reports, build) {
         }
     }
   }
-  return { runtime: 'development', build, capabilities, rows };
+  return { runtime: 'development', build, firefox, capabilities, rows };
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  const [root = '.cache/health', ext = '.output/chrome-mv3'] = process.argv.slice(2);
+  const [root = '.cache/health', ext = '.output/chrome-mv3', ff] = process.argv.slice(2);
   const files = ['', 'compact'].flatMap((prefix) =>
     locales.map((l) => path.join(root, prefix, l === 'en-US' ? '' : l, 'health.json')),
   );
+  for (const channel of ['chromium', 'chrome', 'msedge', 'firefox'])
+    for (const width of ['820', '1280'])
+      for (const locale of locales)
+        files.push(path.join(root, 'entries', channel, width, locale, 'health.json'));
   const data = matrix(
     files.filter((f) => existsSync(f)).map((f) => JSON.parse(readFileSync(f, 'utf8'))),
     buildEvidence(ext),
+    ff ? buildEvidence(ff) : undefined,
   );
   writeFileSync(path.join(root, 'coverage.json'), JSON.stringify(data, null, 2) + '\n');
   console.info(

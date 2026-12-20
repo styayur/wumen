@@ -1,4 +1,6 @@
-// Temporary profiles and locally fulfilled pages only. Never attach to a user's browser.
+// Temporary profiles. Only an explicit PUBLIC_ENTRIES output directory opts
+// in to a separate public entry check before the offline install/uninstall test.
+import { layout, publicEntries } from './browser-compat.mjs';
 import { chromium, firefox } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -38,6 +40,9 @@ async function bidi(port) {
 }
 
 for (const channel of process.argv.slice(2)) {
+  if (!['chromium', 'chrome', 'msedge', 'firefox'].includes(channel))
+    throw Error('Unknown browser');
+  const out = process.env.PUBLIC_ENTRIES;
   const ff = channel === 'firefox';
   const port = ff ? await freePort() : null;
   const dir = path.resolve(
@@ -50,6 +55,7 @@ for (const channel of process.argv.slice(2)) {
   try {
     context = await (ff ? firefox : chromium).launchPersistentContext('', {
       headless: true,
+      ...(out ? layout() : {}),
       ...(ff
         ? { args: ['--remote-debugging-port=' + port] }
         : {
@@ -79,6 +85,7 @@ for (const channel of process.argv.slice(2)) {
       uninstall = () => cdp.send('Extensions.uninstall', { id: addon.id });
     }
     result.install = ff || result.background;
+    if (out && result.install) await publicEntries(context, channel, dir, out);
     const page = await context.newPage();
     await page.route('**/*', (route) =>
       new URL(route.request().url()).origin === 'https://www.threads.com'

@@ -1,7 +1,7 @@
 name: Public site health
 on:
   schedule:
-    - cron: '17 4 * * 2,5'
+    - cron: '17 19 * * 0,3'
   workflow_dispatch:
   pull_request:
     paths:
@@ -14,6 +14,8 @@ on:
       - scripts/promotion-probe.mjs
       - scripts/public-targets.mjs
       - scripts/repair-plan.mjs
+      - scripts/maintenance.mjs
+      - tests/maintenance.test.mjs
       - scripts/release-readiness.mjs
       - tests/health-status.test.mjs
       - src/shared/sites.ts
@@ -59,7 +61,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          prior=$(gh run list -w site-health.yml -b "$GITHUB_REF_NAME" -s success -L 1 --json databaseId --jq '.[0].databaseId // empty')
+          prior=$(gh run list -w site-health.yml -e schedule -b "$GITHUB_REF_NAME" -s success -L 1 --json databaseId --jq '.[0].databaseId // empty')
           echo "prior=$prior" >> "$GITHUB_OUTPUT"
           if [ -n "$prior" ]; then
             gh run download "$prior" -n site-health -D .cache/prior-health || echo "::warning::No previous health artifact available"
@@ -82,9 +84,19 @@ jobs:
       - name: Record P0 readiness separately from probe execution
         if: always()
         run: node scripts/release-readiness.mjs --report
+      - name: Audit observed features and eligible revisions
+        id: audit
+        if: always()
+        env:
+          PAUSE_REPAIRS: ${{ vars.WUMEN_PAUSE_REPAIRS }}
+        run: |
+          node --test tests/maintenance.test.mjs
+          decision=$(node scripts/maintenance.mjs observe)
+          echo "decision=$decision" >> "$GITHUB_OUTPUT"
+          echo "Maintenance decision — $decision" >> "$GITHUB_STEP_SUMMARY"
       - name: Check for a narrow regression on the default branch
         id: plan
-        if: github.event_name == 'schedule' && github.ref_name == github.event.repository.default_branch
+        if: github.event_name == 'schedule' && github.ref_name == github.event.repository.default_branch && steps.audit.outputs.decision == 'request-independent-reproduction'
         run: |
           plan=$(node scripts/repair-plan.mjs plan)
           echo "plan=$plan" >> "$GITHUB_OUTPUT"
@@ -104,6 +116,7 @@ jobs:
           name: site-health
           path: |
             .cache/health/readiness.json
+            .cache/health/maintenance.json
             .cache/health/domains.json
             .cache/health/health.json
             .cache/health/matrix.md
@@ -114,7 +127,7 @@ jobs:
 
   reproduce:
     needs: probe
-    if: github.event_name == 'schedule' && github.ref_name == github.event.repository.default_branch && needs.probe.outputs.plan == 'true'
+    if: github.event_name == 'schedule' && github.ref_name == github.event.repository.default_branch && needs.probe.outputs.plan == 'true' && vars.WUMEN_PAUSE_REPAIRS != 'true'
     timeout-minutes: 35
     runs-on: ubuntu-latest
     outputs:
@@ -151,18 +164,20 @@ jobs:
         id: trial
         if: steps.reproduce.outputs.confirmed == 'true'
         run: |
-          rule=src/core/rule-engine/static-promotions.ts
-          previous=$(git log -2 --format=%H -- "$rule" | sed -n '2p')
+          rule=src/core/rule-spec/threads-titles.json
+          previous=$(node scripts/maintenance.mjs candidate)
           if [ -z "$previous" ]; then exit 0; fi
+          [[ "$previous" =~ ^[0-9a-f]{40}$ ]]
           git restore --source="$previous" --worktree -- "$rule"
           pnpm format:check
           pnpm audit --audit-level high
           pnpm check
           pnpm build:firefox
-          node --test tests/health-status.test.mjs
+          node --test tests/*.test.mjs
           pnpm test:e2e
           pnpm build
           pnpm audit:manifest
+          node scripts/lab/mutations.mjs .output/chrome-mv3 20261220 > .cache/trial-mutations.json
           test "$(git diff --name-only)" = "$rule"
           HEALTH_OUT=.cache/repair node scripts/site-health.mjs threads
           for locale in zh-CN zh-TW ja-JP; do
@@ -177,11 +192,12 @@ jobs:
           path: |
             .cache/repeat/health.json
             .cache/repair/**/health.json
+            .cache/trial-mutations.json
           retention-days: 30
 
   draft:
     needs: reproduce
-    if: github.event_name == 'schedule' && github.ref_name == github.event.repository.default_branch && needs.reproduce.outputs.repair == 'true'
+    if: github.event_name == 'schedule' && github.ref_name == github.event.repository.default_branch && needs.reproduce.outputs.repair == 'true' && vars.WUMEN_PAUSE_REPAIRS != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -198,19 +214,19 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git ls-remote origin "$GITHUB_REF" | cut -f1)" = "$GITHUB_SHA"
-          rule=src/core/rule-engine/static-promotions.ts
-          previous=$(git log -2 --format=%H -- "$rule" | sed -n '2p')
-          test -n "$previous"
+          rule=src/core/rule-spec/threads-titles.json
+          previous=$(node scripts/maintenance.mjs candidate)
+          [[ "$previous" =~ ^[0-9a-f]{40}$ ]]
           branch="codex/threads-repair-$(git rev-parse "HEAD:$rule")"
           previous_pr=$(gh pr list --head "$branch" --state all --limit 1 --json number --jq '.[0].number // empty')
-          if [ -n "$previous_pr" ]; then exit 0; fi
-          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then exit 0; fi
+          if [ -n "$previous_pr" ]; then echo 'Skipped duplicate PR' >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then echo 'Skipped existing branch' >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
           git switch -c "$branch"
           git restore --source="$previous" --worktree -- "$rule"
           git add -- "$rule"
           test "$(git diff --cached --name-only)" = "$rule"
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Propose previous static classifier for reproduced Threads regression"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Restore a previously reviewed Threads title for a reproduced regression"
           git push origin "HEAD:refs/heads/$branch"
           gh pr create --draft --head "$branch" --base "$GITHUB_REF_NAME" \
-            --title 'Review static promotion rollback for Threads' \
+            --title 'Review single-title rollback for Threads' \
             --body "Two failing samples and a four-locale rollback trial are in $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. Review all sites and require full CI and CodeQL before merging. A token-created draft may require a maintainer to trigger checks."

@@ -116,6 +116,7 @@ export function fingerprint(node) {
     shape: hash.toString(16),
     topology,
     dismiss: kinds.includes('dismiss'),
+    challenge: !!doc.querySelector('[data-sitekey]'),
     restricted,
     bounded: actions.length <= 12 && text.length <= 700 && node.childElementCount <= 12,
     content: !!body && area(body) > 0 && occupied > 0,
@@ -126,7 +127,14 @@ export function discover(f, reference) {
   if (f.version !== 1 || (reference && reference.version !== 1))
     throw new Error('Unknown fingerprint version');
   const reasons = [];
-  if (f.topology.independent || f.topology.containsMain || f.restricted || !f.bounded || !f.content)
+  if (
+    f.challenge ||
+    f.topology.independent ||
+    f.topology.containsMain ||
+    f.restricted ||
+    !f.bounded ||
+    !f.content
+  )
     return { status: 'protected', reasons: ['protected-or-uncertain'] };
   const pitch = f.intent !== 'unknown';
   const action = f.kinds.includes(f.intent === 'invite' ? 'auth' : 'app');

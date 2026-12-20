@@ -1,0 +1,5 @@
+# WXT copies these text assets or preserves their source line endings.
+# Keep production build bytes identical across Windows and Linux checkouts.
+/public/_locales/*/messages.json text eol=lf
+/public/icon/wumen.svg text eol=lf
+/src/entrypoints/popup/index.html text eol=lf
