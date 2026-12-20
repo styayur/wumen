@@ -1,3 +1,4 @@
+import { CompanyInvitations } from './invitations';
 import { FeatureBudget } from './budget';
 import type { MutationBatch } from '@/core/observation';
 import { adaptLegacyRule, isBilibiliProceduralHideRule, type RuleSpec } from '@/core/rule-spec';
@@ -137,6 +138,7 @@ export class RuleEngine {
   private loginModalPresent: boolean | null = null;
   private unlockRequested = false;
   private forceUnlock = false;
+  private readonly company?: CompanyInvitations;
   private readonly socialBudget = new FeatureBudget('social-prompt');
   private readonly staticBudget = new FeatureBudget('static-promotion');
   private readonly prompts?: SocialPrompts;
@@ -197,6 +199,10 @@ export class RuleEngine {
         'lang',
       );
     }
+    if (this.site?.id === 'linkedin') {
+      this.company = new CompanyInvitations();
+      this.observedAttributes.push('title', 'src', 'autocomplete', 'type');
+    }
     if (this.site?.semanticPrompts) {
       this.prompts = new SocialPrompts(
         this.doc,
@@ -222,7 +228,7 @@ export class RuleEngine {
   }
 
   getOwnedAttributeCount(): number {
-    return this.ledger.ownedAttributes;
+    return this.ledger.ownedAttributes + (this.company?.entries ?? 0);
   }
 
   /** Registered event listeners (copy guard + login intent), for diagnostics. */
@@ -334,6 +340,19 @@ export class RuleEngine {
           () => this.reportError('static-promotion: rule-error'),
         );
 
+      if (
+        this.company?.apply(
+          this.doc,
+          this.instanceId,
+          this.url,
+          this.features,
+          this.allows,
+          intent,
+          runDegradations,
+          () => this.reportError('company-invitation: rule-error'),
+        )
+      )
+        this.forceUnlock = this.unlockRequested = true;
       this.syncScroll();
     } finally {
       this.applying = false;
@@ -359,6 +378,7 @@ export class RuleEngine {
     this.ledger.releaseAll();
     this.promotions?.dispose();
     this.prompts?.dispose();
+    this.company?.dispose();
     this.applied.clear();
     this.deferred.clear();
     this.enabled.clear();
@@ -384,6 +404,7 @@ export class RuleEngine {
       ? []
       : [
           ...this.ruleStats(true),
+          ...(this.company?.getStats() ?? []),
           ...(this.prompts?.getStats() ?? []),
           ...(this.promotions?.getStats() ?? []),
         ];

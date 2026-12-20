@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body {
+        overflow: hidden;
+      }
+      .hidden {
+        display: none;
+      }
+      .modal__overlay {
+        position: fixed;
+        inset: 0;
+        background: white;
+      }
+      main {
+        height: 2200px;
+      }
+      .cta-modal {
+        position: fixed;
+        bottom: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <header aria-hidden="true"><a href="/login">Sign in</a></header>
+    <main aria-hidden="true">
+      <article><a href="/posts/example">Public company news</a></article>
+    </main>
+    <footer aria-hidden="true">Legal</footer>
+    <div class="modal--contextual-sign-in">
+      <div class="modal__overlay" aria-hidden="false">
+        <section role="dialog" aria-modal="true" tabindex="-1">
+          <button aria-label="Dismiss">×</button>
+          <h2>Sign in to see who you already know at Example</h2>
+          <form class="contextual-sign-in-modal__sign-in-form hidden">
+            <input type="password" />
+          </form>
+          <button>Sign in with Email</button>
+          <a href="/signup">Join now</a>
+        </section>
+      </div>
+    </div>
+    <div class="guest-upsells" aria-hidden="true">
+      <div role="dialog" class="cta-modal">
+        LinkedIn is better on the app
+        <button>Open the app</button><button aria-label="Dismiss">×</button>
+      </div>
+    </div>
+  </body>
+</html>

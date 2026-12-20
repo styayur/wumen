@@ -181,3 +181,55 @@ test('P0 static Threads card collapses its column, survives routing and preserve
     await browser.close();
   }
 });
+
+test('company invitation, app card and native authentication stay independently reversible', async () => {
+  const context = await chromium.launchPersistentContext('', {
+    channel: 'chromium',
+    headless: true,
+    args: ['--disable-extensions-except=' + extension, '--load-extension=' + extension],
+  });
+  try {
+    const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+    const page = await context.newPage();
+    await page.route('**/*', (r) =>
+      r.request().url() === 'https://www.linkedin.com/company/example/'
+        ? r.fulfill({
+            contentType: 'text/html',
+            body: readFileSync('tests/fixtures/linkedin-company.html'),
+          })
+        : r.abort(),
+    );
+    await page.goto('https://www.linkedin.com/company/example/');
+    const overlay = page.locator('.modal__overlay'),
+      app = page.locator('.cta-modal');
+    await expect(overlay).toBeHidden();
+    await expect(app).toBeHidden();
+    await expect(page.locator('main')).toHaveAttribute('aria-hidden', 'false');
+    await page.locator('article a').click({ trial: true });
+    const toggle = async (enabled: boolean) =>
+      worker.evaluate(async (value) => {
+        await (globalThis as any).chrome.storage.local.set({
+          'wumen.settings.v2': { schemaVersion: 2, sites: { linkedin: { enabled: value } } },
+        });
+      }, enabled);
+    await toggle(false);
+    await expect(overlay).toBeVisible();
+    await expect(app).toBeVisible();
+    await expect(page.locator('header')).toHaveAttribute('aria-hidden', 'true');
+    await expect(page.locator('[data-wumen-scroll]')).toHaveCount(0);
+    await toggle(true);
+    await expect(overlay).toBeHidden();
+    await page.evaluate(() => document.querySelector('form')!.classList.remove('hidden'));
+    await expect(page.locator('input')).toBeVisible();
+    await expect(page.locator('[data-wumen-scroll]')).toHaveCount(0);
+    await page.evaluate(() => document.querySelector('form')!.classList.add('hidden'));
+    await expect(overlay).toBeHidden();
+    await page.evaluate(() =>
+      document.querySelector('header a')!.addEventListener('click', (e) => e.preventDefault()),
+    );
+    await page.locator('header a').click();
+    await expect(overlay).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});

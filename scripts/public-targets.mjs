@@ -10,7 +10,7 @@ export const publicLinks = {
   pinterest: ['a[href*="/pin/"]', /^\/pin\/\d+/],
   quora: ['article a[href*="/answer/"]', /^\/[\w-]+\/answer\/[\w-]+/],
   tiktok: ['a[href*="/video/"]', /^\/@[\w.]+\/video\/\d+/],
-  linkedin: ['article a[href*="/posts/"]', /^\/posts\/[\w-]+/],
+  linkedin: ['main a[href*="/posts/"]', /^\/posts\/[\w-]+/],
   youtube: ['ytd-rich-item-renderer a[href*="/watch?v="]', /^\/watch$/],
   medium: ['article a[href*="/@"]', /^\/@[\w.]+\/[\w-]+-[a-f0-9]{10,}$/],
 };
@@ -33,7 +33,10 @@ export const targets = {
   pinterest: ['www.pinterest.com/', 'a[href*="/pin/"] img'],
   quora: ['www.quora.com/', '[itemtype$="/Answer"],article [itemprop="text"]'],
   tiktok: ['www.tiktok.com/', 'main video,a[href*="/video/"] img'],
-  linkedin: ['www.linkedin.com/company/nasa/', 'main article,main .description__text'],
+  linkedin: [
+    'www.linkedin.com/company/nasa/',
+    'main article,main .description__text,main [data-test-id="about-us"]',
+  ],
   youtube: ['www.youtube.com/', 'ytd-rich-item-renderer a[href*="/watch"]'],
   medium: ['medium.com/', 'article p'],
 };
