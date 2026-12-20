@@ -79,7 +79,7 @@ chore(deps): bump wxt
 - 是否突破安全边界。
 - 权限是否仍为最小集。
 - 测试是否覆盖暂停/恢复与动态内容。
-- 正式构建的 manifest 是否只包含六个受支持站点的精确 host 权限与静态 `content_scripts`，且不含测试消息或无关域名。
+- 开发构建的 manifest 是否只包含 17 个适配器在审计清单中的 24 条 host 权限与静态 `content_scripts`，且不含测试消息或无关域名。
 - Gate 判定是否有单元/集成/E2E 证据，是否如实区分 `automated`、`live` 与 `manual`。
 
-未完成六个平台匿名人工验收前，只发布 `vX.Y.Z-rc.N`，不得标记 Stable。
+原有六个平台仍需匿名人工验收。支持等级、单次健康和工程检查单独记录，见 [Resilience](docs/RESILIENCE.md)。缺少必要验收时保留预发布状态。
