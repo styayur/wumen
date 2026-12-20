@@ -141,7 +141,7 @@ describe('content runtime lifecycle', () => {
       expect(document.getElementById('wumen-style')).toBeNull();
       expect(getDiagnostics(env).resourceCounters).toMatchObject({
         ledgerEntries: 0,
-        eventListeners: 5, // Bridge pair, invalidation, popstate and hashchange.
+        eventListeners: 7, // Bridge pair, invalidation, two route and two page events.
         mutationObservers: 0,
         observerSubscriptions: 0,
         timers: 0,
@@ -300,7 +300,7 @@ describe('content runtime lifecycle', () => {
       navigation.dispatchEvent(leave);
       expect(hiddenCount()).toBe(0);
       expect(getDiagnostics(env).resourceCounters).toMatchObject({
-        eventListeners: 8, // Bridge pair, two window events and four Navigation API events.
+        eventListeners: 10, // Bridge pair, four window events and four Navigation API events.
         pendingTasks: 0,
         pageContexts: 0,
       });
@@ -427,4 +427,41 @@ describe('content runtime lifecycle', () => {
     expect(hiddenCount()).toBe(0);
     expect(env.settingsListenerCount()).toBe(0);
   });
+});
+
+it('releases the page on cache entry and respects later settings on restoration', async () => {
+  mountFixture();
+  const env = createFakeBridge(initialSettings(true));
+  const runtime = new ContentRuntime(
+    requireSiteById('zhihu'),
+    {},
+    { bridge: env.bridge, document, getUrl: () => ZHIHU_URL },
+  );
+  await runtime.start();
+  const transition = (name: string, persisted: boolean) =>
+    window.dispatchEvent(new PageTransitionEvent(name, { persisted }));
+  try {
+    transition('pagehide', true);
+    expect(hiddenCount()).toBe(0);
+    expect(getDiagnostics(env).resourceCounters).toMatchObject({
+      mutationObservers: 0,
+      pageContexts: 0,
+      ledgerEntries: 0,
+    });
+    await env.setEnabled('zhihu', false);
+    transition('pageshow', true);
+    await Promise.resolve();
+    expect(hiddenCount()).toBe(0);
+    await env.setEnabled('zhihu', true);
+    expect(hiddenCount()).toBeGreaterThan(0);
+    transition('pagehide', true);
+    transition('pageshow', true);
+    await vi.waitFor(() => expect(hiddenCount()).toBeGreaterThan(0));
+    expect(getDiagnostics(env).resourceCounters?.mutationObservers).toBe(1);
+    transition('pagehide', false);
+    expect(env.messageListenerCount()).toBe(0);
+    expect(hiddenCount()).toBe(0);
+  } finally {
+    runtime.dispose();
+  }
 });

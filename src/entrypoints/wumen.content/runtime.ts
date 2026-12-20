@@ -95,6 +95,8 @@ export class ContentRuntime {
   private readonly session = new Map<string, unknown>();
   private adapterScope: ResourceScope | null = null;
   private departing = false;
+  private suspended = false;
+  private transition = 0;
   private readonly errors: string[] = [];
 
   constructor(site: SiteDefinition, ctx: ContentContextLike, options: ContentRuntimeOptions = {}) {
@@ -117,7 +119,37 @@ export class ContentRuntime {
     const removeInvalidated = this.ctx.onInvalidated?.(() => this.dispose());
     if (typeof removeInvalidated === 'function') this.scope.add('listener', removeInvalidated);
 
-    const settings = await this.bridge.loadSettings();
+    const view = this.doc.defaultView;
+    if (view) {
+      this.scope.listen(view, 'pagehide', (event) => {
+        if (!(event as PageTransitionEvent).persisted) {
+          this.dispose();
+          return;
+        }
+        this.transition++;
+        this.suspended = true;
+        this.disableAdapter();
+      });
+      this.scope.listen(view, 'pageshow', (event) => {
+        if (!(event as PageTransitionEvent).persisted || !this.suspended) return;
+        const token = ++this.transition;
+        const previous = this.settings;
+        void this.bridge
+          .loadSettings()
+          .then((settings) => {
+            if (this.disposed || token !== this.transition) return;
+            this.suspended = false;
+            this.departing = false;
+            // A newer storage event wins over the snapshot from the cache restore.
+            this.handleSettingsChange(
+              this.settings !== previous && this.settings ? this.settings : settings,
+            );
+          })
+          .catch((error) => pushError(this.errors, error));
+      });
+    }
+    const initial = await this.bridge.loadSettings();
+    const settings = this.settings ?? initial;
     if (this.disposed) {
       return;
     }
@@ -149,6 +181,7 @@ export class ContentRuntime {
       this.disposed ||
       this.adapter ||
       this.departing ||
+      this.suspended ||
       !this.isCurrentSite(this.getUrl())
     ) {
       return;
