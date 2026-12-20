@@ -1,3 +1,4 @@
+import { boundedAdd } from './budget';
 import type { MutationBatch } from '@/core/observation';
 import type { FeatureFlags, SiteDefinition } from '@/shared/types';
 import type { DomLedger } from './ledger';
@@ -45,6 +46,7 @@ function classify(
 ): Interference | null {
   if (
     node.matches(PROTECTED) ||
+    node.querySelector('form,input,select,[contenteditable]') ||
     node.querySelector(PROTECTED + ',' + SURFACE) ||
     node.closest(
       'article,nav,[role="article"],[role="navigation"],[hidden],[inert],[aria-hidden="true"]',
@@ -97,7 +99,7 @@ function classify(
     node.matches('[aria-modal="true"]') &&
     !node.querySelector('input,form');
   if (!welcome && !dismiss) return null;
-  return node.querySelector('input[type="password"]') ? 'login-dialog' : 'signup-invitation';
+  return 'signup-invitation';
 }
 
 function viewportMask(node: Element): boolean {
@@ -194,6 +196,7 @@ export class SocialPrompts {
   }
 
   dispose() {
+    this.ledger.releaseRule(RULE);
     this.surfaces.clear();
     this.owned.clear();
     this.stats.clear();
@@ -201,22 +204,33 @@ export class SocialPrompts {
   }
 
   private discover(batch?: MutationBatch) {
+    if (batch?.removed.length)
+      for (const el of this.surfaces) if (!el.isConnected) this.surfaces.delete(el);
     if (!batch) {
       this.surfaces.clear();
-      this.doc.querySelectorAll(SURFACE).forEach((el) => this.surfaces.add(el));
+      this.doc.querySelectorAll(SURFACE).forEach((el) => boundedAdd(this.surfaces, el));
     } else {
       for (const node of batch.added) {
-        if (node.matches(SURFACE)) this.surfaces.add(node);
+        if (node.matches(SURFACE)) boundedAdd(this.surfaces, node);
         if (node.childElementCount)
-          node.querySelectorAll(SURFACE).forEach((el) => this.surfaces.add(el));
+          node.querySelectorAll(SURFACE).forEach((el) => boundedAdd(this.surfaces, el));
       }
-      for (const el of batch.attributes.keys()) if (el.matches(SURFACE)) this.surfaces.add(el);
+      for (const el of batch.attributes.keys())
+        if (el.matches(SURFACE)) boundedAdd(this.surfaces, el);
     }
     for (const el of this.surfaces)
       if (!el.isConnected || !el.matches(SURFACE)) this.surfaces.delete(el);
   }
 
   apply(batch: MutationBatch | undefined, intent: boolean, url: string): boolean {
+    if (
+      batch &&
+      !this.surfaces.size &&
+      !this.owned.size &&
+      !batch.added.length &&
+      !batch.attributes.size
+    )
+      return false;
     this.discover(batch);
     this.stats.clear();
     const count = (type: Interference) => this.stats.set(type, (this.stats.get(type) ?? 0) + 1);

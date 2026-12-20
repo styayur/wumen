@@ -150,3 +150,57 @@ describe('static promotions without dialogs or close buttons', () => {
     expect(document.querySelector('[' + hidden + ']')).toBeNull();
   });
 });
+
+describe('page-local safety budgets', () => {
+  it('releases a classifier on overload and leaves independent rules active', () => {
+    setup(
+      'threads',
+      '<section data-promoted="app">Better on the app <button>Get the app</button></section>',
+    );
+    expect(document.querySelector('section')!.hasAttribute(hidden)).toBe(true);
+    const root = document.createElement('div');
+    root.innerHTML =
+      '<section data-promoted="app">Better on the app <button>Get the app</button></section>';
+    root.innerHTML =
+      root.innerHTML.repeat(130) +
+      '<div role="dialog" aria-modal="true">Join Threads<button>Continue with Instagram</button></div>';
+    document.body.append(root);
+    const report = engine.apply({
+      added: [root],
+      removed: [],
+      attributes: new Map(),
+      parents: [document.body],
+      text: [],
+    });
+    expect(report.degradations).toContainEqual({
+      ruleId: 'static-promotion',
+      kind: 'limit',
+      reason: 'candidate-limit',
+    });
+    expect(document.querySelector('section[data-wumen-hidden]')).toBeNull();
+    expect(document.querySelector('[role=dialog]')!.hasAttribute(hidden)).toBe(true);
+    expect(engine.apply().degradations).toEqual(report.degradations);
+    engine.restore();
+    expect(document.querySelector('[data-wumen-hidden]')).toBeNull();
+  });
+  it('rolls back a failed static pass without serializing exception text', () => {
+    setup(
+      'threads',
+      '<section data-promoted="app">Better on the app <button>Get the app</button></section>',
+    );
+    const broken = document.createElement('div');
+    document.body.append(broken);
+    vi.spyOn(broken, 'matches').mockImplementation(() => {
+      throw new Error('sensitive page text');
+    });
+    const result = engine.apply({
+      added: [],
+      removed: [],
+      parents: [],
+      text: [broken],
+      attributes: new Map(),
+    });
+    expect(result.errors).toEqual(['static-promotion: rule-error']);
+    expect(document.querySelector('[data-wumen-hidden]')).toBeNull();
+  });
+});

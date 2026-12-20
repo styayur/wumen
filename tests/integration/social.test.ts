@@ -113,7 +113,7 @@ describe('public surfaces only', () => {
     expect(editor.hasAttribute('data-wumen-hidden')).toBe(false);
     expect(document.querySelector('[data-wumen-scroll]')).toBeNull();
     const prompt = document.getElementById('prompt')!;
-    expect(prompt.hasAttribute('data-wumen-hidden')).toBe(true);
+    expect(prompt.hasAttribute('data-wumen-hidden')).toBe(false);
     prompt.innerHTML = '<input type=password>';
     adapter.applyRules();
     const input = document.querySelector('input')!;

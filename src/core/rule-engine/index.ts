@@ -1,3 +1,4 @@
+import { FeatureBudget } from './budget';
 import type { MutationBatch } from '@/core/observation';
 import { adaptLegacyRule, isBilibiliProceduralHideRule, type RuleSpec } from '@/core/rule-spec';
 import { compilePlan, matchesPredicate, MutationTargets, type DomPlan } from './plan';
@@ -136,6 +137,8 @@ export class RuleEngine {
   private loginModalPresent: boolean | null = null;
   private unlockRequested = false;
   private forceUnlock = false;
+  private readonly socialBudget = new FeatureBudget('social-prompt');
+  private readonly staticBudget = new FeatureBudget('static-promotion');
   private readonly prompts?: SocialPrompts;
   private readonly promotions?: StaticPromotions;
   private readonly session?: Map<string, unknown>;
@@ -308,9 +311,29 @@ export class RuleEngine {
       }
       if (this.deferred.size) this.scheduleContinuation?.();
 
-      if (this.prompts?.apply(batch, this.hasActiveLoginIntent(), this.url))
+      const intent = this.hasActiveLoginIntent();
+      const { prompts, promotions } = this;
+      if (
+        prompts &&
+        this.socialBudget.run(
+          () => prompts.apply(batch, intent, this.url),
+          () => prompts.dispose(),
+          runDegradations,
+          () => this.reportError('social-prompt: rule-error'),
+        )
+      )
         this.forceUnlock = this.unlockRequested = true;
-      this.promotions?.apply(batch, this.hasActiveLoginIntent(), this.url);
+      if (promotions)
+        this.staticBudget.run(
+          () => {
+            promotions.apply(batch, intent, this.url);
+            return false;
+          },
+          () => promotions.dispose(),
+          runDegradations,
+          () => this.reportError('static-promotion: rule-error'),
+        );
+
       this.syncScroll();
     } finally {
       this.applying = false;

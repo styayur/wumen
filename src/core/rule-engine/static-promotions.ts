@@ -1,3 +1,4 @@
+import { boundedAdd, SafetyLimit } from './budget';
 import type { MutationBatch } from '@/core/observation';
 import type { FeatureFlags, FeatureId, SiteDefinition } from '@/shared/types';
 import type { DomLedger } from './ledger';
@@ -198,6 +199,7 @@ export class StaticPromotions {
   }
   dispose() {
     if (this.current.size && this.doc.documentElement) this.clearClones(this.doc.documentElement);
+    this.ledger.releaseRule(RULE);
     this.slots.clear();
     this.current.clear();
     this.content = null;
@@ -220,7 +222,7 @@ export class StaticPromotions {
     ) {
       const copy = el.textContent ?? '';
       if (copy.length < 700 && (OFFER.test(copy) || APP_PITCH.test(copy) || INVITE.test(copy)))
-        this.slots.add(el);
+        boundedAdd(this.slots, el);
     }
     if (!el.matches(CONTROL) || el.closest(BOUNDARY)) return;
     const action = label(el);
@@ -236,25 +238,32 @@ export class StaticPromotions {
       const text = clean(node.textContent);
       if (text.length > 580) break;
       if (text !== action && (INVITE.test(text) || OFFER.test(text) || APP_PITCH.test(text))) {
-        this.slots.add(node);
+        boundedAdd(this.slots, node);
         if (node.matches(SLOT) || node.querySelectorAll(CONTROL).length >= 2) break;
       }
     }
   }
   private discover(batch?: MutationBatch) {
     if (!batch) this.slots.clear();
+    else if (batch.removed.length)
+      for (const el of this.slots) if (!el.isConnected) this.slots.delete(el);
+    let examined = 0;
+    const visit = (node: Element) => {
+      if (++examined > 2048) throw new SafetyLimit('candidate-limit');
+      this.seed(node);
+    };
     for (const root of batch?.added ?? [this.doc.documentElement]) {
       if (this.current.size) this.clearClones(root);
-      if (root.matches(SEED)) this.seed(root);
-      if (root.childElementCount) root.querySelectorAll(SEED).forEach((el) => this.seed(el));
+      if (root.matches(SEED)) visit(root);
+      if (root.childElementCount) root.querySelectorAll(SEED).forEach(visit);
     }
     if (batch) {
-      for (const node of batch.attributes.keys()) if (node.matches(SEED)) this.seed(node);
-      for (const el of [...batch.text, ...batch.parents]) {
+      for (const node of batch.attributes.keys()) if (node.matches(SEED)) visit(node);
+      for (const el of new Set([...batch.text, ...batch.parents])) {
         const action = el.closest(CONTROL);
-        if (action) this.seed(action);
+        if (action) visit(action);
         else if (!el.matches(STOP) && el.childElementCount <= 8) {
-          if (el.matches(SLOT)) this.seed(el);
+          if (el.matches(SLOT)) visit(el);
           // A delayed pitch can arrive as a text node next to existing buttons.
           if (el.matches('h1,h2,h3,h4,p,span,div,section')) {
             const host = el.matches('h1,h2,h3,h4,p,span') ? el.parentElement : el;
@@ -271,7 +280,7 @@ export class StaticPromotions {
               )
             ) {
               const control = host.querySelector(CONTROL);
-              if (control) this.seed(control);
+              if (control) visit(control);
             }
           }
         }
@@ -377,6 +386,7 @@ export class StaticPromotions {
       !this.doc.querySelector(
         'iframe[src*="captcha"],[data-sitekey],input[autocomplete="one-time-code"]',
       );
+    const ancestors = new Set<Element>();
     const wanted = new Map<Element, Match>();
     for (const el of this.slots) {
       if (intent && !this.current.has(el)) this.manual.add(el);
@@ -393,8 +403,11 @@ export class StaticPromotions {
           this.slots.delete(el);
         continue;
       }
-      if ([...wanted.keys()].some((other) => el.contains(other))) continue;
-      for (const other of wanted.keys()) if (other.contains(el)) wanted.delete(other);
+      if (ancestors.has(el)) continue;
+      for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+        ancestors.add(parent);
+        wanted.delete(parent);
+      }
       const conflict = [...match.parts].some(([node, part]) => {
         const attr = part === 'hide' ? HIDDEN : PART;
         return (
