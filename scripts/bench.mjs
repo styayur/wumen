@@ -115,9 +115,9 @@ for (const [lane, dir] of lanes) {
         (filters[lane] ? filters[lane] + '{display:none!important}' : '') +
         '</style><body><header><a href="/login">Log in</a></header><main>' +
         content +
-        '<video controls></video></main><div id="slot">' +
+        '<a id="detail" href="#discussion">Comments</a><video controls muted></video></main><div id="slot">' +
         markup +
-        '</div>';
+        '</div><div id="discussion" style="margin-top:1200px"></div>';
       await page.route('**/*', (route) => {
         const req = route.request().url(),
           u = new URL(req);
@@ -127,6 +127,19 @@ for (const [lane, dir] of lanes) {
         return route.abort();
       });
       await page.goto(url);
+      // A local, silent video track. No network media or device capture.
+      await page.evaluate(() => {
+        const canvas = document.createElement('canvas'),
+          brush = canvas.getContext('2d');
+        const video = document.querySelector('video');
+        let frame = 0;
+        setInterval(() => {
+          brush.fillStyle = ++frame % 2 ? '#123456' : '#123457';
+          brush.fillRect(0, 0, canvas.width, canvas.height);
+        }, 100);
+        video.srcObject = canvas.captureStream(10);
+        video.play().catch(() => {});
+      });
       if (lane === 'no-login') {
         await page.evaluate(() => {
           window.browser = {
@@ -153,6 +166,33 @@ for (const [lane, dir] of lanes) {
           };
         });
       const state = await read();
+      const start = await page.evaluate(() => document.querySelector('main video')?.currentTime);
+      await page.mouse.move(800, 450);
+      await page.mouse.wheel(0, 420);
+      await page.waitForTimeout(450);
+      const interaction = await page.evaluate((start) => {
+        const video = document.querySelector('main video');
+        return {
+          playing: !!video && !video.paused && video.currentTime > start,
+          scrolled: scrollY > 50,
+        };
+      }, start);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      interaction.loginActionable = await page
+        .locator('header a[href="/login"]')
+        .click({ trial: true, timeout: 1500 })
+        .then(
+          () => true,
+          () => false,
+        );
+      interaction.navigated = await page
+        .locator('#detail')
+        .click({ timeout: 1500 })
+        .then(
+          () => page.evaluate(() => location.hash === '#discussion' && scrollY > 50),
+          () => false,
+        );
+      await page.evaluate(() => window.scrollTo(0, 0));
       let rollback = null;
       if (ext) {
         const worker =
@@ -169,7 +209,15 @@ for (const [lane, dir] of lanes) {
         rollback = await read();
         await worker.evaluate(async () => globalThis.chrome.storage.local.clear());
       }
-      results.push({ lane, sample, browser: context.browser().version(), state, rollback, errors });
+      results.push({
+        lane,
+        sample,
+        browser: context.browser().version(),
+        state,
+        interaction,
+        rollback,
+        errors,
+      });
       await page.close();
     }
   } finally {

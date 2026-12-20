@@ -126,5 +126,5 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const files = process.argv.slice(2);
   if (!files.length) throw new Error('Provide one or more completed soak reports');
   const data = files.map((f) => summarize(JSON.parse(readFileSync(f, 'utf8'))));
-  console.log(JSON.stringify(data, null, 2));
+  console.info(JSON.stringify(data, null, 2));
 }
