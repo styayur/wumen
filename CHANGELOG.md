@@ -2,7 +2,10 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 的结构，版本号遵循 SemVer。
 
-## [Unreleased] 0.8.0-dev.2 · Autonomy
+## [Unreleased] 0.8.0-dev.3 · Autonomy
+
+- 修复 Threads 侧栏文案变化时通用推广规则可能隐藏整个账号选择区的问题。未识别的链接或多个登录操作保留原样。
+- Keep the native Threads account chooser when the title or layout changes. A generic invitation rule cannot claim the full rail on a partial match.
 
 - 修复 Bilibili 顶部登录入口被当作推广隐藏的问题。独立检测该入口在启用和恢复后是否保留。此前三个开发构建的实站探针未识别这个非标准控件。
 - Preserve the native Bilibili sign-in control. Public probes now check the header separately, including on pages without dialogs.

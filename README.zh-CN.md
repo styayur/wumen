@@ -2,7 +2,7 @@
 
 Wumen 清理公开内容周围的登录弹窗、注册卡片、底部横幅和 App 推广。在已验证的 Threads 桌面布局上，开发版会收起推广列，保留原生登录入口和页脚。全局暂停或暂停当前站点可恢复页面。
 
-**开发版 0.8.0-dev.2** 包含 17 个适配器。在已测 LinkedIn 组织页和公开帖子中收起可选推广，保留原生登录。信息页显示支持等级。表单展开、结构变化或规则持续超出预算时，相关治理会撤销。[已发布的预览版](https://github.com/styayur/Wumen/releases/tag/v0.5.0-alpha.3) 仍覆盖原有 6 站。稳定版尚未通过验收，详见[验证结果与限制](docs/RESILIENCE.md)和[离线回放](docs/REPLAY.md)。[适应性实验](docs/ADAPTATION.md)与[自治维护](docs/AUTONOMY.md)均在扩展外运行。
+**开发版 0.8.0-dev.3** 包含 17 个适配器。在已测 LinkedIn 组织页和公开帖子中收起可选推广，保留原生登录。信息页显示支持等级。表单展开、结构变化或规则持续超出预算时，相关治理会撤销。[已发布的预览版](https://github.com/styayur/Wumen/releases/tag/v0.5.0-alpha.3) 仍覆盖原有 6 站。稳定版尚未通过验收，详见[验证结果与限制](docs/RESILIENCE.md)和[离线回放](docs/REPLAY.md)。[适应性实验](docs/ADAPTATION.md)与[自治维护](docs/AUTONOMY.md)均在扩展外运行。
 
 [安装 Chrome 扩展](#安装) · [English](README.md)
 

@@ -33,7 +33,8 @@ const zh = {
     applied: '已应用',
     user: '保留手动选择',
   },
-  currentRelease: 'v0.8.0-dev.2 修复了 Bilibili 顶部登录入口被隐藏的问题。主动登录时保留原生面板。',
+  currentRelease:
+    'v0.8.0-dev.3 保留 Bilibili 顶部登录入口。Threads 侧栏文案变化时保留原生账号选择。',
   statusPaused: '已暂停',
   statusNeedsPermission: '缺少浏览器访问权限',
   statusRestricted: '已启用 · 网站仍要求登录或受限',
@@ -163,7 +164,7 @@ const en: Dictionary = {
     user: 'User choice',
   },
   currentRelease:
-    'v0.8.0-dev.2 keeps the Bilibili header sign-in entry visible and preserves the panel when you open it.',
+    'v0.8.0-dev.3 keeps sign-in available in the Bilibili header and preserves the Threads account chooser when the sidebar changes.',
   statusPaused: 'Paused',
   statusNeedsPermission: 'Browser site access is missing',
   statusRestricted: 'Enabled · the site still requires login or is restricted',

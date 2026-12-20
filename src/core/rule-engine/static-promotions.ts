@@ -313,11 +313,18 @@ export class StaticPromotions {
     const controls = [...el.querySelectorAll(CONTROL)];
     if (!controls.length || controls.length > 6) return null;
     const auth = this.features['login-wall'] && this.allows('login-wall');
-    if (this.site.id === 'threads' && auth && [...el.children].some(threadTitle)) {
-      const parts = threadsParts(el, controls, content);
-      if (parts) return { kind: 'sidebar', parts };
-      // Never hide a whole account chooser if its layout or controls changed.
-      if (controls.some((control) => control.matches('a[href*="/login"]'))) return null;
+    if (this.site.id === 'threads') {
+      if (auth && [...el.children].some(threadTitle)) {
+        const parts = threadsParts(el, controls, content);
+        if (parts) return { kind: 'sidebar', parts };
+      }
+      // An unrecognized title, changed layout or missing title revision must
+      // never let the generic offer rule hide the account chooser wholesale.
+      if (
+        controls.some((control) => control.matches('a[href],[role="link"]')) ||
+        controls.filter((control) => AUTH_ACTION.test(label(control))).length > 1
+      )
+        return null;
     }
     const actions = controls.map(label);
     const app =
