@@ -1,11 +1,13 @@
 // A public response, an empty page or a missing upsell never proves recovery.
-export function assess({ blocked, before, after, runtime, scrolled, navigated }) {
+export function assess({ incomplete, blocked, before, after, runtime, scrolled, navigated }) {
   if (blocked || before?.blocked || after?.blocked) return ['BLOCKED', blocked || 'access-check'];
+  if (incomplete) return ['UNVERIFIED', 'incomplete-probe'];
   if (!before?.content) return ['UNVERIFIED', 'no-public-content'];
   if (!after || !runtime) return ['UNVERIFIED', 'missing-evidence'];
   if (!runtime.running || runtime.errors) return ['BROKEN', 'adapter-error'];
   if (!after.content) return ['UNVERIFIED', 'content-changed'];
   if (!before.promo) return ['UNVERIFIED', 'no-prompt-observed'];
+  if (after.promo && after.focusedForm) return ['UNVERIFIED', 'focused-form-protected'];
   if (after.promo) return ['DEGRADED', 'prompt-remains'];
   if (!runtime.matches) return ['UNVERIFIED', 'no-rule-evidence'];
   if (!after.interactive) return ['DEGRADED', 'content-obstructed'];

@@ -307,7 +307,7 @@ try {
 
   mkdirSync(path.dirname(outputPath), { recursive: true });
   writeFileSync(outputPath, `${JSON.stringify(result, null, 2)}\n`);
-  console.log(`wrote ${outputPath}`);
+  console.info(`wrote ${outputPath}`);
 } finally {
   await context.close();
 }

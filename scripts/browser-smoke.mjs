@@ -98,7 +98,7 @@ for (const channel of process.argv.slice(2)) {
     result.removed =
       (await page.locator('#portal').isVisible()) &&
       !(await page.locator('[data-wumen-hidden]').count());
-    assert.ok(result.hidden && result.ready && result.removed);
+    assert.ok(result.install && result.hidden && result.ready && result.removed);
   } catch (error) {
     result.failure = error.message.split('\n')[0];
     process.exitCode = 1;

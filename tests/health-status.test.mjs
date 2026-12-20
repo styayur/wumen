@@ -26,6 +26,14 @@ test('an untested clean page, missing runtime, lost content or missing interacti
     assert.equal(assess({ ...sample, ...patch })[0], 'UNVERIFIED');
   }
 });
+test('protected forms and missing evidence cannot issue regression warnings', () => {
+  assert.equal(
+    assess({ ...sample, after: { content: 5, promo: 1, focusedForm: true } })[0],
+    'UNVERIFIED',
+  );
+  assert.equal(assess({ ...sample, incomplete: true })[0], 'UNVERIFIED');
+  assert.equal(assess({ ...sample, incomplete: true, blocked: 'http-403' })[0], 'BLOCKED');
+});
 test('distinguishes regression symptoms from verified recovery', () => {
   assert.equal(assess(sample)[0], 'HEALTHY');
   assert.equal(assess({ ...sample, after: { content: 5, promo: 1 } })[0], 'DEGRADED');

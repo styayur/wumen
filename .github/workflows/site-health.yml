@@ -3,6 +3,13 @@ on:
   schedule:
     - cron: '17 4 * * 2,5'
   workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/site-health.yml
+      - scripts/site-health.mjs
+      - scripts/health-status.mjs
+      - src/shared/social-sites.ts
+      - src/core/rule-engine/prompts.ts
 
 permissions:
   contents: read
@@ -14,6 +21,7 @@ concurrency:
 
 jobs:
   probe:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
@@ -29,6 +37,7 @@ jobs:
       - run: pnpm build && pnpm audit:manifest && node --test tests/health-status.test.mjs
       - run: pnpm exec playwright install --with-deps chromium
       - name: Read last observation from this branch
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -15,8 +15,8 @@ for (const size of sizes) {
     .resize(size, size)
     .png({ compressionLevel: 9 })
     .toFile(path.join(outputDir, `${size}.png`));
-  console.log(`generated public/icon/${size}.png`);
+  console.info(`generated public/icon/${size}.png`);
 }
 
 await copyFile(source, path.join(outputDir, 'wumen.svg'));
-console.log('generated public/icon/wumen.svg');
+console.info('generated public/icon/wumen.svg');

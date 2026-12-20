@@ -90,6 +90,11 @@ async function inspect(page, selector) {
       content: items.length,
       interactive: hit,
       promo,
+      focusedForm: overlays.some(
+        (e) =>
+          e.contains(document.activeElement) &&
+          document.activeElement?.matches('input,textarea,[contenteditable]'),
+      ),
       dialogs: overlays.length,
       marked: document.querySelectorAll('[data-wumen-hidden]').length,
       media: all('img,video').filter((m) => m.naturalWidth > 100 || m.readyState >= 2).length,
@@ -241,8 +246,12 @@ if (!queue.length) throw new Error('No known site selected');
 async function run() {
   while (queue.length) {
     const [site, target] = queue.shift();
-    const row = await sample(site, target);
-    const [status, reason] = row.incomplete ? ['UNVERIFIED', 'incomplete-probe'] : assess(row);
+    const row = await sample(site, target).catch(() => ({
+      site,
+      host: target[0],
+      incomplete: true,
+    }));
+    const [status, reason] = assess(row);
     const last = history.find((r) => r.site === site)?.lastHealthy;
     const lastHealthy =
       status === 'HEALTHY'
@@ -264,4 +273,5 @@ async function run() {
     save();
   }
 }
-await Promise.all([run(), run()]);
+await run();
+if (results.some((row) => row.incomplete)) process.exitCode = 1;

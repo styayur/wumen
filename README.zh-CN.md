@@ -1,6 +1,8 @@
 # Wumen 无门
 
-在授权的六个站点上隐藏遮挡已有内容的弹窗、广告和 App 提示，恢复滚动与复制。暂停扩展可撤销页面修改。
+Wumen 清理遮挡公开内容的登录弹窗和 App 推广，可全局暂停或暂停当前站点以恢复页面。
+
+**开发版 0.6.0-dev.1** 新增 11 个实验性站点。[已发布的预览版](https://github.com/styayur/Wumen/releases/tag/v0.5.0-alpha.3) 仍覆盖原有 6 站。稳定版尚未通过验收，详见[验证结果与限制](docs/RESILIENCE.md)。
 
 [安装 Chrome 扩展](#安装) · [English](README.md)
 
@@ -26,7 +28,7 @@ Playwright 测试截图，来自 alpha.2。
 | 视频体验增强     | 开启 |
 | 推荐内容过滤     | 关闭 |
 
-六个受支持站点默认均为开启。用户暂停某个站点后，状态会持久化；撤销权限或从 Chrome 管理页移除访问后，该站点保持停用，重新授权也不会自动恢复，必须再次手动开启。
+授权后默认启用。全局暂停保留各站点的独立选择。撤销访问权限后，对应站点会保持停用，重新授权后需手动开启。
 
 ## 支持平台
 
@@ -50,9 +52,11 @@ Playwright 测试截图，来自 alpha.2。
 - `storage`：保存本地设置。
 - `scripting`：在已授权站点按需补注入。
 - `activeTab`：用户点击扩展时访问当前标签页。
-- 十三条精确 host origin：`www.zhihu.com`、`zhuanlan.zhihu.com`、`www.xiaohongshu.com`、`www.douyin.com`、`www.bilibili.com`、`space.bilibili.com`、`live.bilibili.com`、`t.bilibili.com`、`search.bilibili.com`、`weibo.com`、`s.weibo.com`、`rednote.com`、`www.rednote.com`。
+- 已发布的 alpha.3 使用 13 条主机匹配规则，覆盖 `www.zhihu.com`、`zhuanlan.zhihu.com`、`www.xiaohongshu.com`、`www.douyin.com`、`www.bilibili.com`、`space.bilibili.com`、`live.bilibili.com`、`t.bilibili.com`、`search.bilibili.com`、`weibo.com`、`s.weibo.com`、`rednote.com`、`www.rednote.com`。
 
-不申请 `<all_urls>`、`cookies`、`history`、`tabs` 或其他无关权限；host 权限逐平台列出实际存在用户网页的 origin，子域接口与 CDN 不在授权范围内。RedNote 只声明 `https://rednote.com/*` 与 `https://www.rednote.com/*`，不使用通配子域。内容脚本通过静态 `content_scripts` 在这些站点以 `document_start` 运行，因此安装并允许访问后无需逐站点点击「开启增强」。从 v0.3.0-rc.1 及更早版本升级时，旧的通配授权自动覆盖新的精确 origin，无需重新授权。
+- 开发版新增 11 条 HTTPS 匹配规则，共 24 条。新增主机为 www.threads.com、www.instagram.com、www.reddit.com、x.com、www.facebook.com、www.pinterest.com、www.quora.com、www.tiktok.com、www.linkedin.com、www.youtube.com、medium.com。实验性适配仅处理公开内容上的登录和应用推广，详见[授权清单](scripts/audit-manifest.mjs)。
+
+不申请 `<all_urls>`、`cookies`、`history`、`tabs` 或其他无关权限；host 权限逐平台列出实际存在用户网页的 origin，子域接口与 CDN 不在授权范围内。RedNote 只声明 `https://rednote.com/*` 与 `https://www.rednote.com/*`，不使用通配子域。内容脚本通过静态 `content_scripts` 在这些站点以 `document_start` 运行，因此安装并允许访问后无需逐站点点击「开启增强」。升级后浏览器可能要求确认新增的站点权限。
 
 用户仍可在 Chrome 扩展管理页按站点撤销访问，或使用 Popup 右上角开关暂停。撤销某个平台的权限会同时停用该平台的全局增强，并让所有已打开的该平台标签页恢复原状；其他平台不受影响。重新授权后需要再次主动开启。
 
@@ -80,7 +84,7 @@ pnpm install
 pnpm build
 ```
 
-加载 `.output/chrome-mv3`。
+在 Chrome 或 Edge 加载 `.output/chrome-mv3`。Firefox 临时测试可运行 `pnpm build:firefox`，再到 `about:debugging` 加载 `.output/firefox-mv3/manifest.json`。当前没有签名的 Firefox 发行版。
 
 ## 开发
 

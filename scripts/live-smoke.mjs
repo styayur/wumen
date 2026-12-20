@@ -147,5 +147,5 @@ writeFileSync(
   outputPath,
   `${JSON.stringify({ measuredAt: new Date().toISOString(), results }, null, 2)}\n`,
 );
-console.log(`wrote ${outputPath}`);
+console.info(`wrote ${outputPath}`);
 await context.close();
