@@ -1,3 +1,4 @@
+import { protectsNative, nativeLogin } from '../native-controls';
 import { CompanyInvitations } from './invitations';
 import { PageIntent } from './intent';
 import { rail } from '../rule-spec/rail';
@@ -53,8 +54,6 @@ const HIDE_ACTIONS: ReadonlySet<RuleAction> = new Set<RuleAction>([
 const LOGIN_CLASS = /login|signin|sign-in|passport|signflow|auth/i;
 const LOGIN_TEXT = /登录|登入|注册|扫码|密码|手机号|sign\s?in|log\s?in/i;
 const MASK_CLASS = /mask|backdrop|overlay|shade|cover|layer/i;
-const NATIVE_CONTROLS =
-  'video,audio,canvas,nav,[role="navigation"],[role="search"],form,[data-sitekey],iframe[src*="captcha" i],input[autocomplete="one-time-code"]';
 const LOGIN_TRIGGER_TEXT = /登录|登入|注册|扫码|log\s?in|sign\s?in/i;
 const LOGIN_TRIGGER_SELECTOR = 'button, a, [role="button"], [class*="login"], [class*="signin"]';
 /**
@@ -195,6 +194,12 @@ export class RuleEngine {
       );
       this.observedAttributes.push(
         'href',
+        'role',
+        'tabindex',
+        'aria-haspopup',
+        'aria-controls',
+        'type',
+        'src',
         'aria-label',
         'data-testid',
         'data-test-id',
@@ -207,7 +212,7 @@ export class RuleEngine {
     }
     if (this.site?.id === 'linkedin') {
       this.company = new CompanyInvitations();
-      this.observedAttributes.push('title', 'src', 'autocomplete', 'type');
+      this.observedAttributes.push('title', 'autocomplete');
     }
     if (this.site?.semanticPrompts) {
       this.prompts = new SocialPrompts(
@@ -217,7 +222,7 @@ export class RuleEngine {
         this.instanceId,
         this.features,
       );
-      this.observedAttributes.push('aria-modal', 'open', 'bundlename', 'tabindex');
+      this.observedAttributes.push('aria-modal', 'open', 'bundlename');
     }
     // Intent listeners attach at construction: a user can start typing into a
     // login form, or click a login trigger, before the first apply() runs, and
@@ -326,10 +331,11 @@ export class RuleEngine {
       const intent = this.hasActiveLoginIntent();
       const explicitDialog = intent || this.intent.protectDialog(this.now());
       const { prompts, promotions } = this;
+      const login = nativeLogin(this.doc);
       if (
         prompts &&
         this.socialBudget.run(
-          () => prompts.apply(batch, explicitDialog, this.url, this.intent.interacted),
+          () => prompts.apply(batch, explicitDialog, this.url, this.intent.interacted, login),
           () => prompts.dispose(),
           runDegradations,
           () => this.reportError('social-prompt: rule-error'),
@@ -339,7 +345,7 @@ export class RuleEngine {
       if (promotions)
         this.staticBudget.run(
           () => {
-            promotions.apply(batch, intent, this.url);
+            promotions.apply(batch, intent, this.url, login);
             return false;
           },
           () => promotions.dispose(),
@@ -572,6 +578,12 @@ export class RuleEngine {
       return true;
     }
 
+    if (
+      rule.featureId === 'login-wall' &&
+      this.isMaskLike(element) &&
+      !this.documentHasLoginModal()
+    )
+      return true;
     if (rule.guard?.requireLoginSignal && !this.hasLoginEvidence(element)) {
       return true;
     }
@@ -597,11 +609,8 @@ export class RuleEngine {
 
   private isProtected(element: Element, rule: DomPlan): boolean {
     this.metrics.countProtect();
-    if (this.protects(element) || element.matches(NATIVE_CONTROLS)) {
-      return true;
-    }
     this.metrics.countScan(element);
-    if (element.querySelector(NATIVE_CONTROLS)) {
+    if (this.protects(element) || protectsNative(element, rule.featureId === 'login-wall')) {
       return true;
     }
 
@@ -682,8 +691,8 @@ export class RuleEngine {
         return Array.from(this.doc.querySelectorAll(rule.match.selector)).some(
           (candidate) =>
             this.looksLikeLogin(candidate) &&
-            !candidate.matches(NATIVE_CONTROLS) &&
-            !candidate.querySelector(NATIVE_CONTROLS),
+            !this.isProtected(candidate, rule) &&
+            !this.isMaskLike(candidate),
         );
       } catch {
         return false;
@@ -860,6 +869,12 @@ export class RuleEngine {
       return false;
     }
 
+    if (
+      rule.featureId === 'login-wall' &&
+      this.isMaskLike(element) &&
+      !this.documentHasLoginModal()
+    )
+      return false;
     if (rule.guard?.requireLoginSignal && !this.hasLoginEvidence(element)) {
       return false;
     }

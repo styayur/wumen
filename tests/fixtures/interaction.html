@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Public story</title>
+  <style>
+    html {
+      scroll-behavior: auto;
+    }
+    body {
+      min-height: 2700px;
+    }
+    button,
+    input,
+    a {
+      font: 18px sans-serif;
+      margin: 8px;
+    }
+    main {
+      height: 1800px;
+    }
+    video {
+      display: block;
+      width: 280px;
+      height: 158px;
+      background: #242424;
+    }
+  </style>
+  <header>
+    <nav>
+      <a id="detail" href="?detail=1">Read detail</a>
+      <button id="entry" class="SURFACE" aria-haspopup="dialog">Log in</button>
+    </nav>
+    <form id="find" role="search"><input type="search" id="query" /><button>Search</button></form>
+    <output id="result"></output>
+  </header>
+  <main>
+    <article id="story" class="RichText note-content WB_text note-item bili-video-card">
+      <h1 id="heading">Public story</h1>
+      <p>
+        Public story with text that stays readable during navigation, login, playback and any layout
+        change.
+      </p>
+      <a href="/post/item">Public details</a>
+    </article>
+    <div id="player" data-e2e="feed-active-video"><video muted playsinline></video></div>
+    <button id="play">Play</button><button id="swap">Next</button
+    ><button id="full">Fullscreen</button>
+    <div id="recycled" class="SURFACE">
+      <a id="account" href="#account">Log in with username instead</a>
+    </div>
+    <dialog id="panel" class="SURFACE">
+      <form method="dialog"><input id="field" type="text" /><button>Submit</button></form>
+    </dialog>
+    <output id="submitted"></output>
+  </main>
+  <script>
+    const el = (id) => document.getElementById(id);
+    el('find').onsubmit = (e) => {
+      e.preventDefault();
+      el('result').value = el('query').value;
+    };
+    el('detail').onclick = (e) => {
+      e.preventDefault();
+      history.pushState({ detail: true }, '', e.currentTarget.href);
+      render();
+    };
+    function render() {
+      el('heading').textContent = history.state?.detail ? 'Detail view' : 'Public story';
+    }
+    window.addEventListener('popstate', render);
+    el('entry').onclick = () => el('panel').showModal();
+    el('panel').querySelector('form').onsubmit = () => (el('submitted').value = el('field').value);
+    el('account').onclick = (e) => {
+      e.preventDefault();
+      el('account').dataset.used = 'yes';
+    };
+    let source = 0;
+    async function change() {
+      const video = document.querySelector('video');
+      video.srcObject?.getTracks().forEach((t) => t.stop());
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      const n = ++source;
+      function draw() {
+        if (n !== source) return;
+        ctx.fillStyle = n === 1 ? '#a55' : '#3b8';
+        ctx.fillRect(0, 0, 300, 150);
+        ctx.fillStyle = 'white';
+        ctx.fillText(String(performance.now()), 5, 30);
+        requestAnimationFrame(draw);
+      }
+      draw();
+      const stream = canvas.captureStream(15);
+      const recorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8' });
+      const chunks = [];
+      const started = new Promise((resolve) => {
+        recorder.ondataavailable = (e) => {
+          if (e.data.size) {
+            chunks.push(e.data);
+            resolve();
+          }
+        };
+      });
+      const recorded = new Promise((resolve) => (recorder.onstop = resolve));
+      recorder.start(120);
+      await started;
+      await new Promise((resolve) => setTimeout(resolve, 550));
+      recorder.stop();
+      await recorded;
+      stream.getTracks().forEach((track) => track.stop());
+      if (video.src) URL.revokeObjectURL(video.src);
+      video.src = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' }));
+      video.loop = true;
+      video.dataset.source = String(n);
+      video.muted = true;
+      video.volume = 0.35;
+      video.defaultPlaybackRate = 1.25;
+      await video.play();
+      video.playbackRate = 1.25;
+    }
+    el('play').onclick = el('swap').onclick = change;
+    el('full').onclick = () => el('player').requestFullscreen();
+  </script>
+</html>

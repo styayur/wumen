@@ -1,3 +1,5 @@
+import { AUTH_ACTION, RESTRICTED, PRIVATE_ROUTE } from '../native-controls';
+export { AUTH_ACTION, RESTRICTED, PRIVATE_ROUTE };
 import { boundedAdd } from './budget';
 import { commitSurface, type Change } from './transaction';
 import type { MutationBatch } from '@/core/observation';
@@ -12,12 +14,6 @@ const SURFACE = MODAL + ',' + CARD;
 const ACTION = 'button,a[href],[role="button"],[role="link"]';
 const PROTECTED =
   'main,article,nav,video,canvas,audio,[role="main"],[role="article"],[role="feed"],[contenteditable="true"],textarea,iframe,[autocomplete="one-time-code"],[autocomplete*="cc-"],[data-sitekey]';
-export const RESTRICTED =
-  /see this post|(?:log ?in|sign in) to (?:see|view) .{0,65}(?:post|video|reel)|查看(?:这篇|此)帖子|查看(?:這篇|這則|此)貼文|登入後查看|登录后查看|(?:登入|登录)以查看.{0,55}(?:貼文|帖子|影片|视频)|ログインしてこの投稿|この投稿を見る|(?:投稿|動画|リール)を見るには|captcha|challenge|verify|verification|security check|confirm your|one.time code|age.{0,10}(?:check|gate|limit)|over 18|18\+|sensitive content|adult content|members.only|subscri(?:be|ption)|premium|paywall|purchase|consent|cookie|privacy choices|验证码|驗證|验证|安全检查|人机|付费|付費|会员|會員|訂閱|订阅|年[龄齡]|認証|確認|有料|年齢|センシティブ|課金/i;
-export const PRIVATE_ROUTE =
-  /\/(?:accounts?|auth|login|log-in|signin|sign-in|signup|register|i\/flow|oauth|checkpoint|challenge|captcha|security|verify|settings|messages|direct|checkout|premium|subscribe)(?:\/|$)/i;
-export const AUTH_ACTION =
-  /^(?:log ?in|sign ?in|sign ?up|join now|create (?:a |new )?account|continue with (?:instagram|facebook|google)|(?:使用?|用|透過|通過|通过)?\s*(?:Instagram|Facebook|Google)?\s*(?:登录|登入|注册|註冊)|ログイン|新規登録|アカウントを作成|Instagramで(?:続行|ログイン)|(?:代わりに)?ユーザーネームでログイン|使用\s*Instagram\s*帳號繼續|iniciar sesión|registrarte|se connecter|s’inscrire|anmelden|registrieren)/i;
 export const INVITE =
   /join threads|say more with threads|sign up (?:and|to|for)|see more (?:from|on)|see photos|log ?in (?:to|or)|sign in to|join (?:reddit|today|now)|create (?:a |new )?account|never miss|new to |more on |加入\s*Threads|在\s*Threads|注册就|註冊就|注册即|立即注册|註冊即|註冊以確保不錯過|立即註冊|登录以|登入以|查看更多|更多.{0,10}(?:内容|內容)|Threads[にで]|登録して|ログインして|もっと見る|regístrate para|inscrivez-vous|melde dich/i;
 const APP_ACTION =
@@ -230,6 +226,7 @@ export class SocialPrompts {
     intent: boolean,
     url: string,
     interacted = false,
+    login: (surface: Element) => boolean = () => false,
   ): boolean {
     if (
       batch &&
@@ -258,6 +255,7 @@ export class SocialPrompts {
     }
     const content = this.content;
     const desired = new Map<Element, Element>();
+    const loginTargets = new Set<Element>();
     let otherModal = false,
       modal = false;
     const safe =
@@ -278,7 +276,7 @@ export class SocialPrompts {
         safe && !this.manual.has(surface) && !surface.contains(content)
           ? classify(surface, this.features, this.site)
           : null;
-      if (!kind || !content) {
+      if (!kind || !content || (kind !== 'app-download' && !login(surface))) {
         if (surface.matches(MODAL) && (this.owned.has(surface) || surface.getClientRects().length))
           otherModal = true;
         continue;
@@ -301,6 +299,10 @@ export class SocialPrompts {
             : surface;
       if (target.hasAttribute(HIDDEN) && !this.ledger.owns(target, HIDDEN, RULE)) continue;
       if (!previous && !surface.getClientRects().length) continue;
+      if (kind !== 'app-download') {
+        if (!login(target)) continue;
+        loginTargets.add(target);
+      }
       desired.set(surface, target);
       count(kind);
       if (!this.seen.has(surface)) {
@@ -357,7 +359,15 @@ export class SocialPrompts {
       [...desired.keys()].some((el) => el.matches(MODAL) && el.contains(this.doc.activeElement))
         ? this.doc.activeElement
         : null;
-    if (content) commitSurface(this.ledger, RULE, content, changes, undefined, autoFocus);
+    if (content)
+      commitSurface(
+        this.ledger,
+        RULE,
+        content,
+        changes,
+        () => [...loginTargets].every(login),
+        autoFocus,
+      );
     for (const [surface, target] of desired) this.owned.set(surface, target);
     if (unlock) count('scroll-lock');
     return unlock;

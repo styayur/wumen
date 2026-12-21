@@ -38,10 +38,12 @@ const manifestTarget = development
   : /^0\.5\.0-alpha\.\d+$/.test(version)
     ? version.replace('0.5.0-alpha.', '0.5.0.')
     : version.split('-')[0];
-const candidate = process.argv.includes('--candidate');
+const prepare = process.argv.includes('--prepare-evidence');
+const candidate = process.argv.includes('--candidate') || prepare;
+const commit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 if (candidate && !versionArg) throw new Error('--candidate requires --version');
 const releaseEvidence = path.join(root, '.cache', `release-${version}`);
-const assetOrigin = candidate ? 'local-candidate' : 'downloaded';
+const assetOrigin = prepare ? 'quarantine' : candidate ? 'local-candidate' : 'downloaded';
 const freshScenario = `fresh-install-${assetOrigin}`;
 const migrateScenario = `migrate-v1-${assetOrigin}`;
 const RELEASE_DIR = versionArg
@@ -426,11 +428,6 @@ async function scenarioFreshInstall() {
   rmSync(profileDir, { recursive: true, force: true });
   extractZip(RELEASE_ZIP, extensionDir);
 
-  if (modern && !version.includes('-')) {
-    const gate = readiness(undefined, extensionDir);
-    if (gate.releaseGate !== 'PASS')
-      throw new Error('Release evidence blocked\n' + gate.issues.join('\n'));
-  }
   const manifestVersion = readManifestVersion(extensionDir);
   expectTrue(manifestVersion === manifestTarget, scenario, 'manifest-version', manifestVersion);
 
@@ -501,19 +498,24 @@ async function scenarioFreshInstall() {
 
   const rednoteZh = await openPage(context, REDNOTE_ZH_URL);
   expectTrue(
-    await waitEnhanced(rednoteZh, '#login-modal', 'data-wumen-gate-login'),
+    (await waitEnhanced(rednoteZh, '#open-app')) &&
+      (await rednoteZh.locator('.phone-input').isVisible()),
     scenario,
-    'rednote-zh-login-hidden',
+    'rednote-zh-login-usable',
   );
+  await rednoteZh.locator('.phone-input').focus();
+  await rednoteZh.keyboard.press('1');
   await sleep(400);
   expectTrue(
     await rednoteZh.evaluate(
       () =>
         document.querySelectorAll('.note-item').length === 3 &&
-        !document.documentElement.classList.contains('reds-lock-scroll'),
+        document.activeElement === document.querySelector('.phone-input') &&
+        document.activeElement.value === '1' &&
+        document.documentElement.classList.contains('reds-lock-scroll'),
     ),
     scenario,
-    'rednote-zh-notes-usable-scroll-released',
+    'rednote-zh-login-focus-and-scroll-lock-preserved',
   );
   expectTrue(
     (await rednoteZh.locator('[data-wumen-restricted]').count()) === 0,
@@ -829,7 +831,8 @@ async function main() {
   const digests = Object.fromEntries(
     [...archives, SUMS_FILE].map((f) => [path.basename(f), digest(f)]),
   );
-  const releaseId = versionArg && !candidate ? verifyAssets(version, digests) : null;
+  const releaseId =
+    versionArg && !candidate ? verifyAssets(version, digests, undefined, commit) : null;
   rmSync(WORK_DIR, { recursive: true, force: true });
   mkdirSync(WORK_DIR, { recursive: true });
   const builds = {};
@@ -863,11 +866,17 @@ async function main() {
     );
   }
   if (CHECKS.some((c) => !c.passed)) throw new Error('Archive version or parity check failed');
-  if (modern && !version.includes('-')) {
-    const root = process.env.HEALTH_OUT || '.cache/health';
-    const approval = JSON.parse(readFileSync(path.join(root, 'acceptance.json'), 'utf8'));
-    if (approval.firefoxSha256 !== builds.firefox.buildSha256)
-      throw new Error('Unreviewed Firefox build');
+  if (modern && !version.includes('-') && !prepare) {
+    const gate = readiness(
+      undefined,
+      path.join(WORK_DIR, 'chrome'),
+      path.join(WORK_DIR, 'firefox'),
+    );
+    if (
+      gate.releaseGate !== 'PASS' ||
+      Object.keys(digests).some((k) => gate.proof.assets[k] !== digests[k])
+    )
+      throw Error('Release evidence blocked or unapproved archive');
   }
   const fresh = await scenarioFreshInstall();
   const migrated = await scenarioMigrateFromV020();
@@ -875,6 +884,8 @@ async function main() {
   const failed = CHECKS.filter((check) => !check.passed);
   const result = {
     generatedAt: new Date().toISOString(),
+    commit,
+    ...(prepare ? { releaseGate: 'BLOCKED', purpose: 'verification-only' } : {}),
     release: `v${version}`,
     assetOrigin,
     releaseId,

@@ -3,6 +3,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { buildEvidence } from './build-evidence.mjs';
+import { hitTest } from './hit-test.mjs';
 import { metaLocale } from './health-status.mjs';
 import { targets, protectedRoute } from './public-targets.mjs';
 
@@ -31,7 +32,9 @@ export async function publicEntries(context, channel, dir, out) {
   const folder = path.join(out, 'entries', channel, String(viewport.width), locale);
   mkdirSync(folder, { recursive: true });
   const file = path.join(folder, 'health.json');
-  for (const site of ['threads', 'bilibili', 'linkedin']) {
+  const selected = process.env.ENTRY_SITES?.split(',');
+  for (const site of ['threads', 'bilibili', 'linkedin', 'rednote']) {
+    if (selected ? !selected.includes(site) : site === 'rednote') continue;
     const [host, selector] = targets[site];
     const page = await context.newPage();
     const row = {
@@ -82,7 +85,7 @@ export async function publicEntries(context, channel, dir, out) {
           ).filter(
             (e) =>
               !e.closest('form,[role=dialog]') &&
-              (site !== 'threads' ||
+              (!['threads', 'rednote'].includes(site) ||
                 /^(log in|sign in|log in with username instead|登录|登入|改用账号登录|改以用戶名稱登入|ログイン|代わりにユーザーネームでログイン|.*用户名.*登录.*)$/i.test(
                   e.innerText?.trim() || '',
                 )),
@@ -125,14 +128,9 @@ export async function publicEntries(context, channel, dir, out) {
       }
       // A hit test does not activate a link or submit any form.
       if (site === 'bilibili' && info.entries === 1) {
-        row.entryHit = await page
-          .locator('.header-avatar-unlogin-wrap:visible')
-          .getByText('登录', { exact: true })
-          .click({ trial: true, timeout: 3000 })
-          .then(
-            () => true,
-            () => false,
-          );
+        row.entryHit = await hitTest(
+          page.locator('.header-avatar-unlogin-wrap:visible').getByText('登录', { exact: true }),
+        );
       }
       if (!info.content) row.reason = 'no-public-content';
       else if (!info.interactive) row.reason = 'hit-test-inconclusive';

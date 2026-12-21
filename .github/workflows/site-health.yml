@@ -13,6 +13,8 @@ on:
       - scripts/build-evidence.mjs
       - scripts/health-status.mjs
       - scripts/health-window.mjs
+      - scripts/health-cycle.mjs
+      - scripts/github-artifact.mjs
       - tests/health-window.test.mjs
       - scripts/domain-coverage.mjs
       - scripts/promotion-probe.mjs
@@ -46,6 +48,8 @@ jobs:
     outputs:
       probe: ${{ steps.window.outputs.probe }}
       prior: ${{ steps.window.outputs.prior }}
+      cycle: ${{ steps.window.outputs.cycle }}
+      created: ${{ steps.window.outputs.created }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,6 +63,7 @@ jobs:
         id: window
         if: github.event_name != 'pull_request'
         env:
+          CRON: ${{ github.event.schedule }}
           GH_TOKEN: ${{ github.token }}
         run: node scripts/health-window.mjs
 
@@ -68,6 +73,7 @@ jobs:
     outputs:
       plan: ${{ steps.plan.outputs.plan }}
       prior: ${{ needs.window.outputs.prior }}
+      cycle: ${{ needs.window.outputs.cycle }}
     timeout-minutes: 35
     runs-on: ubuntu-latest
     steps:
@@ -83,14 +89,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build && pnpm audit:manifest && node --test tests/health-status.test.mjs
       - run: pnpm exec playwright install --with-deps chromium
-      - name: Read last scheduled report from this branch
-        if: needs.window.outputs.prior != ''
+      - name: Verify schedule history and restore the preceding cycle
+        if: github.event_name == 'schedule'
         env:
+          CRON: ${{ github.event.schedule }}
+          CYCLE: ${{ needs.window.outputs.cycle }}
           GH_TOKEN: ${{ github.token }}
           PRIOR: ${{ needs.window.outputs.prior }}
-        run: |
-          [[ "$PRIOR" =~ ^[0-9]+$ ]]
-          gh run download "$PRIOR" -n site-health -D .cache/prior-health || echo "::warning::No previous health artifact available"
+        run: node scripts/health-window.mjs restore
       - name: Check all sites and localized Threads and Instagram dialogs
         run: |
           status=0
@@ -119,6 +125,13 @@ jobs:
           decision=$(node scripts/maintenance.mjs observe)
           echo "decision=$decision" >> "$GITHUB_OUTPUT"
           echo "Maintenance decision — $decision" >> "$GITHUB_STEP_SUMMARY"
+      - name: Bind complete observations to this schedule cycle
+        if: github.event_name == 'schedule'
+        env:
+          CRON: ${{ github.event.schedule }}
+          CYCLE: ${{ needs.window.outputs.cycle }}
+          RUN_CREATED: ${{ needs.window.outputs.created }}
+        run: node scripts/health-cycle.mjs
       - name: Check for a narrow regression on the default branch
         id: plan
         if: github.event_name == 'schedule' && github.ref_name == github.event.repository.default_branch && steps.audit.outputs.decision == 'request-independent-reproduction'
@@ -141,13 +154,15 @@ jobs:
           name: site-health
           path: |
             .cache/health/readiness.json
+            .cache/health/cycle.json
+            .cache/health/trend.json
             .cache/health/maintenance.json
             .cache/health/domains.json
             .cache/health/health.json
             .cache/health/matrix.md
             .cache/health/*/health.json
             .cache/health/*/matrix.md
-          retention-days: 30
+          retention-days: 90
           if-no-files-found: error
 
   reproduce:
@@ -175,12 +190,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PRIOR: ${{ needs.probe.outputs.prior }}
+          CYCLE: ${{ needs.probe.outputs.cycle }}
+          CRON: ${{ github.event.schedule }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           [[ "$PRIOR" =~ ^[0-9]+$ ]]
-          gh run download "$PRIOR" -n site-health -D .cache/prior-health
-          gh run download "$GITHUB_RUN_ID" -n site-health -D .cache/health
+          node scripts/health-window.mjs restore
           unset GH_TOKEN
           HEALTH_OUT=.cache/repeat node scripts/site-health.mjs threads
           confirmed=$(node scripts/repair-plan.mjs confirm)

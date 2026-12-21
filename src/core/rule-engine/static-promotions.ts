@@ -366,7 +366,12 @@ export class StaticPromotions {
     return { kind, parts: new Map([[el, 'hide']]) };
   }
 
-  apply(batch: MutationBatch | undefined, intent: boolean, url: string) {
+  apply(
+    batch: MutationBatch | undefined,
+    intent: boolean,
+    url: string,
+    login: (surface: Element) => boolean = () => false,
+  ) {
     this.discover(batch);
     if (!this.slots.size && !this.current.size) {
       this.content = null;
@@ -396,6 +401,13 @@ export class StaticPromotions {
     for (const el of this.slots) {
       if (intent && !this.current.has(el)) this.manual.add(el);
       const match = safe && content ? this.classify(el, content, this.current.get(el)) : null;
+      if (
+        match &&
+        match.kind !== 'app' &&
+        ![...match.parts.values()].includes('login') &&
+        !login(el)
+      )
+        continue;
       if (!match) {
         const text = el.textContent ?? '';
         if (
@@ -438,7 +450,12 @@ export class StaticPromotions {
           this.instance + ':' + (part === 'hide' ? RULE : part),
         ]);
     }
-    if (content) commitSurface(this.ledger, RULE, content, changes);
+    if (content)
+      commitSurface(this.ledger, RULE, content, changes, () =>
+        [...wanted].every(
+          ([el, m]) => m.kind === 'app' || [...m.parts.values()].includes('login') || login(el),
+        ),
+      );
     for (const [el, match] of wanted) this.current.set(el, match);
   }
 }

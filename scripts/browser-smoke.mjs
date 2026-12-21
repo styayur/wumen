@@ -1,43 +1,12 @@
 // Temporary profiles. Only an explicit PUBLIC_ENTRIES output directory opts
 // in to a separate public entry check before the offline install/uninstall test.
 import { layout, publicEntries } from './browser-compat.mjs';
+import { hitTest } from './hit-test.mjs';
 import { chromium, firefox } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { createServer } from 'node:net';
+import { freePort, bidi } from './browser-session.mjs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-
-async function freePort() {
-  const server = createServer();
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const port = server.address().port;
-  await new Promise((resolve) => server.close(resolve));
-  return port;
-}
-async function bidi(port) {
-  const ws = new WebSocket('ws://127.0.0.1:' + port + '/session');
-  await new Promise((resolve, reject) => {
-    ws.onopen = resolve;
-    ws.onerror = () => reject(Error('Firefox BiDi unavailable'));
-  });
-  let id = 0;
-  function send(method, params) {
-    return new Promise((resolve, reject) => {
-      const current = ++id;
-      const timer = setTimeout(() => reject(Error(method + ' timeout')), 8000);
-      ws.onmessage = (e) => {
-        const data = JSON.parse(e.data);
-        if (data.id !== current) return;
-        clearTimeout(timer);
-        if (data.error) reject(Error(data.message));
-        else resolve(data.result);
-      };
-      ws.send(JSON.stringify({ id: current, method, params }));
-    });
-  }
-  await send('session.new', { capabilities: { alwaysMatch: {} } });
-  return { send, close: () => ws.close() };
-}
 
 for (const channel of process.argv.slice(2)) {
   if (!['chromium', 'chrome', 'msedge', 'firefox'].includes(channel))
@@ -99,8 +68,8 @@ for (const channel of process.argv.slice(2)) {
     await page.waitForTimeout(1450);
     result.hidden = await page.locator('#portal').isHidden();
     result.ready = (await page.locator('#feed').getAttribute('aria-hidden')) === 'false';
-    if (result.hidden) await page.locator('#post').click({ trial: true, timeout: 3000 });
-    result.linkHit = !!result.hidden;
+    result.linkHit = result.hidden && (await hitTest(page.locator('#post')));
+    assert.ok(result.linkHit);
     await uninstall();
     await page.reload();
     await page.waitForTimeout(950);

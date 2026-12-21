@@ -34,7 +34,7 @@ const zh = {
     user: '保留手动选择',
   },
   currentRelease:
-    'v0.8.0-dev.4 保留 Bilibili 顶部登录入口和原生滚动。Threads 侧栏文案变化时保留原生账号选择。',
+    'v0.8.0 保留 Bilibili 顶部登录入口和原生滚动。Threads 侧栏文案变化时保留原生账号选择。',
   statusPaused: '已暂停',
   statusNeedsPermission: '缺少浏览器访问权限',
   statusRestricted: '已启用 · 网站仍要求登录或受限',
@@ -164,7 +164,7 @@ const en: Dictionary = {
     user: 'User choice',
   },
   currentRelease:
-    'v0.8.0-dev.4 keeps native scrolling and header sign-in on Bilibili and preserves the Threads account chooser when the sidebar changes.',
+    'v0.8.0 keeps native scrolling and header sign-in on Bilibili and preserves the Threads account chooser when the sidebar changes.',
   statusPaused: 'Paused',
   statusNeedsPermission: 'Browser site access is missing',
   statusRestricted: 'Enabled · the site still requires login or is restricted',
