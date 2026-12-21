@@ -19,7 +19,12 @@ const languages = {
 };
 export function readReport(root, locale) {
   const file = path.join(root, locale === 'en-US' ? '' : locale, 'health.json');
-  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+  try {
+    return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+  } catch {
+    // A truncated or unreadable observation has no evidentiary value.
+    return null;
+  }
 }
 export function review(
   report,
@@ -147,7 +152,9 @@ export function readiness(
     warnings.push(...result.warnings);
   });
   const isolated = readReport(path.join(root, 'isolated'), 'en-US');
-  const standalone = isolated?.results?.find((r) => r?.site === 'threads');
+  const standalone = Array.isArray(isolated?.results)
+    ? isolated.results.find((r) => r?.site === 'threads')
+    : null;
   issues.push(
     ...tierReview(isolated, 'zh-CN', hash, build, ['threads']).issues.map(
       (issue) => 'isolated ' + issue,

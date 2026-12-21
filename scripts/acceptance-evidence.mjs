@@ -282,7 +282,12 @@ export function verifyAcceptance(root, build, firefoxDir, support, now = Date.no
     );
   const { soaks } = analyze(load, build, end);
   check(
-    soaks.every((s) => !s.control.alerts.length && !s.candidate.alerts.length),
+    soaks.every(
+      (s) =>
+        s.candidate.scriptSha256 === load('health.json').hash &&
+        !s.control.alerts.length &&
+        !s.candidate.alerts.length,
+    ),
     'Incomplete or failed soak',
   );
   verifyPack(
