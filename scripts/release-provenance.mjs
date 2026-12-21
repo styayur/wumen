@@ -8,7 +8,8 @@ export function fresh(value, now = Date.now()) {
     typeof value === 'string' &&
     /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(value) &&
     time <= now &&
-    time >= now - week
+    time >= now - week &&
+    new Date(time).toISOString().slice(0, 19) === value.slice(0, 19)
   );
 }
 const sha = (value) => /^[a-f0-9]{40}$/.test(value);

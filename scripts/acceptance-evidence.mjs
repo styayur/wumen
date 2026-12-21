@@ -6,6 +6,7 @@ import { sha256, withArchive } from './github-artifact.mjs';
 import { buildEvidence } from './build-evidence.mjs';
 import { fresh, assetNames, verifyMain, verifyReceipt } from './release-provenance.mjs';
 import { analyze, measurements } from './paired-analysis.mjs';
+import { firefoxSettings } from './browser-session.mjs';
 import { targets } from './public-targets.mjs';
 
 export const originalSites = ['zhihu', 'xiaohongshu', 'douyin', 'bilibili', 'weibo', 'rednote'];
@@ -127,6 +128,27 @@ export function inspectCases(report, sites, signed, a, reviewer) {
     );
   }
 }
+export function firefoxTransition(u, build) {
+  return (
+    isDeepStrictEqual(u.storage?.seed, firefoxSettings) &&
+    isDeepStrictEqual(u.storage?.readback, firefoxSettings) &&
+    u.steps?.length === 3 &&
+    ['install', 'upgrade', 'rollback'].every((stage, i) => {
+      const step = u.steps[i];
+      return (
+        step?.stage === stage &&
+        step.sameId === true &&
+        step.version === (i === 1 ? build.version : u.prior.version) &&
+        step.injected === 1 &&
+        step.credentialVisible === (i === 1) &&
+        step.passiveHidden === true &&
+        step.paused === true &&
+        step.immersive === 'false' &&
+        step.danmaku === 'true'
+      );
+    })
+  );
+}
 export function inspectBrowser(r, updates, channel, build, now) {
   check(
     r.channel === channel &&
@@ -163,15 +185,7 @@ export function inspectBrowser(r, updates, channel, build, now) {
       u.sameId === true &&
       u.rollback === 'PASS' &&
       (channel === 'firefox'
-        ? u.steps?.length === 3 &&
-          ['install', 'upgrade', 'rollback'].every(
-            (stage, i) =>
-              u.steps[i].stage === stage &&
-              u.steps[i].sameId === true &&
-              u.steps[i].injected === 1 &&
-              u.steps[i].credentialVisible === (i === 1) &&
-              u.steps[i].passiveHidden === true,
-          )
+        ? firefoxTransition(u, build)
         : u.from === u.prior.version &&
           u.to === build.version &&
           u.paused === true &&
@@ -234,6 +248,26 @@ export function verifyPack(dir, a, builds, verification) {
   );
 }
 
+// Child timestamps must precede their parent and still be fresh at release.
+// Nested reports must never restart the seven-day clock.
+export function checkEvidenceTime(name, data, now, mergedAt) {
+  const manual = name === 'manual.json' || name === 'signed-in.json';
+  const archive = name === 'verification-quarantine.json';
+  const times = measurements.includes(name)
+    ? [data.startedAt]
+    : archive
+      ? [data.generatedAt]
+      : name.startsWith('updates-')
+        ? [data[0]?.measuredAt]
+        : [data.measuredAt, ...(manual ? data.cases.map((r) => r.measuredAt) : [])];
+  check(
+    times.every(
+      (t) => fresh(t, now) && (!(manual || archive) || Date.parse(t) >= Date.parse(mergedAt)),
+    ),
+    'Stale or pre-merge evidence ' + name,
+  );
+}
+
 // Hash the same bytes that are parsed. The separately authenticated receipt
 // signs the manifest, including all report hashes and every archive digest.
 export function verifyAcceptance(root, build, firefoxDir, support, now = Date.now()) {
@@ -265,7 +299,9 @@ export function verifyAcceptance(root, build, firefoxDir, support, now = Date.no
   for (const name of files) {
     const blob = local(root, name);
     check(sha256(blob) === a.files[name], 'Damaged report ' + name);
-    verified.set(name, JSON.parse(blob));
+    const data = JSON.parse(blob);
+    checkEvidenceTime(name, data, now, proof.pull.merged_at);
+    verified.set(name, data);
   }
   const load = (name) => verified.get(name);
   for (const name of reports)

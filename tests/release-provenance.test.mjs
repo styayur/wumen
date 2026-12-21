@@ -9,7 +9,14 @@ import {
   verifyReceipt,
   requiredSteps,
 } from '../scripts/release-provenance.mjs';
-import { acceptanceIssues, inspectBrowser, inspectCases } from '../scripts/acceptance-evidence.mjs';
+import {
+  acceptanceIssues,
+  inspectBrowser,
+  inspectCases,
+  checkEvidenceTime,
+  firefoxTransition,
+} from '../scripts/acceptance-evidence.mjs';
+import { firefoxSettings } from '../scripts/browser-session.mjs';
 import { verifiedArtifact } from '../scripts/github-artifact.mjs';
 import { paired } from '../scripts/paired-analysis.mjs';
 
@@ -236,4 +243,57 @@ test('the entire published set must match release digests, tag and Latest', () =
   assert.throws(() => check(get({}, 21)));
   assert.throws(() => check(get({}, 22, prHead)));
   assert.throws(() => check(get(), { ...digests, SHA256SUMS: 'b'.repeat(64) }));
+});
+
+test('a fresh wrapper cannot renew old samples or attest to a future merge', () => {
+  const check = (name, report) => checkEvidenceTime(name, report, now, at(500));
+  const cases = { measuredAt: at(80), cases: [{ measuredAt: at(100) }] };
+  check('manual.json', cases);
+  for (const file of ['manual.json', 'signed-in.json']) {
+    for (const seconds of [501, 604801, -1])
+      assert.throws(() => check(file, { ...cases, cases: [{ measuredAt: at(seconds) }] }));
+  }
+  assert.throws(() => check('verification-quarantine.json', { generatedAt: at(501) }));
+  assert.throws(() => check('updates-firefox.json', [{ measuredAt: at(604801) }]));
+  for (const file of ['paired-candidate-1440.json', 'comparison-quiet/sample-1.json']) {
+    check(file, { startedAt: at(604800) });
+    assert.throws(() => check(file, { startedAt: at(604801), measuredAt: at(120) }));
+  }
+  assert.throws(() =>
+    checkEvidenceTime(
+      'health.json',
+      { measuredAt: '2026-02-31T12:00:00Z' },
+      Date.parse('2026-03-04T10:00:00Z'),
+    ),
+  );
+});
+test('Firefox requires observed preferences before and after actual version changes', () => {
+  const u = {
+    prior: { version: '0.6.0.1' },
+    storage: { seed: firefoxSettings, readback: firefoxSettings },
+    steps: ['install', 'upgrade', 'rollback'].map((stage, i) => ({
+      stage,
+      version: i === 1 ? a.version : '0.6.0.1',
+      sameId: true,
+      injected: 1,
+      credentialVisible: i === 1,
+      passiveHidden: true,
+      paused: true,
+      immersive: 'false',
+      danmaku: 'true',
+    })),
+  };
+  assert.ok(firefoxTransition(u, a));
+  for (const alter of [
+    (r) => (r.storage = 'unobserved'),
+    (r) => delete r.storage.readback,
+    (r) => (r.storage.readback.sites.douyin.features.player = true),
+    (r) => (r.steps[1].paused = false),
+    (r) => (r.steps[2].immersive = 'true'),
+    (r) => (r.steps[1].version = r.steps[0].version),
+  ]) {
+    const changed = structuredClone(u);
+    alter(changed);
+    assert.equal(firefoxTransition(changed, a), false);
+  }
 });

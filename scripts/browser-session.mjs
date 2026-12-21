@@ -1,4 +1,12 @@
 import { createServer } from 'node:net';
+export const firefoxSettings = {
+  schemaVersion: 2,
+  sites: {
+    bilibili: { enabled: false },
+    zhihu: { enabled: true, features: { copy: false } },
+    douyin: { enabled: true, features: { player: false } },
+  },
+};
 export async function freePort() {
   const server = createServer();
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
