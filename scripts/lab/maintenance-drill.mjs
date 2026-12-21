@@ -26,8 +26,15 @@ const save = (name, data) =>
   });
 const source = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 assert.equal(execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim(), '');
-execFileSync('git', ['checkout-index', '--all', '--prefix=' + lab.replaceAll('\\', '/') + '/']);
+execFileSync('git', [
+  '-c',
+  'core.autocrlf=false',
+  'checkout-index',
+  '--all',
+  '--prefix=' + lab.replaceAll('\\', '/') + '/',
+]);
 git('init', '-q', '-b', 'main');
+git('config', 'core.autocrlf', 'false');
 assert.equal(git('remote'), '');
 const commit = (message) => {
   git(
