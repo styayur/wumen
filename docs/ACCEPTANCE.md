@@ -1,6 +1,14 @@
 # 0.8.0 Autonomy 验收与发行边界
 
-当前版本号用于固定验收构建。稳定版仍需独立审核、实际验收和全部发行门禁。0.6 和 0.7 仅保留开发历史。
+## 仅限 0.8.0 的核心发行授权
+
+维护者仅对 0.8.0 核心版豁免独立审批及其回执、人工和授权登录态验收材料，以及至少一个 Stable 站点的要求。上述人工检查未执行，没有独立批准。17 个站点维持 4 个 Beta 和 13 个 Experimental。0.6 和 0.7 仅保留开发历史。没有豁免任何自动化测试或授权生产自治修复。
+
+This exception applies only to the 0.8.0 core release. It waives independent approval and its receipt, manual and authorized signed-in evidence, and the minimum Stable site count. No such approval or human acceptance is claimed. All site ratings and automated checks remain in force. The archives are unsigned.
+
+仅 [#12](https://github.com/styayur/wumen/pull/12) 从指定父提交合并到主线的签名提交和两个指定目录摘要可使用此授权。校验器核对仓库与所有者 ID、合并者、PR 提交和主线文件树、当前默认分支及其全部必需检查。清单使用 `policy` 值 `autonomy-core-only-0.8.0`、空站点范围及 [本次明确列出的四项例外](../scripts/core-0.8.0.mjs)，保留所有 28 份自动化原始输入和五个归档相关摘要。不得生成虚假的审核 ID、签字或登录态报告。
+
+构建清单完成后，仓库所有者账号在该 PR 公开披露本次范围、主线 SHA 和清单 SHA-256。该记录是自动生成的发行信息，不是独立审批。将其评论 ID 存入 `core-record.txt`。校验器拒绝编辑过的记录、其他来源、错配摘要或过期输入。仅填写本地文件无法获得发行资格。合并提交一旦被取代，该授权自动失效。下述常规人工验收与独立回执要求对其他发行继续生效。
 
 ## 原生交互
 

@@ -127,6 +127,7 @@ export function tierReview(report, locale, hash, build, sites, now = Date.now())
 }
 
 import { acceptanceIssues, verifyAcceptance } from './acceptance-evidence.mjs';
+import { corePolicy } from './core-0.8.0.mjs';
 export { acceptanceIssues };
 export function readiness(
   root = process.env.HEALTH_OUT || '.cache/health',
@@ -179,12 +180,17 @@ export function readiness(
     try {
       const a = JSON.parse(readFileSync(acceptanceFile, 'utf8'));
       manual.push(...acceptanceIssues(a, build, Date.now(), support));
-      if (!manual.length) proof = verifyAcceptance(root, build, firefoxDir, support);
+      if (!manual.length)
+        proof = verifyAcceptance(root, build, firefoxDir, support, Date.now(), [
+          ...reports,
+          isolated,
+        ]);
     } catch (error) {
       manual.push('unverified-acceptance ' + String(error.message).split('\n')[0].slice(0, 180));
     }
   }
-  if (!Object.values(support).includes('stable')) manual.push('no-reviewed-stable-profile');
+  if (proof?.policy !== corePolicy && !Object.values(support).includes('stable'))
+    manual.push('no-reviewed-stable-profile');
   const siteGate = issues.length ? 'BLOCKED' : 'PASS';
   issues.push(...manual);
   return {

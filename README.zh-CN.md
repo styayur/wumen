@@ -1,8 +1,10 @@
 # Wumen 无门
 
-Wumen 清理公开内容周围的登录弹窗、注册卡片、底部横幅和 App 推广。在已验证的 Threads 桌面布局上，开发版会收起推广列，保留原生登录入口和页脚。全局暂停或暂停当前站点可恢复页面。
+Wumen 清理公开内容周围的登录弹窗、注册卡片、底部横幅和 App 推广。在已验证的 Threads 桌面布局上，扩展会收起推广列，保留原生登录入口和页脚。全局暂停或暂停当前站点可恢复页面。
 
-**0.8.0 验收构建（未发行）** 包含 17 个适配器。在已测 LinkedIn 组织页和公开帖子中收起可选推广，保留原生登录。信息页显示支持等级。表单展开、结构变化或规则持续超出预算时，相关治理会撤销。[已发布的预览版](https://github.com/styayur/Wumen/releases/tag/v0.5.0-alpha.3) 仍覆盖原有 6 站。稳定版尚未通过验收，详见[验证结果与限制](docs/RESILIENCE.md)和[离线回放](docs/REPLAY.md)。[适应性实验](docs/ADAPTATION.md)与[自治维护](docs/AUTONOMY.md)均在扩展外运行。
+**0.8.0 · Autonomy Stable** 的稳定范围仅限扩展核心。17 个站点保留 4 个 Beta 和 13 个 Experimental，Stable 站点为 0 个。[本次发行例外](docs/ACCEPTANCE.md)豁免独立审核、人工和授权登录态验收材料，以及至少一个 Stable 站点的要求。这些人工项目尚未执行。自动化浏览器、构建、安全和性能门禁继续生效。
+
+在已测 LinkedIn 组织页和公开帖子上，扩展收起可选推广并保留原生登录。表单展开或布局不明确时保留原生页面。[离线回放](docs/REPLAY.md)、[适应性实验](docs/ADAPTATION.md)与[自治维护](docs/AUTONOMY.md)均在扩展外运行。真实托管修复尚未得到验证。
 
 [安装 Chrome 扩展](#安装) · [English](README.md)
 
@@ -54,7 +56,7 @@ Playwright 测试截图，来自 alpha.2。
 - `activeTab`：用户点击扩展时访问当前标签页。
 - 已发布的 alpha.3 使用 13 条主机匹配规则，覆盖 `www.zhihu.com`、`zhuanlan.zhihu.com`、`www.xiaohongshu.com`、`www.douyin.com`、`www.bilibili.com`、`space.bilibili.com`、`live.bilibili.com`、`t.bilibili.com`、`search.bilibili.com`、`weibo.com`、`s.weibo.com`、`rednote.com`、`www.rednote.com`。
 
-- 开发版新增 11 条 HTTPS 匹配规则，共 24 条。新增主机为 www.threads.com、www.instagram.com、www.reddit.com、x.com、www.facebook.com、www.pinterest.com、www.quora.com、www.tiktok.com、www.linkedin.com、www.youtube.com、medium.com。实验性适配仅处理公开内容上的登录和应用推广，详见[授权清单](scripts/audit-manifest.mjs)。
+- 相比 alpha.3，0.8.0 新增 11 条 HTTPS 匹配规则，共 24 条。新增主机为 www.threads.com、www.instagram.com、www.reddit.com、x.com、www.facebook.com、www.pinterest.com、www.quora.com、www.tiktok.com、www.linkedin.com、www.youtube.com、medium.com。实验性适配仅处理公开内容上的登录和应用推广，详见[授权清单](scripts/audit-manifest.mjs)。
 
 不申请 `<all_urls>`、`cookies`、`history`、`tabs` 或其他无关权限；host 权限逐平台列出实际存在用户网页的 origin，子域接口与 CDN 不在授权范围内。RedNote 只声明 `https://rednote.com/*` 与 `https://www.rednote.com/*`，不使用通配子域。内容脚本通过静态 `content_scripts` 在这些站点以 `document_start` 运行，因此安装并允许访问后无需逐站点点击「开启增强」。升级后浏览器可能要求确认新增的站点权限。
 
@@ -71,11 +73,10 @@ Playwright 测试截图，来自 alpha.2。
 
 ### 从发行包安装
 
-1. 从 [Releases](https://github.com/styayur/wumen/releases/tag/v0.5.0-alpha.3) 下载 `wumen-0.5.0-alpha.3-chrome-mv3.zip` 与 `SHA256SUMS`。
-2. 校验：`sha256sum -c SHA256SUMS`（Windows 可用 `certutil -hashfile`）。
-3. 解压 ZIP。
-4. 打开 `chrome://extensions`，启用「开发者模式」，选择「加载已解压的扩展程序」，指向解压目录。
-5. 在安装提示中允许六个受支持站点的访问；打开任意受支持站点，Wumen 会自动增强。若之后撤销了站点访问，可在 Popup 中重新授权并开启。
+1. 在 [v0.8.0 发行页](https://github.com/styayur/wumen/releases/tag/v0.8.0) 下载对应浏览器的 ZIP 和 `SHA256SUMS`。这些包未签名，供旁加载使用。
+2. 用 `Get-FileHash -Algorithm SHA256` 或 `sha256sum` 计算下载文件的摘要，逐字核对清单后解压。
+3. 在 `chrome://extensions` 或 `edge://extensions` 启用开发者模式，加载已解压的扩展目录。Firefox 可在 `about:debugging` 中临时加载解压目录中的 `manifest.json`。
+4. 检查浏览器提示的主机范围。可以按站点暂停，已撤销的授权须重新授予并主动启用。
 
 ### 从源码构建
 

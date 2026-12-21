@@ -2,10 +2,10 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 的结构，版本号遵循 SemVer。
 
-## [Unreleased] 0.8.0 · Autonomy
+## 0.8.0 · Autonomy Stable (core)
 
-- 保留原生登录表单、账号入口、焦点及访问限制。新验收流程核对主线、独立评审、跨平台产物与原始测量。详见[验收边界](docs/ACCEPTANCE.md)。
-- Preserve native login, keyboard focus and access controls. Bind release evidence to the reviewed tree, current main checks and measured archives. This validation build is unsigned and unpublished.
+- 保留原生登录表单、账号入口、焦点及访问限制。核对主线、跨平台产物与原始测量。仅本次核心版豁免独立评审、人工和授权登录态验收材料、Stable 站点数量下限。上述人工验收未执行，站点维持 4 个 Beta 和 13 个 Experimental。详见[验收边界](docs/ACCEPTANCE.md)。
+- Preserve native login, keyboard focus and access controls. This unsigned core release retains all 17 site tiers. Independent approval, manual and signed-in evidence and the minimum Stable site count are waived once. No such checks are claimed. Automated gates remain mandatory.
 
 - Bilibili 原生页头悬浮提示不再触发页面滚动解锁。加入页面滚动与复用节点回归检查。
 - Keep native scrolling on Bilibili when the header contains a login hover card. Pin text asset line endings across Windows and Linux builds.

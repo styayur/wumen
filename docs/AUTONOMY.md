@@ -20,4 +20,4 @@ Run `node scripts/lab/mutations.mjs BUILD > dataset.json`, then `node scripts/la
 
 ## Release limits
 
-These are unsigned development builds. A successful probe job can still produce a blocked readiness report. Approval by an independent reviewer, authorized account safety checks, scoped manual checks, reviewed Stable support and the release checks for the actual main commit remain necessary. An action declining a proposal is evidence of a guard. It does not demonstrate that a production repair or a draft PR succeeded.
+Distribution archives are unsigned. A successful probe job can still produce a blocked readiness report. Except for the [one-time 0.8.0 core scope](ACCEPTANCE.md), releases require independent review, manual and authorized account evidence and reviewed Stable support. Current automated checks remain mandatory in every case. An action declining a proposal is evidence of a guard. It does not demonstrate that a production repair or a draft PR succeeded.
