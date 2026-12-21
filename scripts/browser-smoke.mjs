@@ -1,6 +1,7 @@
 // Temporary profiles. Only an explicit PUBLIC_ENTRIES output directory opts
 // in to a separate public entry check before the offline install/uninstall test.
 import { layout, publicEntries } from './browser-compat.mjs';
+import { hitTest } from './hit-test.mjs';
 import { chromium, firefox } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { freePort, bidi } from './browser-session.mjs';
@@ -67,8 +68,8 @@ for (const channel of process.argv.slice(2)) {
     await page.waitForTimeout(1450);
     result.hidden = await page.locator('#portal').isHidden();
     result.ready = (await page.locator('#feed').getAttribute('aria-hidden')) === 'false';
-    if (result.hidden) await page.locator('#post').click({ trial: true, timeout: 3000 });
-    result.linkHit = !!result.hidden;
+    result.linkHit = result.hidden && (await hitTest(page.locator('#post')));
+    assert.ok(result.linkHit);
     await uninstall();
     await page.reload();
     await page.waitForTimeout(950);

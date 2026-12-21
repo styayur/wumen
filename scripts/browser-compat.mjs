@@ -3,6 +3,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { buildEvidence } from './build-evidence.mjs';
+import { hitTest } from './hit-test.mjs';
 import { metaLocale } from './health-status.mjs';
 import { targets, protectedRoute } from './public-targets.mjs';
 
@@ -127,14 +128,9 @@ export async function publicEntries(context, channel, dir, out) {
       }
       // A hit test does not activate a link or submit any form.
       if (site === 'bilibili' && info.entries === 1) {
-        row.entryHit = await page
-          .locator('.header-avatar-unlogin-wrap:visible')
-          .getByText('登录', { exact: true })
-          .click({ trial: true, timeout: 3000 })
-          .then(
-            () => true,
-            () => false,
-          );
+        row.entryHit = await hitTest(
+          page.locator('.header-avatar-unlogin-wrap:visible').getByText('登录', { exact: true }),
+        );
       }
       if (!info.content) row.reason = 'no-public-content';
       else if (!info.interactive) row.reason = 'hit-test-inconclusive';

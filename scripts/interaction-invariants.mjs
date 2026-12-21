@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { chromium, firefox } from '@playwright/test';
 import { targets } from './public-targets.mjs';
 import { buildEvidence } from './build-evidence.mjs';
+import { hitTest } from './hit-test.mjs';
 import { bidi, freePort } from './browser-session.mjs';
 
 const template = readFileSync(
@@ -141,7 +142,7 @@ async function exercise(p, site, toggle, result) {
       '<section data-sitekey="offline"><button>Verification required</button></section>';
   });
   await p.waitForTimeout(500);
-  await p.locator('[data-sitekey] button').click({ trial: true });
+  assert.ok(await hitTest(p.locator('[data-sitekey] button')));
   yes(
     'restriction',
     await p

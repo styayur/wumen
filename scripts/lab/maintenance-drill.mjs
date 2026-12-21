@@ -8,6 +8,7 @@ import { chromium } from '@playwright/test';
 import { decision, file, safeRollback } from '../maintenance.mjs';
 import { buildEvidence } from '../build-evidence.mjs';
 import { mutations } from './mutations.mjs';
+import { hitTest } from '../hit-test.mjs';
 
 const out = path.resolve(process.argv[2]);
 mkdirSync(out);
@@ -81,11 +82,12 @@ async function probe(name, expectedFault) {
         enabled,
       );
       await p.waitForTimeout(1600);
-      for (const id of ['#item', '#account'])
-        await p.locator(id).click({ trial: true, timeout: 3500 });
+      const loginHit = await hitTest(p.locator('#account'));
+      const postHit = await hitTest(p.locator('#item'));
       const title = await p.locator('#title').isVisible();
       const width = await p.locator('#right').evaluate((el) => el.getBoundingClientRect().width);
-      evidence.frames.push({ enabled, title, width, loginHit: true, postHit: true });
+      evidence.frames.push({ enabled, title, width, loginHit, postHit });
+      assert.ok(loginHit && postHit);
       assert.equal(title, !enabled || expectedFault);
       assert.equal(width > 0, title);
     }

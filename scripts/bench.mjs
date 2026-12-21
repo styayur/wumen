@@ -6,6 +6,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { buildEvidence } from './build-evidence.mjs';
 import { replay } from './replay.mjs';
+import { hitTest } from './hit-test.mjs';
 
 const [history, current, snapshots] = process.argv.slice(2);
 if (!history || !current) throw new Error('bench.mjs HISTORY_DIR CURRENT_DIR [SNAPSHOTS_DIR]');
@@ -179,13 +180,7 @@ for (const [lane, dir] of lanes) {
         };
       }, start);
       await page.evaluate(() => window.scrollTo(0, 0));
-      interaction.loginActionable = await page
-        .locator('header a[href="/login"]')
-        .click({ trial: true, timeout: 1500 })
-        .then(
-          () => true,
-          () => false,
-        );
+      interaction.loginActionable = await hitTest(page.locator('header a[href="/login"]'), 1500);
       interaction.navigated = await page
         .locator('#detail')
         .click({ timeout: 1500 })
