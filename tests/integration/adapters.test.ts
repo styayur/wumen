@@ -486,10 +486,10 @@ describe('rule catalog', () => {
         expect(rule.platform).toBe(siteId);
         expect(rule.source.length).toBeGreaterThan(0);
         if (rule.id === 'bilibili-login-modal') {
-          expect(rule.version).toBe('0.8.0-dev.4');
+          expect(rule.version).toBe('0.8.0');
           expect(rule.guard?.protect).toContain('.bili-header *');
         } else if (rule.id === 'bilibili-nav-login-promo') {
-          expect(rule.version).toBe('0.8.0-dev.4');
+          expect(rule.version).toBe('0.8.0');
           expect(rule.selector).toBe('.login-tip');
           expect(rule.guard?.requireAny?.[0]).toContain('.header-avatar-unlogin-wrap');
         } else expect(['0.4.0', '0.5.0']).toContain(rule.version);

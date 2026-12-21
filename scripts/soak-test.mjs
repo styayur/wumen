@@ -91,6 +91,12 @@ const context = await chromium.launchPersistentContext('', {
     : [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
 });
 
+const events = { pageErrors: 0, crashes: 0, disconnected: 0 };
+context.on('page', (p) => {
+  p.on('crash', () => events.crashes++);
+  p.on('pageerror', () => events.pageErrors++);
+});
+context.browser().on('disconnected', () => events.disconnected++);
 const worker = control
   ? null
   : (context.serviceWorkers()[0] ??
@@ -125,12 +131,14 @@ if (legacy) {
 const page = await context.newPage();
 await page.addInitScript(() => {
   window.__longTasks = [];
+  window.__longTaskSupported = false;
   try {
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) {
         window.__longTasks.push({ start: entry.startTime, duration: entry.duration });
       }
     }).observe({ type: 'longtask', buffered: true });
+    window.__longTaskSupported = PerformanceObserver.supportedEntryTypes.includes('longtask');
   } catch {
     // Long-task observation is not available in every Chromium build.
   }
@@ -242,6 +250,7 @@ async function takeSample(phase) {
   const dom = await cdp.send('Memory.getDOMCounters');
   samples.push({
     at: new Date().toISOString(),
+    events: { ...events },
     elapsedMinutes: Number(((Date.now() - startedAt) / 60_000).toFixed(2)),
     phase,
     longTasks: await longTaskCount(),
@@ -271,6 +280,7 @@ async function takeSample(phase) {
     outputPath,
     JSON.stringify({
       complete: false,
+      events,
       build,
       browser: context.browser().version(),
       startedAt: new Date(startedAt).toISOString(),
@@ -464,6 +474,10 @@ try {
   const result = {
     label,
     complete: true,
+    events,
+    endBuild: control ? null : buildEvidence(extensionPath),
+    sampleIntervalMs: SAMPLE_INTERVAL_MS,
+    longTaskSupported: await page.evaluate(() => window.__longTaskSupported),
     build,
     startedAt: new Date(startedAt).toISOString(),
     scriptSha256,

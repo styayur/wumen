@@ -1,3 +1,4 @@
+import { protectsNative } from '../native-controls';
 import type { MutationBatch } from '@/core/observation';
 import { GateProbes } from './probes';
 import type { PageContext } from '@/core/page-context';
@@ -54,7 +55,7 @@ function hasUsableLoginForm(doc: Document, probes: GateProbes): boolean {
   }
 }
 
-function isStructural(element: Element, doc: Document): boolean {
+function isStructural(element: Element, doc: Document, login = true): boolean {
   if (
     element === doc.documentElement ||
     element === doc.body ||
@@ -65,6 +66,7 @@ function isStructural(element: Element, doc: Document): boolean {
   }
   try {
     return (
+      protectsNative(element, login) ||
       element.matches(SURFACE_CONTENT_GUARD) ||
       element.querySelector(SURFACE_CONTENT_GUARD) !== null
     );
@@ -488,8 +490,16 @@ export class GateController {
     if (this.recoveryAttempts >= MAX_RECOVERY_ATTEMPTS) {
       return;
     }
-    const outcome = attemptSoftClose(this.doc, this.profile, (node) =>
-      isStructural(node, this.doc),
+    // Do not close a neighbouring surface or release its mask when a live
+    // login form, navigation, challenge or focused control is present.
+    for (const selector of this.profile.loginContainers) {
+      for (const el of this.probes.read(this.doc, selector))
+        if (isStructural(el, this.doc) || this.protects(el)) return;
+    }
+    const outcome = attemptSoftClose(
+      this.doc,
+      this.profile,
+      (node) => isStructural(node, this.doc) || this.protects(node),
     );
     const dismissed = outcome.attempted ? false : this.write(() => this.hideLoginSurfaces());
     if (!outcome.attempted && !dismissed) {
@@ -661,7 +671,7 @@ export class GateController {
   private hidePromos(elements: readonly Element[]): void {
     const active = new Set<Element>();
     for (const element of elements) {
-      if (isStructural(element, this.doc)) {
+      if (isStructural(element, this.doc, false)) {
         continue;
       }
       const owner = element.getAttribute('data-wumen-gate-promo');

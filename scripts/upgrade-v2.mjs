@@ -1,5 +1,6 @@
 // Same unpacked extension path and browser profile across restarts. Only the
 // copies under this run's temporary directory are changed. No cache clearing.
+import { buildEvidence } from './build-evidence.mjs';
 import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -10,6 +11,7 @@ const { values } = parseArgs({
     previous: { type: 'string', multiple: true },
     candidate: { type: 'string' },
     out: { type: 'string' },
+    channel: { type: 'string', default: 'chromium' },
   },
 });
 if (!values.previous?.length || !values.candidate || !values.out)
@@ -31,9 +33,12 @@ for (const previous of values.previous) {
     ext = path.join(tmp, 'unpacked');
   const launch = async () => {
     const context = await chromium.launchPersistentContext(profile, {
-      channel: 'chromium',
-      args: ['--disable-extensions-except=' + ext, '--load-extension=' + ext],
+      channel: values.channel,
+      ignoreDefaultArgs: ['--disable-extensions'],
+      args: ['--enable-unsafe-extension-debugging'],
     });
+    const cdp = await context.browser().newBrowserCDPSession();
+    const addon = await cdp.send('Extensions.loadUnpacked', { path: ext });
     const worker =
       context.serviceWorkers()[0] ??
       (await context.waitForEvent('serviceworker', { timeout: 15000 }));
@@ -42,7 +47,8 @@ for (const previous of values.previous) {
       version: globalThis.chrome.runtime.getManifest().version,
       patterns: globalThis.chrome.runtime.getManifest().host_permissions,
     }));
-    return { context, worker, details };
+    assert.equal(details.id, addon.id);
+    return { context, worker, details, cdp };
   };
   cpSync(previous, ext, { recursive: true });
   const old = await launch();
@@ -106,6 +112,10 @@ for (const previous of values.previous) {
     assert.equal(await page.locator('#immersive').getAttribute('aria-checked'), 'false');
     assert.equal(await page.locator('#danmaku').getAttribute('aria-checked'), 'true');
     rows.push({
+      browser: next.context.browser().version(),
+      channel: values.channel,
+      build: buildEvidence(values.candidate),
+      prior: buildEvidence(previous),
       from: old.details.version,
       to: next.details.version,
       sameId: true,
@@ -131,6 +141,19 @@ for (const previous of values.previous) {
       seed,
     );
     rows.at(-1).rollback = 'PASS';
+    await rollback.cdp.send('Extensions.uninstall', { id: old.details.id });
+    const p = await rollback.context.newPage();
+    await p.route('**/*', (r) =>
+      r.fulfill({
+        contentType: 'text/html',
+        body: '<div class="signFlowModal">登录</div><article class="RichText">Public</article>',
+      }),
+    );
+    await p.goto('https://www.zhihu.com/question/1');
+    await p.waitForTimeout(800);
+    assert.equal(await p.locator('style[data-wumen-owner]').count(), 0);
+    rows.at(-1).uninstalled = true;
+    rows.at(-1).measuredAt = new Date().toISOString();
   } finally {
     await rollback.context.close();
   }

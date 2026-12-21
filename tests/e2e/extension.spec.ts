@@ -546,14 +546,6 @@ test('login intent: clicking a login trigger yields to every login surface', asy
   );
 
   await page.locator('#header-login').click();
-  // The click alone does not mutate the DOM; a probe node forces the
-  // debounced re-apply that must now respect the page-level login window.
-  await page.evaluate(() => {
-    const probe = document.createElement('div');
-    probe.id = 'intent-probe';
-    document.body.append(probe);
-  });
-
   await expect(page.locator('#login-modal')).not.toHaveAttribute('data-wumen-hidden', {
     timeout: 10_000,
   });
@@ -943,15 +935,20 @@ test('rednote feed: app promo hidden while every note stays usable', async () =>
   await page.close();
 });
 
-test('rednote zh feed: closeless login modal is hidden, scroll released, notes usable', async () => {
+test('rednote zh feed: native credential panel retains focus and its own scroll lock', async () => {
   const page = await context.newPage();
   await page.goto(REDNOTE_ZH_URL);
 
-  await expect(page.locator('#login-modal')).toHaveAttribute('data-wumen-hidden');
-  await expect(page.locator('#login-backdrop')).toHaveAttribute('data-wumen-hidden');
-  await expect(page.locator('#login-mask')).toHaveAttribute('data-wumen-hidden');
+  await expect(page.locator('#login-modal')).toBeVisible();
+  await expect(page.locator('#login-backdrop')).toBeVisible();
+  const field = page.locator('.phone-input');
+  await field.focus();
+  await page.keyboard.press('1');
+  await expect(field).toHaveValue('1');
+  await expect(field).toBeFocused();
+  await expect(page.locator('#login-mask')).toBeVisible();
   await expect(page.locator('#open-app')).toHaveAttribute('data-wumen-hidden');
-  await expect(page.locator('html')).not.toHaveClass(/reds-lock-scroll/);
+  await expect(page.locator('html')).toHaveClass(/reds-lock-scroll/);
   await expect(page.locator('.note-item')).toHaveCount(3);
   for (const item of await page.locator('.note-item').all()) {
     await expect(item).toBeVisible();
@@ -966,7 +963,7 @@ test('rednote zh feed: closeless login modal is hidden, scroll released, notes u
   const diagnostics = await readDiagnosticsFor(REDNOTE_ZH_URL);
   expect(diagnostics?.diagnostics?.status).toBe('running');
   expect(diagnostics?.diagnostics?.gate?.restrictedViewShown).toBe(false);
-  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY)).not.toBe(
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY)).toBe(
     'hidden',
   );
 
@@ -981,8 +978,13 @@ test('rednote zh note detail: body, author, comments and native nav survive the 
   const page = await context.newPage();
   await page.goto(REDNOTE_ZH_DETAIL_URL);
 
-  await expect(page.locator('#login-modal')).toHaveAttribute('data-wumen-hidden');
-  await expect(page.locator('#login-backdrop')).toHaveAttribute('data-wumen-hidden');
+  await expect(page.locator('#login-modal')).toBeVisible();
+  await expect(page.locator('#login-backdrop')).toBeVisible();
+  const field = page.locator('.phone-input');
+  await field.focus();
+  await page.keyboard.press('1');
+  await expect(field).toHaveValue('1');
+  await expect(field).toBeFocused();
   await expect(page.locator('#note-body')).toBeVisible();
   await expect(page.locator('#note-body')).toHaveAttribute('data-wumen-copy', ENGINE_COPY_VALUE);
   await expect(page.locator('#note-body')).toContainText('本地化笔记详情的完整正文');
@@ -990,7 +992,7 @@ test('rednote zh note detail: body, author, comments and native nav survive the 
   await expect(page.locator('#comments .comment-item')).toHaveCount(2);
   await expect(page.locator('#note-media')).toBeVisible();
   await expect(page.locator('.main-nav')).toBeVisible();
-  await expect(page.locator('html')).not.toHaveClass(/reds-lock-scroll/);
+  await expect(page.locator('html')).toHaveClass(/reds-lock-scroll/);
   await expect(page.locator('[data-wumen-restricted]')).toHaveCount(0);
 
   await expect

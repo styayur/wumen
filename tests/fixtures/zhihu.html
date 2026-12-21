@@ -36,8 +36,16 @@
     <div class="signFlowModal" id="login-modal">
       <div class="signFlow">
         <span>登录知乎</span>
-        <input id="login-phone" type="tel" placeholder="手机号" />
-        <input id="login-password" type="password" placeholder="密码" />
+        <template id="login-fields">
+          <input id="login-phone" type="tel" placeholder="手机号" />
+          <input id="login-password" type="password" placeholder="密码" />
+        </template>
+        <script>
+          document.querySelector('#header-login').addEventListener('click', () => {
+            const fields = document.querySelector('#login-fields');
+            if (fields) fields.replaceWith(fields.content.cloneNode(true));
+          });
+        </script>
       </div>
     </div>
     <div class="signFlowModal" id="site-prehidden" data-wumen-hidden="site">站点预置的隐藏节点</div>

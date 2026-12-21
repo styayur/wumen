@@ -10,7 +10,7 @@ The published alpha.3 archive covers six sites. The development build adds 11 ex
 
 - 单独记录 `siteGate` 和 `releaseGate`。所有入口须有对应的、七天内同一生产构建的记录。样本缺失和报告重复拦截验收，运行异常、登录入口丢失、回滚失败、预算或漂移暂停不受站点等级豁免。
 - Stable 要求有效真实样本，Beta 的 DEGRADED 也会阻断。实验站和不可用站的外部阻断、未验证结果保留为观察项。Threads 的多语言静态、布局、原生登录和独立无弹窗对照仍属专门回归检查。零个已审查 Stable 站点无法通过正式门禁。
-- `HEALTH_OUT/acceptance.json` 由审查者关联实际证据。字段包括构建的 `version`、`buildSha256`、`measuredAt`、`anonymous` 下原六站和稳定站点逐项链接，以及 `signedInSafety`、`upgradeRollback`、`browserInstall`、`performance`、`codeql`、`ci`、`review` 的 GitHub 记录。正式打包还要求 `commit` 等于默认分支 HEAD，`firefoxSha256` 对应 Firefox 解压目录。通过只读 GitHub API 核对 `review` 指向的合并 PR、最新提交的独立审批、主线推送的 CI 和 CodeQL 成功记录。维护者仍须核对验收链接内容。禁止用预填结果替代验收。
+- 当前验收清单和审核者身份核验见[发行证据契约](ACCEPTANCE.md)。旧版链接清单不能授权发行。
 - 生产构建后用 `node scripts/release-bundle.mjs` 暂存四个未签名 ZIP 和校验文件，随后运行 `node scripts/release-verify.mjs --candidate --version=0.6.0-dev.3`。旧版迁移使用 `release/download-verify/` 的 v0.2.0-rc.1 Chrome 包。公开包应独立下载到 `.cache/release-VERSION/downloaded/`，复验时去掉 `--candidate`。带版本的公开包核对 GitHub 资产摘要，稳定版还校验 Latest。需要可访问仓库的 GitHub CLI。用 `EXTENSION` 与 `FIREFOX_EXTENSION` 指向解压包运行下方浏览器检查。
 - `node scripts/login-probe.mjs` 在空白配置中检查主动登录入口，仅计数可见输入框。站点健康探针的 `PROBE_VIEWPORT=compact` 选择 820 × 900，默认 1280 × 850。`node scripts/soak-test.mjs --extension=DIR --label=BUILD --out=release/soak.json --minutes=60` 在独立进程中运行。将 DIR 换为 none 获取无扩展对照。原始堆与主动 GC 后堆分开记录。进程 CPU 采样可能漏掉短命进程。用 `node scripts/soak-summary.mjs control.json baseline.json candidate.json` 汇总等长三段中位数、剔除前十分钟及最后二十分钟的线性斜率和资源范围。脚本拒绝未跑满一小时或长时间缺失的观测。
 - [上游源码核对与离线 Bench](research/RESILIENCE.md) 列出固定版本、文件与限制。

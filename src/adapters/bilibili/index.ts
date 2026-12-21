@@ -43,7 +43,7 @@ export const BILIBILI_RULES: readonly Rule[] = Object.freeze([
     enabledByDefault: true,
     guard: { maxMatches: 6, protect: [...PLAYER_SAFE, ...HEADER_SAFE] },
     source: SOURCE,
-    version: '0.8.0-dev.4',
+    version: '0.8.0',
     unlockScroll: true,
     sideEffects: '播放器、弹幕与评论区不会被隐藏；用户主动登录时暂时让行。',
   },
@@ -82,7 +82,7 @@ export const BILIBILI_RULES: readonly Rule[] = Object.freeze([
       requireLoginSignal: true,
     },
     source: SOURCE,
-    version: '0.8.0-dev.4',
+    version: '0.8.0',
     sideEffects: '缺少独立的顶部登录入口或用户主动登录时，保留引导卡。',
   },
   {

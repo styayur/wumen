@@ -4,7 +4,7 @@ The development build does not download rules or run inference. The browser stil
 
 ## 安全边界
 
-主时段为周日、周三 19:17 UTC。周一、周四 04:43 UTC 复核本轮是否缺测。任一计划时段在过去 16 小时内已存在同分支成功且仍有健康报告的计划运行，或已有计划运行进行中，均跳过网站访问。手动运行、PR 和仅做时段检查的运行不能覆盖上次观测。GitHub 的[计划触发机制](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)可能延迟或丢弃事件。补跑时段也受此限制。
+主时段为周日、周三 19:17 UTC。周一、周四 04:43 UTC 复核本轮是否缺测。[周期核验](ACCEPTANCE.md)要求本周期已有经过校验的完整报告或仍在执行的计划任务，才会跳过网站访问。手动运行、PR 和仅做时段检查的运行不能覆盖上次观测。GitHub 的[计划触发机制](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)可能延迟或丢弃事件。补跑时段也受此限制。
 
 - 健康探针只使用公开固定入口和隔离配置。每次保存站点、语言、功能命中总数、有限结构信号、构建和规则文件版本。未知值保留空值。网络、站点限制、探针异常、运行时错误、媒体疑点和推广残留分别记录。变更提示只用于复核。
 - 仅主线的计划任务能发起修复。将仓库变量 `WUMEN_PAUSE_REPAIRS` 设为 `true` 可暂停修复并继续观测。也可在 Actions 中停用整个工作流。首次运行缺历史时不会生成修复。

@@ -31,7 +31,9 @@ export async function publicEntries(context, channel, dir, out) {
   const folder = path.join(out, 'entries', channel, String(viewport.width), locale);
   mkdirSync(folder, { recursive: true });
   const file = path.join(folder, 'health.json');
-  for (const site of ['threads', 'bilibili', 'linkedin']) {
+  const selected = process.env.ENTRY_SITES?.split(',');
+  for (const site of ['threads', 'bilibili', 'linkedin', 'rednote']) {
+    if (selected ? !selected.includes(site) : site === 'rednote') continue;
     const [host, selector] = targets[site];
     const page = await context.newPage();
     const row = {
@@ -82,7 +84,7 @@ export async function publicEntries(context, channel, dir, out) {
           ).filter(
             (e) =>
               !e.closest('form,[role=dialog]') &&
-              (site !== 'threads' ||
+              (!['threads', 'rednote'].includes(site) ||
                 /^(log in|sign in|log in with username instead|登录|登入|改用账号登录|改以用戶名稱登入|ログイン|代わりにユーザーネームでログイン|.*用户名.*登录.*)$/i.test(
                   e.innerText?.trim() || '',
                 )),

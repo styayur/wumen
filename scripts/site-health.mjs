@@ -20,6 +20,7 @@ const viewport =
     : { width: 1280, height: 850 };
 const results = [];
 const report = {
+  profile: process.env.STATIC_ONLY === '1' ? 'isolated' : 'standard',
   measuredAt: new Date().toISOString(),
   ...(process.env.GITHUB_ACTIONS === 'true'
     ? {

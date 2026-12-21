@@ -33,10 +33,11 @@ afterEach(() => {
   adapter?.dispose();
   vi.restoreAllMocks();
 });
-async function start(id: SocialSiteId, html: string, route = '') {
+const loginEntry = '<header><a id="native-entry" href="/login">Log in</a></header>';
+async function start(id: SocialSiteId, html: string, route = '', withEntry = true) {
   const site = requireSiteById(id),
     url = site.homepage + route;
-  document.body.innerHTML = html;
+  document.body.innerHTML = (withEntry ? loginEntry : '') + html;
   adapter = createAdapterForSite(id, { document, getUrl: () => url, features: allFeatures() })!;
   await adapter.initialize();
 }
@@ -77,7 +78,7 @@ describe('public surfaces only', () => {
   );
   it('detects a committed SPA rerender without a navigation event', async () => {
     let url = 'https://www.threads.com/';
-    document.body.innerHTML = publicContent.threads + modal();
+    document.body.innerHTML = loginEntry + publicContent.threads + modal();
     adapter = createAdapterForSite('threads', {
       document,
       getUrl: () => url,
@@ -91,20 +92,29 @@ describe('public surfaces only', () => {
     expect(adapter.getDiagnostics().corePerformance?.generation).toBe(2);
   });
   it.each(Object.keys(publicContent) as SocialSiteId[])(
-    'requires independent %s content and a dismissible invitation',
+    'requires independent %s content and a surviving native login route',
     async (id) => {
       const site = requireSiteById(id);
       expect(matchSiteUrl(site.homepage)?.id).toBe(id);
       expect(matchSiteUrl(site.homepage.replace('https:', 'http:'))).toBeNull();
-      await start(id, modal());
+      await start(id, modal(), '', false);
       const prompt = document.getElementById('prompt')!;
       expect(prompt.hasAttribute('data-wumen-hidden')).toBe(false);
       document.body.insertAdjacentHTML('afterbegin', '<main>' + publicContent[id] + '</main>');
+      adapter.applyRules();
+      expect(prompt.hasAttribute('data-wumen-hidden')).toBe(false);
+      document.body.insertAdjacentHTML('afterbegin', loginEntry);
       adapter.applyRules();
       expect(prompt.hasAttribute('data-wumen-hidden')).toBe(true);
       const snapshot = document.body.innerHTML;
       adapter.applyRules();
       expect(document.body.innerHTML).toBe(snapshot);
+      document.querySelector('#native-entry')!.remove();
+      adapter.applyRules();
+      expect(prompt.hasAttribute('data-wumen-hidden')).toBe(false);
+      document.body.insertAdjacentHTML('afterbegin', loginEntry);
+      adapter.applyRules();
+      expect(prompt.hasAttribute('data-wumen-hidden')).toBe(true);
       document.querySelector('main')!.remove();
       adapter.applyRules();
       expect(prompt.hasAttribute('data-wumen-hidden')).toBe(false);

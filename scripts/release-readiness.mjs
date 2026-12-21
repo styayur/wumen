@@ -121,46 +121,12 @@ export function tierReview(report, locale, hash, build, sites, now = Date.now())
   return { issues, warnings };
 }
 
-const originalSites = ['zhihu', 'xiaohongshu', 'douyin', 'bilibili', 'weibo', 'rednote'];
-export function acceptanceIssues(acceptance, build, now = Date.now()) {
-  if (
-    !acceptance ||
-    acceptance.buildSha256 !== build.buildSha256 ||
-    acceptance.version !== build.version ||
-    !(
-      now - Date.parse(acceptance.measuredAt) >= 0 &&
-      now - Date.parse(acceptance.measuredAt) <= 7 * 86400000
-    )
-  )
-    return ['missing-current-build-acceptance'];
-  const issues = [];
-  const evidence = (value) =>
-    typeof value === 'string' &&
-    /^https:\/\/github\.com\/styayur\/wumen\/(?:actions\/runs\/\d+|pull\/\d+|commit\/[0-9a-f]{40})(?:#[-\w]+)?$/i.test(
-      value,
-    );
-  for (const site of new Set([
-    ...originalSites,
-    ...Object.keys(support).filter((id) => support[id] === 'stable'),
-  ])) {
-    if (!evidence(acceptance.anonymous?.[site])) issues.push(site + ' missing-manual-review');
-  }
-  for (const key of [
-    'signedInSafety',
-    'upgradeRollback',
-    'browserInstall',
-    'performance',
-    'codeql',
-    'ci',
-    'review',
-  ])
-    if (!evidence(acceptance[key])) issues.push('missing-' + key);
-  return issues;
-}
-
+import { acceptanceIssues, verifyAcceptance } from './acceptance-evidence.mjs';
+export { acceptanceIssues };
 export function readiness(
   root = process.env.HEALTH_OUT || '.cache/health',
   dir = process.env.EXTENSION || '.output/chrome-mv3',
+  firefoxDir = '.output/firefox-mv3',
 ) {
   const hash = scriptHash(dir);
   const reports = locales.map((l) => readReport(root, l));
@@ -199,10 +165,18 @@ export function readiness(
   if (new Set(reports.map((r) => r?.colorScheme).filter(Boolean)).size < 2)
     issues.push('missing light or dark preference');
   const acceptanceFile = path.join(root, 'acceptance.json');
-  const manual = acceptanceIssues(
-    existsSync(acceptanceFile) ? JSON.parse(readFileSync(acceptanceFile, 'utf8')) : null,
-    build,
-  );
+  const manual = [];
+  let proof = null;
+  if (!existsSync(acceptanceFile)) manual.push('missing-current-build-acceptance');
+  else {
+    try {
+      const a = JSON.parse(readFileSync(acceptanceFile, 'utf8'));
+      manual.push(...acceptanceIssues(a, build, Date.now(), support));
+      if (!manual.length) proof = verifyAcceptance(root, build, firefoxDir, support);
+    } catch (error) {
+      manual.push('unverified-acceptance ' + String(error.message).split('\n')[0].slice(0, 180));
+    }
+  }
   if (!Object.values(support).includes('stable')) manual.push('no-reviewed-stable-profile');
   const siteGate = issues.length ? 'BLOCKED' : 'PASS';
   issues.push(...manual);
@@ -211,7 +185,8 @@ export function readiness(
     ...build,
     support,
     siteGate,
-    releaseGate: issues.length ? 'BLOCKED' : 'PASS',
+    proof,
+    releaseGate: !proof || issues.length ? 'BLOCKED' : 'PASS',
     issues,
     warnings,
   };

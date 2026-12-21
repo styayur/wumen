@@ -4,7 +4,8 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, copyFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { buildEvidence } from './build-evidence.mjs';
-import { verifyMain } from './release-provenance.mjs';
+import { assetNames } from './release-provenance.mjs';
+import { sha256 } from './github-artifact.mjs';
 import { readiness } from './release-readiness.mjs';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
@@ -12,7 +13,8 @@ const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
 if (!/^\d+\.\d+\.\d+(?:-[a-z]+\.\d+)?$/.test(version)) throw new Error('Invalid version');
 if (git('status', '--porcelain')) throw new Error('Source archive requires a clean checkout');
 const base = path.resolve('.cache', 'release-' + version);
-const out = path.join(base, 'local-candidate');
+const prepare = process.argv.includes('--prepare-evidence');
+const out = path.join(base, prepare ? 'quarantine' : 'local-candidate');
 const chrome = path.resolve('.output/chrome-mv3'),
   firefox = path.resolve('.output/firefox-mv3');
 const a = buildEvidence(chrome),
@@ -28,14 +30,18 @@ for (const opts of [[], ['--firefox']])
     stdio: 'inherit',
     env: { ...process.env, WUMEN_AUDIT_DIR: '' },
   });
-if (!version.includes('-')) {
-  const root = process.env.HEALTH_OUT || '.cache/health';
-  if (readiness(root, chrome).releaseGate !== 'PASS') throw new Error('Release gate is blocked');
-  verifyMain(
-    JSON.parse(readFileSync(path.join(root, 'acceptance.json'), 'utf8')),
-    git('rev-parse', 'HEAD'),
-    b.buildSha256,
-  );
+if (!version.includes('-') && !prepare) {
+  const gate = readiness(undefined, chrome, firefox);
+  if (gate.releaseGate !== 'PASS') throw new Error('Release gate is blocked');
+  // Only promote already measured bytes. Repacking changes ZIP metadata.
+  mkdirSync(out);
+  for (const name of assetNames(version)) {
+    const bytes = readFileSync(path.join(base, 'quarantine', name));
+    if (sha256(bytes) !== gate.proof.assets[name]) throw Error('Changed archive ' + name);
+    writeFileSync(path.join(out, name), bytes, { flag: 'wx' });
+  }
+  console.info(out);
+  process.exit(0);
 }
 mkdirSync(base, { recursive: true });
 mkdirSync(out);
@@ -74,9 +80,17 @@ const sums = files.map(
 );
 writeFileSync(path.join(out, 'SHA256SUMS'), sums.join('\n') + '\n');
 writeFileSync(
-  path.join(base, 'build.json'),
+  path.join(base, prepare ? 'quarantine.json' : 'build.json'),
   JSON.stringify(
-    { commit: git('rev-parse', 'HEAD'), version, chrome: a, msedge: a, firefox: b, sums },
+    {
+      commit: git('rev-parse', 'HEAD'),
+      version,
+      chrome: a,
+      msedge: a,
+      firefox: b,
+      sums,
+      ...(prepare ? { releaseGate: 'BLOCKED', purpose: 'verification-only' } : {}),
+    },
     null,
     2,
   ) + '\n',
