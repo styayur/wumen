@@ -2,7 +2,9 @@
 
 Wumen hides unsolicited login prompts, sign-up cards, bottom banners and app invitations around public content. On the tested Threads desktop layout it removes the promotional column while preserving the original login link and footer. Pause it globally or for one site to restore the page.
 
-**0.8.0 validation build (unreleased)** covers 17 adapters. On tested LinkedIn company and public post pages, it hides optional invitations and keeps native sign-in available. The info view shows the support tier. A changed form or an over-budget classifier is left to the site. The [latest published preview](https://github.com/styayur/Wumen/releases/tag/v0.5.0-alpha.3) still covers the original six sites. Stable release gates remain open. See [evidence and limitations](docs/RESILIENCE.md) and [structural replay](docs/REPLAY.md). The [adaptation experiments](docs/ADAPTATION.md) and [maintenance workflow](docs/AUTONOMY.md) run outside the extension.
+**0.8.0 · Autonomy Stable** applies to the extension core only. The 17 site profiles retain 4 Beta and 13 Experimental ratings. No site has Stable status. The [one-time release exception](docs/ACCEPTANCE.md) waives independent review, manual and signed-in evidence, and the Stable site minimum. Those human checks have not been performed. Automated browser, build, security and performance gates still apply.
+
+On tested LinkedIn company and public post pages, Wumen hides optional invitations and keeps native sign-in available. Changed forms and unfamiliar layouts are left to the site. [Replay](docs/REPLAY.md), [adaptation experiments](docs/ADAPTATION.md) and [maintenance](docs/AUTONOMY.md) run outside the extension. Real hosted repair remains unconfirmed.
 
 [Install](#install) · [简体中文](README.zh-CN.md)
 
@@ -41,7 +43,7 @@ Listed sites start enabled after browser approval. Global pause preserves indivi
 | Bilibili    | P1       | beta         | Gate classification, overlays, ads, app prompts, copy, video |
 | Weibo       | P2       | experimental | Gate classification, overlays, ads, app prompts, copy        |
 
-The development build also tests Threads, Instagram, Reddit, X, Facebook, Pinterest, Quora, TikTok, LinkedIn, YouTube and Medium. These experimental profiles target login and app prompts only. They require independent evidence of public content and preserve account, payment and verification screens.
+Version 0.8.0 also tests Threads, Instagram, Reddit, X, Facebook, Pinterest, Quora, TikTok, LinkedIn, YouTube and Medium. These experimental profiles target login and app prompts only. They require independent evidence of public content and preserve account, payment and verification screens.
 
 For rule scope and limitations see [Site support](docs/SITE_SUPPORT.md), [v0.4.0 upstream audit](docs/research/UPSTREAM_AUDIT_V0.4.0.md), [rc.2 upstream audit](docs/research/UPSTREAM_AUDIT_V0.4.0-RC.2.md) and [Gate Intelligence](docs/GATE_INTELLIGENCE.md).
 
@@ -56,7 +58,7 @@ At install time Wumen requests:
 - `activeTab` — access the current tab when you click the extension.
 - The published alpha.3 uses thirteen host patterns across six sites including `www.zhihu.com`, `zhuanlan.zhihu.com`, `www.xiaohongshu.com`, `www.douyin.com`, the reviewed Bilibili subdomains, `weibo.com`, `s.weibo.com`, `rednote.com` and `www.rednote.com`.
 
-- The development build adds HTTPS access to exactly these hosts for a total of 24 patterns. See [the reviewed list](scripts/audit-manifest.mjs) for all entries. The additional hosts are www.threads.com, www.instagram.com, www.reddit.com, x.com, www.facebook.com, www.pinterest.com, www.quora.com, www.tiktok.com, www.linkedin.com, www.youtube.com and medium.com.
+- Version 0.8.0 adds HTTPS access to exactly these hosts for a total of 24 patterns. See [the reviewed list](scripts/audit-manifest.mjs) for all entries. The additional hosts are www.threads.com, www.instagram.com, www.reddit.com, x.com, www.facebook.com, www.pinterest.com, www.quora.com, www.tiktok.com, www.linkedin.com, www.youtube.com and medium.com.
 
 Wumen never asks for `<all_urls>`, `cookies`, `history`, `tabs` or unrelated permissions. RedNote is limited to `https://rednote.com/*` and `https://www.rednote.com/*` with no wildcard subdomains. A static content script runs at `document_start` on those sites, so no per-site "Enable" click is needed after install and access approval.
 
@@ -74,11 +76,10 @@ See [Privacy](docs/PRIVACY.md).
 
 ### From a release
 
-1. Download `wumen-0.5.0-alpha.3-chrome-mv3.zip` and `SHA256SUMS` from [Releases](https://github.com/styayur/wumen/releases/tag/v0.5.0-alpha.3).
-2. Verify with `sha256sum -c SHA256SUMS`.
-3. Unzip the archive.
-4. Open `chrome://extensions`, enable Developer mode, choose "Load unpacked" and select the unzipped folder.
-5. Allow access to the six supported sites in the install prompt. Open any supported site; Wumen enhances automatically. If access was revoked later, re-authorize and enable it from the Popup.
+1. Download the ZIP for your browser and `SHA256SUMS` from [v0.8.0](https://github.com/styayur/wumen/releases/tag/v0.8.0). All archives are unsigned and intended for sideloading.
+2. Compare the SHA-256 of your ZIP with the matching line using `Get-FileHash -Algorithm SHA256` or `sha256sum`, then extract it.
+3. Enable Developer mode in `chrome://extensions` or `edge://extensions` and load the unpacked folder. For a temporary Firefox install, select its `manifest.json` in `about:debugging`.
+4. Review the requested origins. You can pause each site. After revoking access, grant it again and explicitly re-enable the site.
 
 ### From source
 

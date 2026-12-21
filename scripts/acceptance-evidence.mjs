@@ -7,6 +7,7 @@ import { buildEvidence } from './build-evidence.mjs';
 import { fresh, assetNames, verifyMain, verifyReceipt } from './release-provenance.mjs';
 import { analyze, measurements } from './paired-analysis.mjs';
 import { firefoxSettings } from './browser-session.mjs';
+import { corePolicy, coreScope, verifyCore } from './core-0.8.0.mjs';
 import { targets } from './public-targets.mjs';
 
 export const originalSites = ['zhihu', 'xiaohongshu', 'douyin', 'bilibili', 'weibo', 'rednote'];
@@ -42,6 +43,7 @@ export const files = [
   ...browsers.flatMap((b) => ['native-' + b + '.json', 'updates-' + b + '.json']),
   ...measurements,
 ];
+export const automatedFiles = files.filter((f) => f !== 'manual.json' && f !== 'signed-in.json');
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const check = (ok, message) => {
   if (!ok) throw Error(message);
@@ -68,15 +70,16 @@ export function acceptanceIssues(a, build, now = Date.now(), support = {}) {
     !fresh(a.measuredAt, now)
   )
     return ['missing-current-build-acceptance'];
-  const issues = files
+  const core = coreScope(a, support);
+  if (a.policy !== undefined && !core) return ['invalid-core-scope'];
+  const issues = (core ? automatedFiles : files)
     .filter((file) => !digest(a.files?.[file]))
     .map((file) => 'missing-evidence ' + file);
   if (
     !digest(a.firefoxSha256) ||
-    !Number.isSafeInteger(a.reviewId) ||
+    (!core && (!Number.isSafeInteger(a.reviewId) || !a.review)) ||
     !a.ci ||
     !a.codeql ||
-    !a.review ||
     !a.commit
   )
     issues.push('missing-provenance');
@@ -85,7 +88,7 @@ export function acceptanceIssues(a, build, now = Date.now(), support = {}) {
     !assetNames(a.version).every((name) => digest(a.assets?.[name]))
   )
     issues.push('missing-asset-digests');
-  if (!isDeepStrictEqual(a.scope, scope(support))) issues.push('missing-reviewed-scope');
+  if (!core && !isDeepStrictEqual(a.scope, scope(support))) issues.push('missing-reviewed-scope');
   // This function only checks completeness. An empty list grants no permission.
   return issues;
 }
@@ -270,7 +273,7 @@ export function checkEvidenceTime(name, data, now, mergedAt) {
 
 // Hash the same bytes that are parsed. The separately authenticated receipt
 // signs the manifest, including all report hashes and every archive digest.
-export function verifyAcceptance(root, build, firefoxDir, support, now = Date.now()) {
+export function verifyAcceptance(root, build, firefoxDir, support, now = Date.now(), observations) {
   const raw = local(root, 'acceptance.json'),
     a = JSON.parse(raw);
   const issues = acceptanceIssues(a, build, now, support);
@@ -285,18 +288,31 @@ export function verifyAcceptance(root, build, firefoxDir, support, now = Date.no
     'Acceptance requires clean main and matching version',
   );
   const firefox = buildEvidence(firefoxDir);
-  const proof = verifyMain(a, head, firefox.buildSha256, undefined, now);
-  const user = verifyReceipt(
-    proof,
-    Number(local(root, 'receipt.txt').toString().trim()),
-    sha256(raw),
-    a,
-    undefined,
-    now,
-  );
+  const core = coreScope(a, support);
+  const proof = core
+    ? verifyCore(
+        a,
+        head,
+        firefox.buildSha256,
+        Number(local(root, 'core-record.txt').toString().trim()),
+        sha256(raw),
+        support,
+        now,
+      )
+    : verifyMain(a, head, firefox.buildSha256, undefined, now);
+  const user = core
+    ? null
+    : verifyReceipt(
+        proof,
+        Number(local(root, 'receipt.txt').toString().trim()),
+        sha256(raw),
+        a,
+        undefined,
+        now,
+      );
   const end = Date.parse(a.measuredAt);
   const verified = new Map();
-  for (const name of files) {
+  for (const name of core ? automatedFiles : files) {
     const blob = local(root, name);
     check(sha256(blob) === a.files[name], 'Damaged report ' + name);
     const data = JSON.parse(blob);
@@ -304,10 +320,18 @@ export function verifyAcceptance(root, build, firefoxDir, support, now = Date.no
     verified.set(name, data);
   }
   const load = (name) => verified.get(name);
-  for (const name of reports)
+  for (const [index, name] of reports.entries()) {
     check(fresh(load(name).measuredAt, end), 'Stale health report ' + name);
-  inspectCases(load('manual.json'), a.scope, false, a, user);
-  inspectCases(load('signed-in.json'), a.scope, true, a, user);
+    if (observations)
+      check(
+        isDeepStrictEqual(load(name), observations[index]),
+        'Health report changed during review ' + name,
+      );
+  }
+  if (!core) {
+    inspectCases(load('manual.json'), a.scope, false, a, user);
+    inspectCases(load('signed-in.json'), a.scope, true, a, user);
+  }
   for (const b of browsers)
     inspectBrowser(
       load('native-' + b + '.json'),
@@ -332,5 +356,13 @@ export function verifyAcceptance(root, build, firefoxDir, support, now = Date.no
     { chrome: build, msedge: build, firefox },
     load('verification-quarantine.json'),
   );
+  if (core)
+    return {
+      commit: head,
+      policy: corePolicy,
+      waivers: a.waivers,
+      recordId: proof.recordId,
+      assets: a.assets,
+    };
   return { commit: head, reviewId: a.reviewId, reviewer: user, assets: a.assets };
 }

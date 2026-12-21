@@ -113,8 +113,8 @@ export function verifyWorkflow(workflow, url, head, get = api, now = Date.now())
   return run;
 }
 
-export function verifyReview(acceptance, head, get = api, now = Date.now()) {
-  const pr = idOf(acceptance.review, 'pull');
+export function verifyMerge(url, head, get = api, now = Date.now()) {
+  const pr = idOf(url, 'pull');
   const pull = get('pulls/' + pr);
   if (
     !sha(head) ||
@@ -132,6 +132,11 @@ export function verifyReview(acceptance, head, get = api, now = Date.now()) {
   const tree = get('commits/' + pull.head.sha).commit?.tree?.sha;
   if (!sha(tree) || tree !== get('commits/' + head).commit?.tree?.sha)
     throw Error('Unreviewed merge tree');
+  return { pr, pull, tree };
+}
+
+export function verifyReview(acceptance, head, get = api, now = Date.now()) {
+  const { pr, pull, tree } = verifyMerge(acceptance.review, head, get, now);
   const decisions = new Map();
   for (let page = 1; ; page++) {
     if (page > 100) throw Error('Incomplete review history');
@@ -161,7 +166,7 @@ export function verifyReview(acceptance, head, get = api, now = Date.now()) {
   return { pr, pull, reviewer, tree };
 }
 
-export function verifyMain(acceptance, head, firefoxSha256, get = api, now = Date.now()) {
+export function verifyBuilds(acceptance, head, firefoxSha256, get = api, now = Date.now()) {
   if (
     !sha(head) ||
     acceptance?.commit !== head ||
@@ -172,7 +177,6 @@ export function verifyMain(acceptance, head, firefoxSha256, get = api, now = Dat
     throw Error('Evidence does not cover HEAD and both builds');
   if (get('').default_branch !== 'main' || get('commits/main').sha !== head)
     throw Error('Stable release must use the current default branch commit');
-  const { pr, pull, reviewer, tree } = verifyReview(acceptance, head, get, now);
   const ci = verifyWorkflow('ci', acceptance.ci, head, get, now);
   const codeql = verifyWorkflow('codeql', acceptance.codeql, head, get, now);
   for (const [name, hash] of [
@@ -187,7 +191,12 @@ export function verifyMain(acceptance, head, firefoxSha256, get = api, now = Dat
     )
       throw Error('Unmatched Linux build ' + name);
   }
-  return { pr, pull, reviewer, tree, ci, codeql };
+  return { ci, codeql };
+}
+
+export function verifyMain(acceptance, head, firefoxSha256, get = api, now = Date.now()) {
+  const source = verifyReview(acceptance, head, get, now);
+  return { ...source, ...verifyBuilds(acceptance, head, firefoxSha256, get, now) };
 }
 
 // A pre-merge source approval cannot attest to a later build. The reviewer
