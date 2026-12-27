@@ -4,7 +4,13 @@ import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { sha256, withArchive } from './github-artifact.mjs';
 import { buildEvidence } from './build-evidence.mjs';
-import { fresh, assetNames, verifyMain, verifyReceipt } from './release-provenance.mjs';
+import {
+  fresh,
+  assetNames,
+  verifyMain,
+  verifyReceipt,
+  ownerReview,
+} from './release-provenance.mjs';
 import { analyze, measurements } from './paired-analysis.mjs';
 import { firefoxSettings } from './browser-session.mjs';
 import { corePolicy, coreScope, verifyCore } from './core-0.8.0.mjs';
@@ -71,13 +77,14 @@ export function acceptanceIssues(a, build, now = Date.now(), support = {}) {
   )
     return ['missing-current-build-acceptance'];
   const core = coreScope(a, support);
+  if ('reviewWaiver' in a && !ownerReview(a)) return ['invalid-review-waiver'];
   if (a.policy !== undefined && !core) return ['invalid-core-scope'];
   const issues = (core ? automatedFiles : files)
     .filter((file) => !digest(a.files?.[file]))
     .map((file) => 'missing-evidence ' + file);
   if (
     !digest(a.firefoxSha256) ||
-    (!core && (!Number.isSafeInteger(a.reviewId) || !a.review)) ||
+    (!core && ((!ownerReview(a) && !Number.isSafeInteger(a.reviewId)) || !a.review)) ||
     !a.ci ||
     !a.codeql ||
     !a.commit
@@ -364,5 +371,7 @@ export function verifyAcceptance(root, build, firefoxDir, support, now = Date.no
       recordId: proof.recordId,
       assets: a.assets,
     };
+  if (ownerReview(a))
+    return { commit: head, reviewWaiver: a.reviewWaiver, acceptedBy: user, assets: a.assets };
   return { commit: head, reviewId: a.reviewId, reviewer: user, assets: a.assets };
 }

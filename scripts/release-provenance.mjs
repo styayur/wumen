@@ -135,6 +135,16 @@ export function verifyMerge(url, head, get = api, now = Date.now()) {
   return { pr, pull, tree };
 }
 
+// Owner authentication replaces only the second maintainer's decision.
+// The post-build receipt, manual observations and all automated checks remain mandatory.
+const ownerId = 324560549;
+export const ownerReview = (a) =>
+  a.reviewWaiver === 'owner-maintained' &&
+  !('reviewId' in a) &&
+  !('reviewer' in a) &&
+  !('policy' in a) &&
+  !('waivers' in a);
+
 export function verifyReview(acceptance, head, get = api, now = Date.now()) {
   const { pr, pull, tree } = verifyMerge(acceptance.review, head, get, now);
   const decisions = new Map();
@@ -149,6 +159,20 @@ export function verifyReview(acceptance, head, get = api, now = Date.now()) {
     if (reviews.length < 100) break;
   }
   const latest = [...decisions.values()];
+  if ('reviewWaiver' in acceptance) {
+    const repository = get('');
+    if (
+      !ownerReview(acceptance) ||
+      repository.id !== 1490898098 ||
+      repository.owner?.id !== ownerId ||
+      repository.owner.type !== 'User' ||
+      repository.full_name?.toLowerCase() !== repo ||
+      pull.base.repo.id !== repository.id ||
+      latest.some((r) => r.state === 'CHANGES_REQUESTED')
+    )
+      throw Error('Invalid owner waiver or unresolved review');
+    return { pr, pull, tree, reviewWaiver: acceptance.reviewWaiver };
+  }
   const reviewer = latest.find(
     (r) =>
       r.state === 'APPROVED' &&
@@ -199,17 +223,26 @@ export function verifyMain(acceptance, head, firefoxSha256, get = api, now = Dat
   return { ...source, ...verifyBuilds(acceptance, head, firefoxSha256, get, now) };
 }
 
-// A pre-merge source approval cannot attest to a later build. The reviewer
-// acknowledges the exact post-merge report bytes in a second GitHub record.
+// Authenticate a separate acknowledgement of the exact post-merge report bytes.
 export function verifyReceipt(proof, commentId, hash, acceptance, get = api, now = Date.now()) {
   if (!Number.isSafeInteger(commentId) || commentId <= 0 || !digest(hash))
     throw Error('Missing acceptance receipt');
   const c = get('issues/comments/' + commentId);
+  const owner = proof.reviewWaiver === 'owner-maintained' && ownerReview(acceptance);
+  const authenticated = owner
+    ? c.user?.type === 'User' &&
+      c.user.id === ownerId &&
+      c.user.login?.toLowerCase() === 'styayur' &&
+      c.author_association === 'OWNER'
+    : !('reviewWaiver' in proof) &&
+      !('reviewWaiver' in acceptance) &&
+      person(c, proof.pull.user) &&
+      c.user.id === proof.reviewer.user.id;
+  const prefix = owner ? 'Wumen owner acceptance ' : 'Wumen acceptance ';
   if (
     c.id !== commentId ||
     c.issue_url?.toLowerCase() !== 'https://api.github.com/repos/' + repo + '/issues/' + proof.pr ||
-    !person(c, proof.pull.user) ||
-    c.user.id !== proof.reviewer.user.id ||
+    !authenticated ||
     !fresh(c.created_at, now) ||
     c.updated_at !== c.created_at ||
     !(
@@ -220,9 +253,9 @@ export function verifyReceipt(proof, commentId, hash, acceptance, get = api, now
         Date.parse(proof.codeql.updated_at),
       )
     ) ||
-    c.body !== 'Wumen acceptance ' + acceptance.commit + ' sha256:' + hash
+    c.body !== prefix + acceptance.commit + ' sha256:' + hash
   )
-    throw Error('Unverified independent acceptance receipt');
+    throw Error('Unverified acceptance receipt');
   return c.user.login;
 }
 
