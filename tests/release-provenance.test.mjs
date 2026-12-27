@@ -126,6 +126,62 @@ test('binds the latest independent decision to the reviewed tree and main SHA', 
     verifyReceipt(check(responses), 4, hash, a, () => ({ id: 4, body: 'approved' }), now),
   );
 });
+test('owner waiver keeps the merged tree, outstanding objections and authenticated report receipt', () => {
+  const owner = { id: 324560549, login: 'styayur', type: 'User' };
+  const repo = { ...base, id: 1490898098, owner };
+  const data = structuredClone(responses);
+  data[''] = repo;
+  data['pulls/6'].base.repo = repo;
+  data['pulls/6'].user = owner;
+  data[key] = [];
+  const request = { ...a, reviewWaiver: 'owner-maintained' };
+  delete request.reviewId;
+  const verify = (x = request) => verifyReview(x, head, (k) => data[k], now);
+  const proof = { ...verify(), ci: run, codeql: run };
+  assert.equal(proof.reviewer, undefined);
+  assert.equal(proof.reviewWaiver, request.reviewWaiver);
+  const comment = {
+    id: 4,
+    issue_url: 'https://api.github.com/repos/styayur/wumen/issues/6',
+    user: owner,
+    author_association: 'OWNER',
+    created_at: at(10),
+    updated_at: at(10),
+    body: 'Wumen owner acceptance ' + head + ' sha256:' + hash,
+  };
+  const receipt = (patch) =>
+    verifyReceipt(proof, 4, hash, request, () => ({ ...comment, ...patch }), now);
+  assert.equal(receipt({}), 'styayur');
+  for (const patch of [
+    { user: review.user },
+    { user: { ...owner, type: 'Bot' } },
+    { author_association: 'COLLABORATOR' },
+    { body: 'approved' },
+    { updated_at: at(1) },
+    { created_at: at(40), updated_at: at(40) },
+  ])
+    assert.throws(() => receipt(patch));
+  for (const change of [
+    { reviewId: 7 },
+    { waivers: [] },
+    { reviewWaiver: 'other' },
+    { policy: 'autonomy-core-only-0.8.0' },
+  ])
+    assert.throws(() => verify({ ...request, ...change }));
+  const missing = acceptanceIssues(request, request, now);
+  assert.ok(missing.includes('missing-evidence manual.json'));
+  assert.ok(missing.includes('missing-evidence signed-in.json'));
+  assert.ok(!missing.includes('missing-provenance'));
+  data[key].push({ ...review, state: 'CHANGES_REQUESTED' });
+  assert.throws(() => verify());
+  data[key] = [];
+  data[''] = { ...repo, owner: review.user };
+  assert.throws(() => verify());
+  data[''] = repo;
+  data['commits/' + head].commit.tree.sha = prHead;
+  assert.throws(() => verify());
+});
+
 test('a green workflow without the correct current attempt and actual jobs is insufficient', () => {
   const check = (r, list, url = a.ci, latest = r) =>
     verifyWorkflow(
