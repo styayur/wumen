@@ -65,15 +65,15 @@ test('one core release has no site claims, no simulated approval and no exemptio
     ),
   );
 });
-const parent = 'd17f6120d81306293de19432b977b577ffcf45ba';
+const parent = '206afe546e65d86d5391bbe9cb32b951daf21064';
 const pull = {
-  number: 12,
+  number: 14,
   merged: true,
   merged_at: at(300),
   user: { id: owner, login: 'styayur' },
   merged_by: { id: owner },
   merge_commit_sha: head,
-  head: { repo: { id: 1490898098 }, ref: 'codex/autonomy-core-release', sha: prHead },
+  head: { repo: { id: 1490898098 }, ref: 'codex/core-release-refresh', sha: prHead },
   base: { repo: { id: 1490898098, full_name: 'styayur/wumen' }, ref: 'main', sha: parent },
 };
 const commit = {
@@ -86,7 +86,7 @@ test('the core authorization cannot apply to any other PR or main update', () =>
     verifyCoreSource(
       head,
       (k) =>
-        k === 'pulls/12'
+        k === 'pulls/14'
           ? p
           : k === 'commits/' + head
             ? c
@@ -95,8 +95,9 @@ test('the core authorization cannot apply to any other PR or main update', () =>
               : undefined,
       now,
     );
-  assert.equal(verify(pull, commit).number, 12);
+  assert.equal(verify(pull, commit).number, 14);
   for (const alter of [
+    (p) => (p.number = 12),
     (p) => p.number++,
     (p) => p.merged_by.id++,
     (p) => p.user.id++,
@@ -125,7 +126,7 @@ test('a release record must be unedited, owner-published and bound to the exact 
   const c = {
     user: { id: owner, type: 'User' },
     author_association: 'OWNER',
-    issue_url: 'https://api.github.com/repos/styayur/wumen/issues/12',
+    issue_url: 'https://api.github.com/repos/styayur/wumen/issues/14',
     created_at: at(60),
     updated_at: at(60),
     body: coreRecord(head, hash),
