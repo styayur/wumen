@@ -13,8 +13,8 @@ export const exceptions = Object.freeze([
 ]);
 const owner = 324560549;
 const repoId = 1490898098;
-const number = 12;
-const parent = 'd17f6120d81306293de19432b977b577ffcf45ba';
+const number = 14;
+const parent = '206afe546e65d86d5391bbe9cb32b951daf21064';
 const chrome = '8bab593d77b62f36f35d2b563bb6a725413c52e89fb16b73afc1d5807bb0a501';
 const firefox = 'c67d0c24a36441fc74cd5bf6b748c9f10ef65df7ae647b6837ab1fd7b5c949f3';
 const beta = ['zhihu', 'xiaohongshu', 'bilibili', 'rednote'];
@@ -63,7 +63,7 @@ export function verifyCoreSource(head, get = api, now = Date.now()) {
     pull.base.sha !== parent ||
     pull.base.repo.id !== repoId ||
     pull.head.repo?.id !== repoId ||
-    pull.head.ref !== 'codex/autonomy-core-release' ||
+    pull.head.ref !== 'codex/core-release-refresh' ||
     pull.user.id !== owner ||
     pull.merged_by?.id !== owner ||
     commit.sha !== head ||
