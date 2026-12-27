@@ -1,0 +1,2 @@
+overrides:
+  'htmlparser2@10.1.0>domutils': 4.1.2
