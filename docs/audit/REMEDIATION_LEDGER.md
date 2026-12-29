@@ -9,8 +9,8 @@
 v0.3.0-rc.1、v0.3.0-rc.2、v0.4.0-rc.1、v0.4.0-rc.2、v0.5.0-alpha.1、v0.5.0-alpha.2，
 标签与资产保留原样。
 
-- 原工作区 `E:/GitHub/wumen` 的 11 个跟踪修改和 7 个未跟踪文件全部留在原处，未清理、重置或覆盖。
-  本轮在独立工作树 `D:/data/codex/worktrees/wumen-alpha3` 施工，分支
+- 原工作区的 11 个跟踪修改和 7 个未跟踪文件全部留在原处，未清理、重置或覆盖。
+  测试使用独立工作树，分支
   `codex/v0.5.0-alpha.3` 从 main 的 dab310f 开始。
 - 未强推、未执行 reset --hard 或 clean，未修改分支保护、Ruleset 或仓库安全设置。
   所有改动只通过新提交和新的 Draft PR 进入评审，不自动合并 main，不发布 Stable。
