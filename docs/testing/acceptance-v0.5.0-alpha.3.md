@@ -6,7 +6,7 @@
 
 ## 基线、仓库与问题
 
-- **PASS** 远端 main 为 `dab310ff0b3d2943ae45ae28a33cd0e2dec8b5ee`（已合并的 PR #3），PR #1 保持 CLOSED 未改写，八个历史预发布标签与资产原样。原工作区 `E:/GitHub/wumen` 的 11 个跟踪修改与 7 个未跟踪文件全部留在原处。本轮在独立工作树 `D:/data/codex/worktrees/wumen-alpha3` 施工，分支 `codex/v0.5.0-alpha.3` 从 main 的 dab310f 开始，未强推、未 reset --hard、未 clean，未改动分支保护或仓库安全设置。详见[整改记录](../audit/REMEDIATION_LEDGER.md)。
+- **PASS** 远端 main 为 `dab310ff0b3d2943ae45ae28a33cd0e2dec8b5ee`（已合并的 PR #3），PR #1 保持 CLOSED 未改写，八个历史预发布标签与资产原样。原工作区的 11 个跟踪修改与 7 个未跟踪文件全部留在原处。测试使用独立工作树，分支 `codex/v0.5.0-alpha.3` 从 main 的 dab310f 开始，未强推、未 reset --hard、未 clean，未改动分支保护或仓库安全设置。详见[整改记录](../audit/REMEDIATION_LEDGER.md)。
 - [问题总账](../audit/PROJECT_FINDINGS.md)以证据层级归并问题。alpha.2 的 W-26（整批候选查询共享）与 W-29/W-30（播放器归属与点击观察窗口）在本轮完成实现与回归；抖音弹幕用户选择由 BLOCKED 转为取得 `user` 证据。未知布局保持未确认，不盲点。
 
 ## 抖音换片生命周期
@@ -64,7 +64,7 @@
 
 发布以独立预发布进行，不合并 main、不发布 Stable。标签 `v0.5.0-alpha.3` 打在提交 `8f1158a`（源码 + 重采验收证据），Chrome MV3 ZIP 与源码 ZIP 均从该标签树生成：源码 `git archive --prefix` 的归档注释即源提交完整 SHA `8f1158a4338c4fd412deee953e0242f420fd0fbc`（非历史候选提交 `2f0fe0e`），Chrome 包内嵌内容脚本 SHA-256 `a719c50f1de7febf607c4ef993046ef42f141214684a1aa91382a655119ed2aa`。GitHub Pre-release：https://github.com/styayur/wumen/releases/tag/v0.5.0-alpha.3 。本节为打标签之后的核验回写，不移动标签、不重复归档（与 alpha.2 相同）。
 
-**PASS** 候选包与从 GitHub Release「重新下载」两轮 `release-verify` 均为 44/44（发布构建 `a719c50f`）：新装 + v0.2.0-rc.1 原位升级，覆盖 13 条精确 host、storage/activeTab/scripting 三项权限、无 `all_urls`/E2E 消息、新装自动增强、RedNote 本地化与受限视图、抖音播放器默认偏好、Bilibili 直播过滤、v1→v2 迁移、暂停站点保持暂停、旧动态脚本移除与 Popup 渲染。下载三份附件经 `sha256sum -c SHA256SUMS` 逐字节复核，且下载 SHA256SUMS 与本地候选逐字节一致。原始输出见 [verification-local-candidate.json](../../.cache/release-0.5.0-alpha.3/verification-local-candidate.json) 与 [verification-downloaded.json](../../.cache/release-0.5.0-alpha.3/verification-downloaded.json)。
+**PASS** 候选包与从 GitHub Release「重新下载」两轮 `release-verify` 均为 44/44（发布构建 `a719c50f`）：新装 + v0.2.0-rc.1 原位升级，覆盖 13 条精确 host、storage/activeTab/scripting 三项权限、无 `all_urls`/E2E 消息、新装自动增强、RedNote 本地化与受限视图、抖音播放器默认偏好、Bilibili 直播过滤、v1→v2 迁移、暂停站点保持暂停、旧动态脚本移除与 Popup 渲染。下载三份附件经 `sha256sum -c SHA256SUMS` 逐字节复核，且下载 SHA256SUMS 与本地候选逐字节一致。当时的两份原始输出 `verification-local-candidate.json` 与 `verification-downloaded.json` 保存在本地缓存，未随仓库发布。公开附件与校验值见下表。
 
 | 发行附件                               | SHA-256                                                            |
 | -------------------------------------- | ------------------------------------------------------------------ |

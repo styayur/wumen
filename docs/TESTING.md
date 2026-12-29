@@ -28,10 +28,10 @@ pnpm exec playwright install chromium
 PLAYWRIGHT_BROWSERS_PATH=.cache/ms-playwright pnpm exec playwright install chromium
 ```
 
-Windows PowerShell：
+在仓库根目录打开 PowerShell。后续运行浏览器测试时，请在同一终端保留此变量。
 
 ```powershell
-$env:PLAYWRIGHT_BROWSERS_PATH = "E:\GitHub\wumen\.cache\ms-playwright"
+$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $PWD ".cache/ms-playwright"
 pnpm exec playwright install chromium
 ```
 
