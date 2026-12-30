@@ -31,15 +31,17 @@ export const json = (obj) => JSON.stringify(obj, null, 2) + '\n';
 export function identify() {
   const chrome = buildEvidence(chromeDir),
     ff = buildEvidence(firefoxDir);
+  const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+  const numeric = version === '0.9.0-alpha.1' ? '0.8.0.1' : version;
   if (
-    chrome.version !== ff.version ||
-    chrome.displayVersion !== chrome.version ||
-    ff.displayVersion !== chrome.version ||
-    JSON.parse(readFileSync('package.json', 'utf8')).version !== chrome.version
+    chrome.version !== numeric ||
+    ff.version !== numeric ||
+    chrome.displayVersion !== version ||
+    ff.displayVersion !== numeric
   )
     throw Error('build');
   return {
-    version: chrome.version,
+    version,
     commit: git('rev-parse', 'HEAD'),
     buildSha256: chrome.buildSha256,
     firefoxSha256: ff.buildSha256,
@@ -137,6 +139,7 @@ export function receiptText(commit, bytes) {
   return 'Wumen owner acceptance ' + commit + ' sha256:' + sha256(bytes);
 }
 export function prepare(id, state) {
+  if (id.version.includes('-')) throw Error('blocked');
   if (JSON.stringify(identify()) !== JSON.stringify(id) || inventory(id).length)
     throw Error('blocked');
   const reports = Object.fromEntries(modes.map((m) => [m + '.json', json(report(id, state, m))]));

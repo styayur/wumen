@@ -4,6 +4,8 @@ Wumen 清理公开内容周围的登录弹窗、注册卡片、底部横幅和 A
 
 **自由浏览，自愿登录。**
 
+[试用 v0.9.0-alpha.1](https://github.com/styayur/wumen/releases/tag/v0.9.0-alpha.1) · [稳定版 v0.8.0](https://github.com/styayur/wumen/releases/tag/v0.8.0)。Alpha 的浏览器内部版本为 0.8.0.1，尚未完成人工、登录态和完整时长的稳定性验收。
+
 [0.9.0 · Continuity 使用说明](docs/CONTINUITY.md)介绍分区域内容诊断和可选的播放、阅读进度恢复。在 **i → 功能设置** 中按站点开启，升级后默认关闭。现有 17 站中 4 个 Beta，13 个 Experimental，尚无 Stable 站点。0.8.0 的一次性例外已失效，0.9.0 仍须完成[常规验收](docs/ACCEPTANCE.md)。
 
 在已测 LinkedIn 组织页和公开帖子上，扩展收起可选推广并保留原生登录。表单展开或布局不明确时保留原生页面。[离线回放](docs/REPLAY.md)、[适应性实验](docs/ADAPTATION.md)与[自治维护](docs/AUTONOMY.md)均在扩展外运行。真实托管修复尚未得到验证。

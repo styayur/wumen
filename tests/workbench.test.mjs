@@ -13,10 +13,14 @@ import {
   current,
   textReport,
 } from '../scripts/workbench/model.mjs';
-import { immutable, receiptText } from '../scripts/workbench/evidence.mjs';
+import { immutable, prepare, receiptText } from '../scripts/workbench/evidence.mjs';
 import { pages } from '../scripts/workbench/browser.mjs';
 import { originalSites } from '../scripts/acceptance-evidence.mjs';
 import { sha256 } from '../scripts/github-artifact.mjs';
+
+test('an Alpha cannot produce a Stable receipt', () => {
+  assert.throws(() => prepare({ version: '0.9.0-alpha.1' }, {}), /blocked/);
+});
 
 const id = {
   commit: 'synthetic',

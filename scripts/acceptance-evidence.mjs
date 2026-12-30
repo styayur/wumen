@@ -139,7 +139,7 @@ export function inspectCases(report, sites, signed, a, reviewer) {
   }
 }
 export function firefoxTransition(u, build) {
-  const current = build.version === '0.9.0';
+  const current = build.version === '0.9.0' || build.version === '0.8.0.1';
   return (
     (!current || (u.prior?.version === '0.8.0' && u.prior.buildSha256 === publicFirefox080)) &&
     isDeepStrictEqual(u.storage?.seed, firefoxSettings) &&

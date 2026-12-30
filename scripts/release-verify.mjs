@@ -37,7 +37,9 @@ const manifestTarget = development
     ((development[1] === '6' ? 3 : 0) + Number(development[2]))
   : /^0\.5\.0-alpha\.\d+$/.test(version)
     ? version.replace('0.5.0-alpha.', '0.5.0.')
-    : version.split('-')[0];
+    : version === '0.9.0-alpha.1'
+      ? '0.8.0.1'
+      : version.split('-')[0];
 const prepare = process.argv.includes('--prepare-evidence');
 const candidate = process.argv.includes('--candidate') || prepare;
 const commit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
