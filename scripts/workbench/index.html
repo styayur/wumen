@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'; object-src 'none'"
+    />
+    <title>Wumen · 验收工作台</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script src="./ui.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="top">
+        <strong>Wumen</strong><span id="version"></span>
+        <div class="stretch"></div>
+        <button id="export"></button><button id="locale"></button
+        ><button id="info" class="info">i</button>
+      </div>
+    </header>
+    <div id="status" role="status" aria-live="polite"></div>
+    <main>
+      <aside>
+        <div class="summary">
+          <h1 id="title"></h1>
+          <span id="remaining"></span>
+        </div>
+        <progress id="progress" value="0" max="12"></progress>
+        <nav id="sites"></nav>
+        <div class="foot"><button id="gate"></button></div>
+      </aside>
+      <section id="review">
+        <div class="heading">
+          <h2 id="site"></h2>
+          <span id="state"></span>
+        </div>
+        <div class="modes"><button id="manual"></button><button id="signed-in"></button></div>
+        <div id="observation">
+          <div>
+            <strong id="auto"></strong>
+            <div id="autoResult"></div>
+          </div>
+          <button id="probe"></button>
+        </div>
+        <div id="guide"></div>
+        <div id="auth">
+          <label><input type="checkbox" id="authorized" /><span id="agree"></span></label>
+        </div>
+        <div class="launch">
+          <button class="primary" id="open"></button><span id="count"></span>
+        </div>
+        <details id="urls">
+          <summary id="urlTitle"></summary>
+          <ul id="urlList"></ul>
+        </details>
+        <form id="choices">
+          <fieldset>
+            <legend id="legend"></legend>
+            <div id="checks"></div>
+          </fieldset>
+          <div class="actions">
+            <button type="button" id="fail"></button><button type="button" id="skip"></button>
+            <div class="stretch"></div>
+            <button type="button" id="retry"></button
+            ><button class="primary" type="submit" id="pass"></button>
+          </div>
+        </form>
+        <p id="help"></p>
+      </section>
+    </main>
+    <dialog id="detail" aria-labelledby="detailTitle">
+      <div class="heading">
+        <h2 id="detailTitle"></h2>
+        <button id="close"></button>
+      </div>
+      <p id="about"></p>
+      <h3 id="issueTitle"></h3>
+      <ul id="issues"></ul>
+      <details>
+        <summary id="tech"></summary>
+        <pre id="meta"></pre>
+      </details>
+      <div id="owner" hidden>
+        <p id="ownerHint"></p>
+        <pre id="receipt" tabindex="0"></pre>
+      </div>
+      <div id="modalStatus" role="status"></div>
+      <div class="actions">
+        <button id="update"></button><button class="primary" id="prepare"></button
+        ><button id="checkReceipt"></button>
+      </div>
+    </dialog>
+  </body>
+</html>

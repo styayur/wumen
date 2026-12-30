@@ -187,6 +187,24 @@ export function collectGateEvidence(
   addTextCorroboration('geo', geoHits, evidence);
 
   const path = sanitizePathname(url);
+  // A verification shell on Douyin search sometimes has no matching class.
+  // A title alone cannot distinguish it from a search for the same words.
+  if (
+    profile.siteId === 'douyin' &&
+    /^\/search(?:\/|$)/.test(path) &&
+    /验证码|安全验证/.test(doc.title) &&
+    !captchaHits.length &&
+    doc.getElementById('root') &&
+    !doc.querySelector('main,[data-e2e="search-result"],a[href],form,video,input')
+  ) {
+    const frames = doc.getElementsByTagName('iframe');
+    if (frames.length === 1 && isElementRendered(frames[0]!)) {
+      const id = 'douyin-search-verification';
+      captchaHits.push(frames[0]!);
+      matched.push({ group: 'captcha', id, confidence: 'medium', count: 1 });
+      evidence.push(selector(1, 'captcha', id, 'medium'));
+    }
+  }
   const routeMatched = profile.restrictedRoutes.some((pattern) => pattern.test(path));
   if (routeMatched) {
     evidence.push({

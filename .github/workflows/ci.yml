@@ -85,6 +85,10 @@ jobs:
           node scripts/lab/mutations.mjs .output/chrome-mv3 20261220 > mutation-results.json
           node scripts/lab/classifiers.mjs mutation-results.json > classifier-results.json
           node scripts/interaction-invariants.mjs chromium .output/chrome-mv3 native-chromium.json
+      - name: Check the local review UI without recording owner decisions
+        run: |
+          pnpm build:firefox
+          node scripts/workbench/check-ui.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

@@ -2,6 +2,8 @@
 
 ## Continuity 回归
 
+新增[匿名三态实测](testing/closure-continuity.md)、[首屏性能剖析及逐页原始指标](testing/startup-profile-v0.9.0.md)和[本人验收工作台](WORKBENCH.md)。工作台界面回归在 CI 中仅使用隔离预览。
+
 按[验收规则](ACCEPTANCE.md)构建干净的两个生产目录。在已安装 Playwright 浏览器的环境中执行以下额外观测。公开站点可能返回验证、空列表、原生遮罩或超时。仅记录实际观察到的步骤，真实登录和人工全屏按键另验。
 
 ```sh

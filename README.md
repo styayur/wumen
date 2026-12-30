@@ -113,6 +113,10 @@ pnpm exec playwright install chromium
 
 E2E uses a `WUMEN_E2E=1` build that pre-grants host permissions, because the native permission prompt cannot be automated. This build is never shipped. See [Testing](docs/TESTING.md).
 
+## Release review
+
+The [owner review workbench](docs/WORKBENCH.md#english) opens isolated Chromium profiles and keeps human decisions separate from anonymous checks. On a prepared Windows checkout, double-click `Wumen-Review.cmd`. The [three-mode site comparison](docs/testing/closure-continuity.md) and [startup investigation](docs/testing/startup-profile-v0.9.0.md) describe the evidence and its limits.
+
 ## Documentation
 
 - [Gate Intelligence](docs/GATE_INTELLIGENCE.md)

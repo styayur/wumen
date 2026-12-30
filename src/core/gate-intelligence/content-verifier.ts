@@ -45,7 +45,7 @@ export function nowStamp(): number {
  */
 export function isElementRendered(
   element: Element,
-  options?: { ignoreOwnedHides: boolean },
+  options?: { ignoreOwnedHides: boolean; styles?: WeakMap<Element, CSSStyleDeclaration> },
 ): boolean {
   const view = element.ownerDocument.defaultView;
   for (let node: Element | null = element; node !== null; node = node.parentElement) {
@@ -63,7 +63,11 @@ export function isElementRendered(
         '[data-wumen-gate-login], [data-wumen-hidden], [data-wumen-gate-promo], [data-wumen-live-hidden], [data-wumen-player-hidden]',
       ) &&
       (node as HTMLElement).style?.display !== 'none';
-    const style = view.getComputedStyle(node);
+    let style = options?.styles?.get(node);
+    if (!style) {
+      style = view.getComputedStyle(node);
+      options?.styles?.set(node, style);
+    }
     if (
       (!ownedHide && style.display === 'none') ||
       style.visibility === 'hidden' ||

@@ -1,5 +1,7 @@
 # 站点支持
 
+0.9.0 的[三态匿名检查](testing/closure-continuity.md)中，Bilibili 视频的播放、主动暂停、恢复和原生全屏按钮已有正向观察。物理 Esc 与已授权账号仍需本人确认，保留 Beta。知乎公开问答仍可能返回访问限制，保留 Beta。抖音搜索的验证框和视频局部评论已有实测，作者作品、分页和切换的证据不足，继续为 Experimental。其余等级与[支持策略](../scripts/site-support.json)一致。
+
 0.8.0 的 Stable 范围仅限核心，详见[一次性豁免](ACCEPTANCE.md)。没有站点因本次发行升级。Wumen 只在授权清单中的站点运行。各状态的含义如下。
 
 - `stable`：规则稳定，已完成人工验收。

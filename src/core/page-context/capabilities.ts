@@ -8,7 +8,7 @@ const media = ['player', 'body', 'author', 'comments', 'feed', 'pagination'] as 
 const lists = ['feed', 'pagination'] as const;
 
 /** A route plan is static. Actual media readiness, intent and access are checked at use time. */
-export function planFor(site: SiteDefinition, page: PageType) {
+export function planFor(site: SiteDefinition, page: PageType, hasVideo = true) {
   const id = site.id;
   const short = id === 'douyin' || id === 'tiktok';
   const playback =
@@ -50,7 +50,7 @@ export function planFor(site: SiteDefinition, page: PageType) {
     switch (feature) {
       case 'player':
       case 'video':
-        return playback;
+        return playback && hasVideo;
       case 'continuity':
         return (
           playback ||
@@ -70,5 +70,5 @@ export function activeFeatures(
   page: PageType,
   hasVideo: boolean,
 ): readonly FeatureId[] {
-  return planFor(site, page).features.filter((f) => hasVideo || (f !== 'video' && f !== 'player'));
+  return planFor(site, page, hasVideo).features;
 }

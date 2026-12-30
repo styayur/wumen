@@ -102,6 +102,12 @@ export class TaskScheduler {
     this.processedNodes += count;
   }
 
+  /** Bring forward one queued callback. An idle scope stays idle. */
+  expedite(scope: ResourceScope, key: string): void {
+    const pending = this.pending.get(scope)?.get(key);
+    if (pending) this.schedule(scope, key, pending.task);
+  }
+
   snapshot() {
     return {
       processedNodes: this.processedNodes,

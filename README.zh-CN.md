@@ -110,6 +110,10 @@ pnpm exec playwright install chromium
 
 测试构建使用 `WUMEN_E2E=1`，会预授予站点权限，因为原生权限弹窗无法自动化。**该构建不随发行包发布**；详细说明见 [测试说明](docs/TESTING.md)。
 
+## 发行验收
+
+在已准备好的 Windows 工作区双击 `Wumen-Review.cmd`。本地[本人验收工作台](docs/WORKBENCH.md)按站点打开临时浏览器，分开记录自动观察和本人决定。另见[真实三态对照](docs/testing/closure-continuity.md)和[首次处理性能分析](docs/testing/startup-profile-v0.9.0.md)。
+
 ## 文档
 
 - [Gate Intelligence 访问判定](docs/GATE_INTELLIGENCE.md)

@@ -10,7 +10,7 @@ import { contextChanged, resolvePageContext, type PageContext } from '@/core/pag
 import { ResourceRegistry, ResourceScope, TaskScheduler } from '@/core/runtime';
 import { RuleEngine } from '@/core/rule-engine';
 import { inspectPage } from '@/core/rule-engine/page-state';
-import { adaptLegacyRule, RuleRegistry } from '@/core/rule-spec';
+import { RuleRegistry } from '@/core/rule-spec';
 import type {
   AdapterDiagnostics,
   AdapterStatus,
@@ -142,7 +142,7 @@ export class BaseAdapter implements SiteAdapter {
     for (const rule of rules) {
       try {
         if (rule.platform !== site.id) throw new TypeError('site does not match adapter');
-        this.rules.register(adaptLegacyRule(rule, validation));
+        this.rules.registerLegacy(rule);
       } catch (error) {
         this.compatibility.push({
           ruleId: rule.id,
@@ -250,6 +250,22 @@ export class BaseAdapter implements SiteAdapter {
     scope.listen(document, 'visibilitychange', () => {
       if (!document.hidden) this.queueBatch(scope);
     });
+    // A streamed document can deliver just the header in the first body
+    // batch. Flush queued parser changes once without rescanning an idle
+    // document or changing the debounce for subsequent SPA updates.
+    if (document.readyState === 'loading') {
+      const release = scope.listen(document, 'DOMContentLoaded', () => {
+        release();
+        // The parser's final MutationObserver delivery can follow this
+        // listener. Cross the microtask checkpoint before checking the queue.
+        this.scheduler.schedule(
+          scope,
+          'parser-ready',
+          () => this.scheduler.expedite(scope, 'apply'),
+          1,
+        );
+      });
+    }
     this.observe();
     this.runRules();
     if (scope.disposed) return;

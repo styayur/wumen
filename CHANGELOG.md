@@ -4,6 +4,12 @@
 
 ## 0.9.0 · Continuity (unreleased)
 
+- 修复流式 HTML 尾部的首屏提示落入 120 ms 常规防抖队列的问题。播放和阅读恢复仍需按站点开启。
+- 抖音搜索识别延迟出现的原生验证框，Bilibili 视频诊断支持开放影子根内的评论与相关作品。优化窄屏和缩放下的弹窗导航与焦点恢复。
+- 增加本地[本人验收工作台](docs/WORKBENCH.md)和匿名三态实站观测。保留正式门禁和本人回执。
+
+This update improves first-page handling on streamed documents, recognizes delayed Douyin verification frames, and detects Bilibili comments in open shadow roots. The local workbench separates human decisions from automated observations.
+
 - 区分页面与局部的八种内容状态。抖音作者、作品列表、分页、搜索和弹层分别判断，已加载的公开内容可继续使用。
 - 新增五站按需启用的播放与阅读恢复。用户操作、登录表单和真实限制优先。修复抖音播放器反复重建时的监听器累积。
 - 双语诊断展示区域状态。修正 LinkedIn 隐藏空提示误判，保护 TikTok 登录选择，记录 Threads 首次访问超时和复测结果。

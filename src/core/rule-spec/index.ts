@@ -420,8 +420,17 @@ export class RuleRegistry {
 
   register(spec: RuleSpec): void {
     validateRuleSpec(spec, this.options);
-    if (this.byId.has(spec.id)) throw new Error(`Duplicate RuleSpec id: ${spec.id}`);
-    this.byId.set(spec.id, freezeTree(structuredClone(spec)));
+    this.insert(freezeTree(structuredClone(spec)));
+  }
+
+  registerLegacy(rule: Rule): void {
+    // Adaptation already validates selectors and returns an immutable snapshot.
+    this.insert(adaptLegacyRule(rule, this.options));
+  }
+
+  private insert(snapshot: RuleSpec): void {
+    if (this.byId.has(snapshot.id)) throw new Error(`Duplicate RuleSpec id: ${snapshot.id}`);
+    this.byId.set(snapshot.id, snapshot);
   }
 
   get(id: string): RuleSpec | undefined {
