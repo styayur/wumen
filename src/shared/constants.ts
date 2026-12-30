@@ -3,7 +3,7 @@ import type { FeatureFlags, FeatureId, WumenSettings } from './types';
 export const STORAGE_KEY = 'wumen.settings.v2';
 export const LEGACY_STORAGE_KEYS = ['wumen.settings.v1'] as const;
 export const SETTINGS_SCHEMA_VERSION = 2 as const;
-export const EXTENSION_VERSION = '0.8.0';
+export const EXTENSION_VERSION = '0.9.0';
 export const PROJECT_URL = 'https://github.com/styayur/wumen';
 export const ISSUES_URL = 'https://github.com/styayur/wumen/issues';
 
@@ -16,6 +16,7 @@ export const FEATURE_ORDER: readonly FeatureId[] = [
   'recommend',
   'live',
   'player',
+  'continuity',
 ];
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<FeatureFlags> = Object.freeze({
@@ -27,6 +28,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<FeatureFlags> = Object.freeze({
   recommend: false,
   live: true,
   player: true,
+  continuity: false,
 });
 
 export const FEATURE_LABELS: Readonly<Record<FeatureId, { zh: string; en: string }>> =
@@ -38,6 +40,7 @@ export const FEATURE_LABELS: Readonly<Record<FeatureId, { zh: string; en: string
     video: { zh: '安全的媒体增强', en: 'Safe media enhancement' },
     recommend: { zh: '非商业普通推荐内容过滤', en: 'Non-commercial recommendation filtering' },
     live: { zh: '直播推荐卡片过滤', en: 'Live recommendation filtering' },
+    continuity: { zh: '保持播放与阅读进度', en: 'Keep playback and reading position' },
     player: { zh: '播放器偏好（弹幕与清屏）', en: 'Player preferences (danmaku and clear screen)' },
   });
 

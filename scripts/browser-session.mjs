@@ -1,4 +1,6 @@
 import { createServer } from 'node:net';
+// Exact unpacked Firefox tree verified against the public 0.8.0 checksums.
+export const publicFirefox080 = 'c67d0c24a36441fc74cd5bf6b748c9f10ef65df7ae647b6837ab1fd7b5c949f3';
 export const firefoxSettings = {
   schemaVersion: 2,
   sites: {

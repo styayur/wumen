@@ -11,7 +11,7 @@ export const SITE_DEFINITIONS: readonly SiteDefinition[] = Object.freeze([
     matchPatterns: ['*://www.zhihu.com/*', '*://zhuanlan.zhihu.com/*'],
     adapterVersion: '0.4.0',
     status: 'beta',
-    capabilities: ['login-wall', 'ads', 'app-prompt', 'copy'],
+    capabilities: ['login-wall', 'ads', 'app-prompt', 'copy', 'continuity'],
     homepage: 'https://www.zhihu.com/',
     contentSelectors: ['.RichText', '.QuestionHeader-title', '.TopstoryItem', '.SearchResult-Card'],
     loginSelectors: ['.signFlowModal', '.Modal-backdrop', '.LoginGuide', '.LoginBanner'],
@@ -35,7 +35,7 @@ export const SITE_DEFINITIONS: readonly SiteDefinition[] = Object.freeze([
     matchPatterns: ['*://www.douyin.com/*'],
     adapterVersion: '0.4.0',
     status: 'experimental',
-    capabilities: ['login-wall', 'ads', 'app-prompt', 'video', 'player'],
+    capabilities: ['login-wall', 'ads', 'app-prompt', 'video', 'player', 'continuity'],
     homepage: 'https://www.douyin.com/',
     contentSelectors: [
       '[data-e2e="feed-active-video"]',
@@ -60,7 +60,7 @@ export const SITE_DEFINITIONS: readonly SiteDefinition[] = Object.freeze([
     ],
     adapterVersion: '0.4.0',
     status: 'beta',
-    capabilities: ['login-wall', 'ads', 'app-prompt', 'copy', 'video', 'live'],
+    capabilities: ['login-wall', 'ads', 'app-prompt', 'copy', 'video', 'live', 'continuity'],
     homepage: 'https://www.bilibili.com/',
     contentSelectors: [
       '#bilibili-player',

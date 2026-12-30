@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { ContentReport } from '@/core/content';
 import {
   createEmptyDiagnostics,
   formatDiagnostics,
@@ -45,6 +46,40 @@ describe('diagnostics', () => {
     expect(errors).toHaveLength(20);
     expect(errors[0]).toBe('error 0');
     expect(errors[19]).toBe('error 19');
+  });
+
+  it('localizes every availability state and only exports recognized regions and values', () => {
+    const d = createEmptyDiagnostics('douyin', '0.9.0', 'https://www.douyin.com/user/private');
+    const content: ContentReport = {
+      state: 'PARTIAL',
+      regions: {
+        body: 'AVAILABLE',
+        player: 'LOADING',
+        works: 'EMPTY',
+        comments: 'LOAD_FAILED',
+        author: 'LAYOUT_CHANGED',
+        feed: 'UNKNOWN',
+        pagination: 'LOGIN_REQUIRED',
+      },
+    };
+    d.availability = content;
+    const en = formatDiagnostics(d, 'en');
+    expect(en).toContain('Page content: Partly available');
+    expect(en).toContain('Main content: Available');
+    expect(en).toContain('Player: Loading');
+    expect(en).toContain('Posts: No content');
+    expect(en).toContain('Comments: Failed to load');
+    expect(en).toContain('Author: Layout changed');
+    expect(en).toContain('Feed: Unconfirmed');
+    expect(en).toContain('More results: Sign-in required');
+    expect(en).not.toMatch(/[\u4e00-\u9fff]|private/);
+    expect(formatDiagnostics(d, 'zh')).toContain('分页: 需要登录');
+    Object.assign(content.regions, { privateKey: 'AVAILABLE', comments: 'privateNote' });
+    d.statusReason = 'gate:secret=token';
+    d.errors = ['private content'];
+    for (const language of ['zh', 'en'] as const) {
+      expect(formatDiagnostics(d, language)).not.toMatch(/private|secret/);
+    }
   });
 
   it('creates empty diagnostics with a sanitized URL', () => {

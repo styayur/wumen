@@ -374,3 +374,22 @@ test('stop on account or verification routes even with public previews', () => {
   ])
     assert.ok(!protectedRoute(pathname));
 });
+
+test('only a first Threads connection failure qualifies for one fresh sample', async () => {
+  const { sampleEntry } = await import('../scripts/health-status.mjs');
+  for (const [site, first, n] of [
+    ['threads', { blocked: 'network-or-timeout' }, 2],
+    ['threads', { blocked: 'network-or-timeout', http: 200 }, 1],
+    ['threads', { blocked: 'redirect-or-check' }, 1],
+    ['threads', { incomplete: true }, 1],
+    ['linkedin', { blocked: 'network-or-timeout' }, 1],
+  ]) {
+    let calls = 0;
+    const result = await sampleEntry(site, async () => {
+      calls++;
+      return first;
+    });
+    assert.equal(calls, n);
+    assert.equal(result.firstAttempt, n === 2 ? 'network-or-timeout' : undefined);
+  }
+});

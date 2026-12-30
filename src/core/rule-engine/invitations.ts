@@ -82,6 +82,22 @@ class Invitation {
       if (this.active === target) throw new SafetyLimit('structure-drift');
       return null;
     }
+    if (
+      node.querySelector('[role="alertdialog"],[aria-busy="true"]') ||
+      // The reviewed collapsed email form reserves two empty error slots.
+      // Only that exact form may contain inert placeholders. A populated
+      // message or a newly mounted action immediately vetoes the transaction.
+      [...node.querySelectorAll('[role="alert"]')].some(
+        (alert) =>
+          !alert.closest('form.contextual-sign-in-modal__sign-in-form.hidden') ||
+          alert.childElementCount > 0 ||
+          Boolean(label(alert)),
+      ) ||
+      /安全验证|安全驗證|验证码|驗證碼|本人確認|認証コード|security verification|checkpoint/i.test(
+        copy,
+      )
+    )
+      return null;
     const controls = [...node.querySelectorAll('button,a[href],[role=button]')];
     if (
       controls.length > 14 ||
@@ -154,6 +170,12 @@ class Invitation {
           ...doc.querySelectorAll<HTMLAnchorElement>('header a[href],nav a[href]'),
         ].find(
           (a) =>
+            !a.closest(
+              '[inert],[hidden],[aria-disabled="true"],[data-wumen-hidden],form,dialog,[role="dialog"]',
+            ) &&
+            !a.hasAttribute('download') &&
+            !a.username &&
+            !a.password &&
             a.origin === this.spec.origin &&
             ['/login', '/login/zh-cn', '/login/zh-tw', '/login/ja'].includes(a.pathname) &&
             (label(a) === 'Sign in' ||

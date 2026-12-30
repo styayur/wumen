@@ -2,6 +2,15 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 的结构，版本号遵循 SemVer。
 
+## 0.9.0 · Continuity (unreleased)
+
+- 区分页面与局部的八种内容状态。抖音作者、作品列表、分页、搜索和弹层分别判断，已加载的公开内容可继续使用。
+- 新增五站按需启用的播放与阅读恢复。用户操作、登录表单和真实限制优先。修复抖音播放器反复重建时的监听器累积。
+- 双语诊断展示区域状态。修正 LinkedIn 隐藏空提示误判，保护 TikTok 登录选择，记录 Threads 首次访问超时和复测结果。
+- 维持 24 条 HTTPS 匹配、17 站分级和现有权限。新增[指南与验收边界](docs/CONTINUITY.md)。
+
+Regional content detection now separates visible works from a restricted next page. Session-only continuity is opt-in. Player replacement, sign-in controls and native focus have additional regression coverage. The 0.8.0 exception does not apply.
+
 ## 0.8.0 · Autonomy Stable (core)
 
 - 保留原生登录表单、账号入口、焦点及访问限制。核对主线、跨平台产物与原始测量。仅本次核心版豁免独立评审、人工和授权登录态验收材料、Stable 站点数量下限。上述人工验收未执行，站点维持 4 个 Beta 和 13 个 Experimental。详见[验收边界](docs/ACCEPTANCE.md)。

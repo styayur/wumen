@@ -1,4 +1,6 @@
 import type { AdapterDiagnostics } from '@/shared/types';
+import { getMessages, type Locale } from '@/shared/i18n';
+import { diagnosticLabels } from './labels';
 
 const MAX_ERROR_LENGTH = 240;
 const MAX_ERRORS = 20;
@@ -67,82 +69,66 @@ export function createEmptyDiagnostics(
   };
 }
 
-function gateLines(diagnostics: AdapterDiagnostics): string[] {
-  const gate = diagnostics.gate;
-  if (!gate) {
-    return ['访问判断: 未运行'];
-  }
-  const lines = [
-    `访问判断: ${gate.gateType} · 内容: ${gate.content} · 置信度: ${gate.confidence}`,
-    `访问状态: ${gate.phase} · 策略: ${gate.policyAction} (${gate.policyReason})`,
-    `受限视图: ${gate.restrictedViewShown ? '已显示' : '未显示'} · 恢复尝试: ${gate.recoveryAttempts}`,
-  ];
-  if (gate.evidence.length > 0) {
-    const tokens = gate.evidence
-      .map((item) => `${item.source}:${item.value}:${item.confidence}`)
-      .join(' | ');
-    lines.push(`访问证据: ${tokens}`);
-  }
-  if (gate.userInitiated) {
-    lines.push('用户主动登录: 是');
-  }
-  return lines;
-}
-
-export function formatDiagnostics(diagnostics: AdapterDiagnostics): string {
-  const statusLabels: Record<AdapterDiagnostics['status'], string> = {
-    running: '运行中',
-    restricted: '网站仍要求登录或受限',
-    error: '适配器异常',
+/** Format a report only on explicit request. Keep identifiers and policy tokens
+ * stable across languages for maintainers comparing two sanitized reports. */
+export function formatDiagnostics(d: AdapterDiagnostics, locale: Locale = 'zh'): string {
+  const m = getMessages(locale);
+  const labels = diagnosticLabels(locale);
+  const t = (zh: string, en: string) => (locale === 'zh' ? zh : en);
+  const yesNo = (flag: boolean) => (flag ? m.yes : m.no);
+  const status = {
+    running: m.running,
+    restricted: labels.phase('restricted'),
+    error: t('适配器异常', 'Adapter error'),
   };
-  const lines = [
-    'Wumen 诊断信息（已脱敏）',
-    `站点: ${diagnostics.siteId}`,
-    `适配器版本: ${diagnostics.adapterVersion}`,
-    `页面: ${sanitizeUrl(diagnostics.url) || 'unknown'}`,
-    diagnostics.corePerformance
-      ? `上下文 ${diagnostics.corePerformance.pageType} · ${diagnostics.corePerformance.pageState} · Gate ${diagnostics.corePerformance.gateAllowed ? '允许' : '保护中'}`
-      : null,
-    diagnostics.player
-      ? `播放器 ${diagnostics.player.enabled ? '开启' : '关闭'} · 清屏 ${diagnostics.player.immersive} · 弹幕 ${diagnostics.player.danmaku}`
-      : null,
-    `状态: ${statusLabels[diagnostics.status]}`,
-    diagnostics.statusReason?.startsWith('gate:') ? `状态原因: ${diagnostics.statusReason}` : null,
-    `运行中: ${diagnostics.running ? '是' : '否'}`,
-    `MutationObserver: ${diagnostics.observerActive ? '运行中' : '未运行'}`,
-    `执行次数: ${diagnostics.applyCount}`,
-    `最近执行: ${diagnostics.lastRunAt ?? '无'}`,
-    `正文识别: ${diagnostics.page.contentDetected ? '是' : '否'} · 登录层可见: ${
-      diagnostics.page.loginWallVisible ? '是' : '否'
-    }`,
-    ...gateLines(diagnostics),
-    `规则耗时 p50/p95: ${diagnostics.performance.p50Ms}ms / ${diagnostics.performance.p95Ms}ms`,
-    '规则命中:',
-  ].filter((line): line is string => line !== null);
-
-  if (diagnostics.ruleStats.length === 0) {
-    lines.push('  无');
-  } else {
-    for (const stat of diagnostics.ruleStats) {
-      lines.push(`  ${stat.ruleId}: ${stat.matched}`);
+  const lines = [t('Wumen 诊断信息（已脱敏）', 'Wumen diagnostics (sanitized)')];
+  const row = (label: string, value: string | number) => lines.push(`${label}: ${value}`);
+  row(m.siteName, d.siteId);
+  row(m.adapterVersion, d.adapterVersion);
+  row(t('页面', 'Page'), sanitizeUrl(d.url) || m.none);
+  const core = d.corePerformance;
+  if (core) {
+    row(m.pageType, labels.page(core.pageType));
+    row(m.contextState, labels.context(core.pageState));
+    row(m.gateAllows, yesNo(core.gateAllowed));
+  }
+  if (d.availability) {
+    row(m.pageContent, labels.state(d.availability.state));
+    for (const { label, value } of labels.regions(d.availability)) row('  ' + label, value);
+  }
+  if (d.player) {
+    row(t('播放器偏好', 'Player preferences'), yesNo(d.player.enabled));
+    row(m.screen, m.playerStates[d.player.immersive]);
+    row(m.barrage, m.playerStates[d.player.danmaku]);
+  }
+  row(m.statusLabel, status[d.status]);
+  if (d.statusReason && /^gate:[a-z-]+:[a-z-]+$/.test(d.statusReason))
+    row(t('状态原因', 'Reason'), d.statusReason);
+  row(m.diagnosticsRunning, yesNo(d.running));
+  row(m.diagnosticsObserver, yesNo(d.observerActive));
+  row(t('执行次数', 'Runs'), d.applyCount);
+  row(m.lastRun, d.lastRunAt ?? m.none);
+  row(m.diagnosticsDetected, yesNo(d.page.contentDetected));
+  row(t('登录层可见', 'Sign-in prompt visible'), yesNo(d.page.loginWallVisible));
+  const gate = d.gate;
+  if (gate) {
+    row(m.diagnosticsGate, `${labels.gate(gate.gateType)} · ${gate.content} · ${gate.confidence}`);
+    row(m.diagnosticsGatePhase, labels.phase(gate.phase));
+    row(m.diagnosticsGateReason, `${labels.action(gate.policyAction)} (${gate.policyReason})`);
+    row(m.diagnosticsGateView, yesNo(gate.restrictedViewShown));
+    row(t('恢复尝试', 'Recovery attempts'), gate.recoveryAttempts);
+    if (gate.evidence.length > 0) {
+      const tokens = gate.evidence.map((item) => `${item.source}:${item.value}:${item.confidence}`);
+      row(t('访问证据', 'Access evidence'), tokens.join(' | '));
     }
-  }
+    if (gate.userInitiated) row(t('用户主动登录', 'User-initiated sign-in'), m.yes);
+  } else row(m.diagnosticsGate, m.notRunning);
 
-  lines.push('安全降级:');
-  if (diagnostics.degradations.length === 0) {
-    lines.push('  无');
-  } else {
-    for (const item of diagnostics.degradations) {
-      lines.push('  ' + item.ruleId + ' · ' + (item.kind ?? 'safety'));
-    }
-  }
-
-  lines.push('错误:');
-  if (diagnostics.errors.length === 0) {
-    lines.push('  无');
-  } else {
-    lines.push(String(diagnostics.errors.length));
-  }
-
+  row(m.diagnosticsPerf, `${d.performance.p50Ms}ms / ${d.performance.p95Ms}ms`);
+  row(t('规则命中', 'Rule matches'), d.ruleStats.length);
+  for (const stat of d.ruleStats) row('  ' + stat.ruleId, stat.matched);
+  row(m.diagnosticsDegradations, d.degradations.length);
+  for (const item of d.degradations) row('  ' + item.ruleId, item.kind ?? 'safety');
+  row(m.diagnosticsErrors, d.errors.length);
   return lines.join('\n');
 }

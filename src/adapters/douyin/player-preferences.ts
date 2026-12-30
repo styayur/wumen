@@ -1,7 +1,9 @@
 import type { EnhancementEnvironment, SiteEnhancement } from '@/core/enhancement';
 import { ObserverHub } from '@/core/observation';
 import { classifyPageRoute } from '@/core/page-context';
+import { planFor } from '@/core/page-context/capabilities';
 import { ResourceRegistry, ResourceScope, TaskScheduler } from '@/core/runtime';
+import { requireSiteById } from '@/shared/sites';
 import type { FeatureFlags, PlayerState } from '@/shared/types';
 
 const IMMERSIVE_CONTAINER =
@@ -22,7 +24,7 @@ const HEADER = 'header, .header-ui';
 const HEADER_ENTRY = 'button, a';
 const HIDE_MARKER = 'data-wumen-player-hidden';
 const MEDIA_EVENTS = ['loadstart', 'emptied', 'loadedmetadata', 'durationchange', 'playing'];
-const NON_PLAYBACK = `${LOGGED_OUT_DANMAKU}, #login-panel, .login-mask, [class*="login-panel"], [data-e2e="live-player"], [data-e2e="feed-live"], [data-e2e="feed-video"], [${HIDE_MARKER}]`;
+const NON_PLAYBACK = `${LOGGED_OUT_DANMAKU}, form, #login-panel, [id^="login-full-panel-"], .login-mask, [class*="login-panel"], [data-e2e="living-container"], [data-e2e="live-player"], [data-e2e="feed-live"], [data-e2e="feed-video"], [${HIDE_MARKER}]`;
 const UNAVAILABLE = ':disabled, [aria-disabled="true"], [hidden], [inert], [aria-hidden="true"]';
 const SYNC_DEBOUNCE_MS = 250;
 const CHOICE_WINDOW_MS = 800;
@@ -123,18 +125,18 @@ export function createDouyinPlayerPreferences(
     SwitchKind,
     { control: Element; before: boolean | null; time: number }
   >();
-  let choiceChecks = 0;
+  const cancelChoiceChecks = new Map<SwitchKind, () => void>();
   const controls = new Set<Element>();
   const waiting = new Set<Element>();
   const known = new Set<Element>();
   const players = new Set<Element>();
   const currentPlayers = new Set<Element>();
-  const videos = new Set<Element>();
   let surface: Surface = { root: null, video: null, media: '', clear: null, danmaku: null };
   let allowedBefore = false;
   let surfaceChanges = 0;
   function eligible(control: Element): boolean {
     if (
+      doc.fullscreenElement ||
       !control.isConnected ||
       control.closest(`${NON_PLAYBACK}, ${UNAVAILABLE}`) ||
       runtime?.protects?.(control)
@@ -142,6 +144,12 @@ export function createDouyinPlayerPreferences(
       return false;
     if (currentPlayers.size) return currentPlayers.size === 1 && !!control.closest(ACTIVE_PLAYER);
     return players.size < 2 && (players.size === 0 || !!control.closest(PLAYER));
+  }
+  function unambiguous(control: Element, kind: SwitchKind): boolean {
+    if (!eligible(control)) return false;
+    for (const other of known)
+      if (other !== control && switchKind(other) === kind && eligible(other)) return false;
+    return true;
   }
   const wanted = (kind: SwitchKind) => preferences.choices.get(kind) ?? kind === 'immersive';
   function outcome(kind: SwitchKind): PlayerState {
@@ -170,10 +178,11 @@ export function createDouyinPlayerPreferences(
   let seeded = false;
   let inputsDirty = false;
   let loggedOut = false;
+  let plannedRoute: string | undefined;
+  let hasPlayback = false;
 
   const now = (): number => doc.defaultView?.performance.now() ?? performance.now();
-  const active = (): boolean => {
-    if (!features.player || !(runtime?.allows('player') ?? true)) return false;
+  const supportsPlayback = (): boolean => {
     try {
       const url = new URL(env.getUrl(), 'https://www.douyin.com/');
       if (
@@ -183,12 +192,22 @@ export function createDouyinPlayerPreferences(
         /^\/(?:live|login|passport)(?:\/|$)/i.test(url.pathname)
       )
         return false;
-      const { pageType } = runtime?.getContext() ?? classifyPageRoute('douyin', url);
-      return pageType !== 'live' && pageType !== 'login';
+      if (plannedRoute !== url.href) {
+        const { pageType, routeKey } = runtime?.getContext() ?? classifyPageRoute('douyin', url);
+        if (routeKey !== url.href) return false;
+        hasPlayback = planFor(requireSiteById('douyin'), pageType).features.includes('player');
+        plannedRoute = url.href;
+      }
+      return hasPlayback;
     } catch {
       return false;
     }
   };
+  const active = () =>
+    features.player &&
+    !runtime?.isUserInitiated?.() &&
+    (runtime?.allows('player') ?? true) &&
+    supportsPlayback();
 
   function rememberChoices(): void {
     // A site can update gate evidence in the same turn as a trusted click.
@@ -254,11 +273,11 @@ export function createDouyinPlayerPreferences(
     // The native switch may change state without a DOM batch this layer
     // observes. Confirm the trusted choice within the user-choice window
     // instead of waiting for unrelated mutations.
-    const check = ++choiceChecks;
-    for (const delay of [120, 400, 700, 900])
+    cancelChoiceChecks.get(kind)?.();
+    const checks = [120, 400, 700, 900].map((delay) =>
       scheduler.schedule(
         scope,
-        `choice-${kind}-${check}-${delay}`,
+        `choice-${kind}-${delay}`,
         () => {
           rememberChoices();
           if (pendingChoices.has(kind)) return;
@@ -267,7 +286,9 @@ export function createDouyinPlayerPreferences(
           scheduler.schedule(scope, SESSION_KEY, sync, 0);
         },
         delay,
-      );
+      ),
+    );
+    cancelChoiceChecks.set(kind, () => checks.forEach((cancel) => cancel()));
   };
 
   function forMatches(root: Element, selector: string, visit: (element: Element) => void): void {
@@ -285,16 +306,10 @@ export function createDouyinPlayerPreferences(
     }
   }
 
-  function bindMediaEvents(video: Element): void {
-    if (videos.has(video)) return;
-    videos.add(video);
-    for (const type of MEDIA_EVENTS) scope.listen(video, type, onMediaEvent, true);
-  }
-
   function onMediaEvent(event: Event): void {
     if (scope.disposed) return;
     const video = event.target as Element | null;
-    if (!video?.isConnected || !active()) return;
+    if (video?.localName !== 'video' || !video.isConnected || !active()) return;
     scheduler.schedule(scope, SESSION_KEY, sync, SYNC_DEBOUNCE_MS);
   }
 
@@ -302,10 +317,7 @@ export function createDouyinPlayerPreferences(
     forMatches(root, PLAYER + ', ' + ACTIVE_PLAYER, (el) => {
       if (el.matches(PLAYER)) players.add(el);
       if (el.matches(ACTIVE_PLAYER)) currentPlayers.add(el);
-      const video = el.querySelector('video');
-      if (video) bindMediaEvents(video);
     });
-    forMatches(root, 'video', bindMediaEvents);
     forMatches(
       root,
       `${SWITCH}, ${LOGGED_OUT_DANMAKU}, header button, header a, .header-ui button, .header-ui a`,
@@ -385,7 +397,14 @@ export function createDouyinPlayerPreferences(
     if (scope.disposed || attempts.get(control) !== attempt) return;
     const nativeControl = control as HTMLElement;
     if (!control.isConnected || typeof nativeControl.click !== 'function') return;
-    if (attempt.surface !== surfaceChanges) return;
+    if (
+      attempt.surface !== surfaceChanges ||
+      !active() ||
+      pendingChoices.has(kind) ||
+      !unambiguous(control, kind) ||
+      !sameSurface(currentSurface())
+    )
+      return;
     const current = readSwitch(control);
     if (current === null) return;
     if (current === wanted(kind)) {
@@ -415,7 +434,7 @@ export function createDouyinPlayerPreferences(
     );
   }
 
-  function releaseApplied(force: boolean): void {
+  function releaseApplied(): void {
     // Reverting our own confirmed toggle never touches a user choice: a
     // trusted click drops ownership. `applied` survives rescan, so a gate
     // block still restores the pre-Wumen state after the video surface moved.
@@ -428,7 +447,7 @@ export function createDouyinPlayerPreferences(
         initialized.delete(element);
         continue;
       }
-      if (!force && !eligible(element)) continue;
+      if (runtime?.isUserInitiated?.() || !eligible(element)) continue;
       const current = readSwitch(element);
       if (current === !owned.before) toggle(element as HTMLElement);
       applied.delete(element);
@@ -437,12 +456,22 @@ export function createDouyinPlayerPreferences(
     }
   }
 
+  function sameSurface(next: Surface): boolean {
+    return (
+      surface.root === next.root &&
+      surface.video === next.video &&
+      surface.media === next.media &&
+      surface.clear === next.clear &&
+      surface.danmaku === next.danmaku
+    );
+  }
+
   const sync = (): void => {
     const allowed = active();
     rememberChoices();
     if (!allowed) {
       if (allowedBefore) {
-        releaseApplied(true);
+        releaseApplied();
         for (const control of known) {
           attempts.delete(control);
           initialized.delete(control);
@@ -460,13 +489,7 @@ export function createDouyinPlayerPreferences(
       for (const control of waiting) controls.add(control);
     }
     const next = currentSurface();
-    const sameSurface =
-      surface.root === next.root &&
-      surface.video === next.video &&
-      surface.media === next.media &&
-      surface.clear === next.clear &&
-      surface.danmaku === next.danmaku;
-    if (!sameSurface) {
+    if (!sameSurface(next)) {
       const hadSurface =
         surface.root !== null ||
         surface.video !== null ||
@@ -478,6 +501,7 @@ export function createDouyinPlayerPreferences(
       // The active video, its source, player root or switch controls moved. A
       // recycled control must be read and initialized against the new surface.
       for (const control of new Set([...known, ...controls, ...waiting])) {
+        if (control.isConnected) controls.add(control);
         initialized.delete(control);
         attempts.delete(control);
         const owned = applied.get(control);
@@ -498,11 +522,11 @@ export function createDouyinPlayerPreferences(
     }
     const affected = [...controls];
     controls.clear();
+    for (const control of affected) if (control.isConnected) known.add(control);
     scheduler.countNodes(affected.length);
     for (const control of affected) {
       waiting.delete(control);
       if (!control.isConnected) continue;
-      known.add(control);
       if (initialized.has(control)) {
         const attempt = attempts.get(control);
         if (attempt && readSwitch(control) === !attempt.before) {
@@ -521,7 +545,11 @@ export function createDouyinPlayerPreferences(
       }
       const current = readSwitch(control);
       const nativeControl = control as HTMLElement;
-      if (current === null || !eligible(control) || typeof nativeControl.click !== 'function') {
+      if (
+        current === null ||
+        !unambiguous(control, kind) ||
+        typeof nativeControl.click !== 'function'
+      ) {
         waiting.add(control);
         continue;
       }
@@ -548,17 +576,17 @@ export function createDouyinPlayerPreferences(
 
   return {
     start(): void {
-      if (started || scope.disposed || !features.player) return;
+      if (started || scope.disposed || !features.player || !supportsPlayback()) return;
       started = true;
       runtime?.session.set(SESSION_KEY, preferences);
       scope.add('dom', () => {
         rememberChoices();
-        releaseApplied(true);
+        releaseApplied();
         pendingChoices.clear();
         known.clear();
         currentPlayers.clear();
         players.clear();
-        videos.clear();
+        cancelChoiceChecks.clear();
         controls.clear();
         waiting.clear();
         inputs.clear();
@@ -567,6 +595,14 @@ export function createDouyinPlayerPreferences(
       });
       scope.listen(doc, 'pointerdown', onClick, true);
       scope.listen(doc, 'click', onClick, true);
+      // Capture events once per route. Per-video listener closures held every
+      // detached feed item in the route's cleanup scope until navigation.
+      for (const type of MEDIA_EVENTS) scope.listen(doc, type, onMediaEvent, true);
+      scope.listen(doc, 'fullscreenchange', () => {
+        if (doc.fullscreenElement) return;
+        for (const control of waiting) controls.add(control);
+        scheduler.schedule(scope, SESSION_KEY, sync, SYNC_DEBOUNCE_MS);
+      });
       hub.subscribe(
         scope,
         (batch) => {
@@ -629,7 +665,7 @@ export function createDouyinPlayerPreferences(
                 for (const c of group)
                   if (!c.isConnected) {
                     group.delete(c);
-                    if (group !== known) changed = true;
+                    changed = true;
                   }
               if (changed) for (const c of known) controls.add(c);
               for (const input of inputs) {
@@ -638,7 +674,6 @@ export function createDouyinPlayerPreferences(
                   inputsDirty = true;
                 }
               }
-              for (const video of videos) if (!video.isConnected) videos.delete(video);
               for (const entry of loginEntries) if (!entry.isConnected) loginEntries.delete(entry);
               for (const control of waiting) if (!control.isConnected) waiting.delete(control);
             }

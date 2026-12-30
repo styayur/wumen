@@ -1,3 +1,4 @@
+import { activeFeatures } from './capabilities';
 import type { MutationBatch } from '@/core/observation';
 import type { ResourceScope } from '@/core/runtime';
 import { requireSiteById } from '@/shared/sites';
@@ -39,6 +40,12 @@ function pageTypeFor(siteId: SiteId, url: URL): PageType {
   if (site.semanticPrompts) {
     if (site.homepage !== url.origin + '/') return 'unknown';
     if (/\/(?:accounts|login|signup|auth|i\/flow)(?:\/|$)/.test(path)) return 'login';
+    if (/^\/(?:results|search)(?:\/|$)/.test(path)) return 'search';
+    if (siteId === 'medium' && /\/[\w-]+-[a-f0-9]{10,}$/.test(path)) return 'detail';
+    if (siteId === 'linkedin' && /^\/posts\//.test(path)) return 'detail';
+    if (siteId === 'quora' && /^\/[^/]+\/answer\//.test(path)) return 'detail';
+    if (siteId === 'youtube' && /^\/shorts\//.test(path)) return 'detail';
+    if (siteId === 'tiktok' && (path === '/explore' || path === '/foryou')) return 'feed';
     return path === '/'
       ? 'home'
       : /\/(?:post|p|reel|comments|status|video|pin|watch)(?:\/|$)/.test(path)
@@ -64,6 +71,12 @@ function pageTypeFor(siteId: SiteId, url: URL): PageType {
       if (host !== 'www.douyin.com' && host !== 'douyin.com') break;
       if (/^\/(?:login|passport)(?:\/|$)/i.test(path)) return 'login';
       if (/^\/live(?:\/|$)/.test(path)) return 'live';
+      if (/^\/note\/\d+(?:\/|$)/.test(path)) return 'detail';
+      if (
+        /^\/(?:user\/[^/]+|search(?:\/.*)?)$/.test(path) &&
+        /^\d+$/.test(url.searchParams.get('modal_id') ?? '')
+      )
+        return 'player';
       if (/^\/video\/\d+(?:\/|$)/.test(path)) return 'player';
       if (/^\/search(?:\/|$)/.test(path)) return 'search';
       if (/^\/user\/[^/]+/.test(path)) return 'profile';
@@ -130,6 +143,7 @@ interface PageSelectors {
   card?: string;
   search?: string;
   detail?: string;
+  profile?: string;
   player?: string;
   playerContent?: string;
   live?: string;
@@ -161,10 +175,12 @@ const SELECTORS: Partial<Record<SiteId, PageSelectors>> = {
   douyin: {
     feed: '#sliderVideo, [data-e2e="feed-list"]',
     card: '.discover-video-card-item',
+    profile: '[data-e2e="user-detail"],[data-e2e="user-post-list"]',
+    detail: '[data-e2e="note-detail"],[data-e2e="photo-detail"],[data-e2e="detail-video-info"]',
     search: '[data-e2e="search-result"], [data-e2e="search-card-video"]',
     player: '#sliderVideo, [data-e2e="feed-active-video"], .basePlayerContainer, .xgplayer',
-    playerContent: '[data-e2e="video-desc"], .video-info-detail',
-    live: '[data-e2e="live-player"]',
+    playerContent: '[data-e2e="video-desc"], .video-info-detail,[data-e2e="detail-video-info"]',
+    live: '[data-e2e="live-player"],[data-e2e="living-container"]',
   },
   zhihu: {
     feed: '.Topstory-mainColumn, .Topstory-container',
@@ -185,7 +201,7 @@ const SELECTORS: Partial<Record<SiteId, PageSelectors>> = {
 function selectorsFor(siteId: SiteId): PageSelectors {
   if (SELECTORS[siteId]) return SELECTORS[siteId];
   const content = requireSiteById(siteId).contentSelectors.join(',');
-  return { card: content, detail: content };
+  return { card: content, detail: content, search: content };
 }
 function find(scope: ParentNode, selector?: string): Element | null {
   return selector ? scope.querySelector(selector) : null;
@@ -209,6 +225,7 @@ export function contextChanged(context: PageContext, batch: MutationBatch): bool
   if (pageType === 'login') watch.push(...requireSiteById(siteId).loginSelectors);
   if (pageType === 'detail') watch.push(s.detail, 'article');
   if (pageType === 'live') watch.push(s.live);
+  if (pageType === 'profile') watch.push(s.profile);
   if (pageType === 'search') watch.push(s.search);
   if (pageType === 'player') watch.push(s.player, s.playerContent, 'video');
   if (isFeedRoute(pageType) && pageType !== 'search') {
@@ -276,6 +293,8 @@ export function resolvePageContext(
     } else if (pageType === 'search') {
       // Search results and home recommendations can coexist. Require result-specific evidence.
       content = feed = find(body, selectors.search);
+    } else if (pageType === 'profile' && selectors.profile) {
+      content = find(body, selectors.profile);
     } else if (isFeedRoute(pageType)) {
       feed = find(body, selectors.feed) ?? find(main ?? body, '[role="feed"]');
       if (siteId === 'douyin' && (pageType === 'home' || pageType === 'feed')) {
@@ -303,20 +322,7 @@ export function resolvePageContext(
     player &&
     (player.matches('video') ||
       player.querySelector(siteId === 'douyin' ? DOUYIN_PLAYBACK_VIDEO : 'video'));
-  const capabilities = content
-    ? site.capabilities.filter((feature) => {
-        switch (feature) {
-          case 'live': // Bilibili filters live recommendations, not the live destination.
-            return isFeedRoute(pageType) || pageType === 'player';
-          case 'player':
-          case 'video':
-            return Boolean(hasVideo) && pageType !== 'live';
-          default:
-            return true;
-        }
-      })
-    : [];
-
+  const capabilities = content ? activeFeatures(site, pageType, !!hasVideo) : [];
   return {
     ...route,
     siteId,

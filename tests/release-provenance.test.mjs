@@ -340,6 +340,30 @@ test('Firefox requires observed preferences before and after actual version chan
     })),
   };
   assert.ok(firefoxTransition(u, a));
+  const upgraded = structuredClone(u);
+  upgraded.prior = {
+    version: '0.8.0',
+    buildSha256: 'c67d0c24a36441fc74cd5bf6b748c9f10ef65df7ae647b6837ab1fd7b5c949f3',
+  };
+  const next = { version: '0.9.0' };
+  upgraded.steps.forEach((s, i) =>
+    Object.assign(s, {
+      version: i === 1 ? next.version : upgraded.prior.version,
+      credentialVisible: true,
+      paginationVisible: i === 1,
+    }),
+  );
+  assert.ok(firefoxTransition(upgraded, next));
+  for (const i of [0, 1, 2]) {
+    const copy = structuredClone(upgraded);
+    copy.steps[i].credentialVisible = false;
+    assert.equal(firefoxTransition(copy, next), false);
+    copy.steps[i].credentialVisible = true;
+    copy.steps[i].paginationVisible = i !== 1;
+    assert.equal(firefoxTransition(copy, next), false);
+  }
+  upgraded.prior.buildSha256 = 'a'.repeat(64);
+  assert.equal(firefoxTransition(upgraded, next), false);
   for (const alter of [
     (r) => (r.storage = 'unobserved'),
     (r) => delete r.storage.readback,

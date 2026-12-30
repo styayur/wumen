@@ -1,3 +1,4 @@
+import { LOCAL_BOUNDARY } from '../content';
 import { protectsNative } from '../native-controls';
 import type { MutationBatch } from '@/core/observation';
 import { GateProbes } from './probes';
@@ -34,6 +35,7 @@ export interface GateControllerOptions {
   getUrl: () => string;
   features: FeatureFlags;
   isUserInitiated?: () => boolean;
+  beforeSoftDismiss?: () => (() => void) | undefined;
   language?: string;
   schedule?: (callback: () => void, delayMs: number) => () => void;
   getContext?: () => PageContext;
@@ -164,6 +166,8 @@ export class GateController {
   private readonly markedLogin = new Set<Element>();
   private readonly releasedScrollClasses = new Map<Element, Set<string>>();
   private readonly probes: GateProbes;
+  private readonly beforeSoftDismiss: GateControllerOptions['beforeSoftDismiss'];
+  private readonly tried = new WeakSet<Element>();
   private dirty = false;
   private pendingGate = false;
   private revision = 0;
@@ -173,6 +177,7 @@ export class GateController {
 
   constructor(options: GateControllerOptions) {
     this.doc = options.document;
+    this.beforeSoftDismiss = options.beforeSoftDismiss;
     this.profile = options.profile;
     this.probes = new GateProbes(this.profile, LOGIN_FORM_FIELDS);
     this.getUrl = options.getUrl;
@@ -355,6 +360,31 @@ export class GateController {
       loginFormUsable: pageType === 'login' ? hasUsableLoginForm(this.doc, this.probes) : false,
     });
     const decision = decidePolicy(observation, { features: this.features });
+    // An actionable native challenge or login always takes precedence.
+    if (
+      decision.showRestricted &&
+      (observation.userInitiated ||
+        hasUsableLoginForm(this.doc, this.probes) ||
+        [
+          ...(collected.hits.captcha ?? []),
+          ...(collected.hits.risk ?? []),
+          ...(collected.hits.login ?? []),
+          ...(collected.hits.paywall ?? []),
+          ...(collected.hits.geo ?? []),
+        ].some(
+          (el) =>
+            el.closest(LOCAL_BOUNDARY) ||
+            el.closest('form') ||
+            el.matches('button,a[href],input,iframe,[tabindex]') ||
+            el.querySelector('button,a[href],input,iframe,form,[tabindex],[role="button"]'),
+        ))
+    ) {
+      decision.action = 'none';
+      decision.showRestricted = false;
+      decision.messageKey = null;
+      decision.reason = 'native-remedy';
+      if (this.view.isShown) this.hideView(false);
+    }
 
     const previous = this.protectedSurfaces;
     const previousIntent = this.observation?.userInitiated;
@@ -397,7 +427,9 @@ export class GateController {
       this.observation?.gateType === 'auth-required'
     )
       return false;
-    return feature !== 'player' || this.protectedSurfaces.length === 0;
+    return (
+      feature !== 'player' || this.protectedSurfaces.every((el) => !!el.closest(LOCAL_BOUNDARY))
+    );
   }
 
   protects(element: Element): boolean {
@@ -494,13 +526,19 @@ export class GateController {
     // login form, navigation, challenge or focused control is present.
     for (const selector of this.profile.loginContainers) {
       for (const el of this.probes.read(this.doc, selector))
-        if (isStructural(el, this.doc) || this.protects(el)) return;
+        if (this.tried.has(el) || isStructural(el, this.doc) || this.protects(el)) return;
     }
+    const afterDismiss = this.beforeSoftDismiss?.();
     const outcome = attemptSoftClose(
       this.doc,
       this.profile,
-      (node) => isStructural(node, this.doc) || this.protects(node),
+      (node) => this.tried.has(node) || isStructural(node, this.doc) || this.protects(node),
     );
+    if (outcome.container) {
+      this.tried.add(outcome.container);
+      if (!outcome.container.isConnected || !isElementRendered(outcome.container)) afterDismiss?.();
+    }
+    if (this.disposed) return;
     const dismissed = outcome.attempted ? false : this.write(() => this.hideLoginSurfaces());
     if (!outcome.attempted && !dismissed) {
       return;
@@ -531,7 +569,8 @@ export class GateController {
         continue;
       }
       for (const element of found) {
-        if (!isStructural(element, this.doc) && !this.protects(element)) surfaces.add(element);
+        if (!this.tried.has(element) && !isStructural(element, this.doc) && !this.protects(element))
+          surfaces.add(element);
       }
     }
 
@@ -617,6 +656,7 @@ export class GateController {
       return;
     }
     if (
+      observation.userInitiated ||
       observation.blockingLogin ||
       observation.loginFormUsable ||
       observation.content === 'ready' ||

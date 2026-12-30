@@ -143,8 +143,8 @@ export function verifyObservation(root, run, meta, end) {
         const expected = observation(row);
         check(
           sample &&
-            ['site', 'status', 'failure', 'shape', 'features', 'suggestion'].every((k) =>
-              isDeepStrictEqual(sample[k], expected[k]),
+            ['site', 'status', 'failure', 'firstAttempt', 'shape', 'features', 'suggestion'].every(
+              (k) => isDeepStrictEqual(sample[k], expected[k]),
             ),
           'Inconsistent observation summary',
         );

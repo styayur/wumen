@@ -2,7 +2,9 @@
 
 Wumen 清理公开内容周围的登录弹窗、注册卡片、底部横幅和 App 推广。在已验证的 Threads 桌面布局上，扩展会收起推广列，保留原生登录入口和页脚。全局暂停或暂停当前站点可恢复页面。
 
-**0.8.0 · Autonomy Stable** 的稳定范围仅限扩展核心。17 个站点保留 4 个 Beta 和 13 个 Experimental，Stable 站点为 0 个。[本次发行例外](docs/ACCEPTANCE.md)豁免独立审核、人工和授权登录态验收材料，以及至少一个 Stable 站点的要求。这些人工项目尚未执行。自动化浏览器、构建、安全和性能门禁继续生效。
+**自由浏览，自愿登录。**
+
+[0.9.0 · Continuity 使用说明](docs/CONTINUITY.md)介绍分区域内容诊断和可选的播放、阅读进度恢复。在 **i → 功能设置** 中按站点开启，升级后默认关闭。现有 17 站中 4 个 Beta，13 个 Experimental，尚无 Stable 站点。0.8.0 的一次性例外已失效，0.9.0 仍须完成[常规验收](docs/ACCEPTANCE.md)。
 
 在已测 LinkedIn 组织页和公开帖子上，扩展收起可选推广并保留原生登录。表单展开或布局不明确时保留原生页面。[离线回放](docs/REPLAY.md)、[适应性实验](docs/ADAPTATION.md)与[自治维护](docs/AUTONOMY.md)均在扩展外运行。真实托管修复尚未得到验证。
 
@@ -73,7 +75,7 @@ Playwright 测试截图，来自 alpha.2。
 
 ### 从发行包安装
 
-1. 在 [v0.8.0 发行页](https://github.com/styayur/wumen/releases/tag/v0.8.0) 下载对应浏览器的 ZIP 和 `SHA256SUMS`。这些包未签名，供旁加载使用。
+1. 在 [最新发行页](https://github.com/styayur/wumen/releases/latest) 下载对应浏览器的 ZIP 和 `SHA256SUMS`。这些包未签名，供旁加载使用。
 2. 用 `Get-FileHash -Algorithm SHA256` 或 `sha256sum` 计算下载文件的摘要，逐字核对清单后解压。
 3. 在 `chrome://extensions` 或 `edge://extensions` 启用开发者模式，加载已解压的扩展目录。Firefox 可在 `about:debugging` 中临时加载解压目录中的 `manifest.json`。
 4. 检查浏览器提示的主机范围。可以按站点暂停，已撤销的授权须重新授予并主动启用。

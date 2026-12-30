@@ -90,6 +90,7 @@ export function observation(row, previous) {
     site: row.site,
     status,
     failure,
+    ...(row.firstAttempt === 'network-or-timeout' ? { firstAttempt: 'network-or-timeout' } : {}),
     shape: current,
     changed: prior ? Object.keys(current).filter((k) => prior[k] !== current[k]) : null,
     features: {

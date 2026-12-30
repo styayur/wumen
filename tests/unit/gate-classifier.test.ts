@@ -37,6 +37,12 @@ function classify(overrides: Partial<ClassifyGateInput> = {}) {
 }
 
 describe('classifyGate', () => {
+  it('keeps dedicated login routes native even if public content is stale', () => {
+    expect(
+      classify({ content: 'ready', matched: [signal('login')], routeMatched: true }).gateType,
+    ).toBe('auth-required');
+  });
+
   it('reports none when no gate evidence exists, even on an empty page', () => {
     const observation = classify();
     expect(observation.gateType).toBe('none');

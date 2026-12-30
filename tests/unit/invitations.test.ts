@@ -106,6 +106,25 @@ it.each(localizedInvitations)(
     try {
       engine.apply();
       expect(overlay.hasAttribute('data-wumen-hidden')).toBe(true);
+      const reserved = node.querySelector('form [role="alert"]')!;
+      reserved.textContent = 'Verification required';
+      engine.apply();
+      expect(overlay.hasAttribute('data-wumen-hidden')).toBe(false);
+      reserved.textContent = '';
+      engine.apply();
+      expect(overlay.hasAttribute('data-wumen-hidden')).toBe(true);
+      const alert = document.createElement('div');
+      alert.setAttribute('role', 'alert');
+      node.append(alert);
+      engine.apply();
+      expect(overlay.hasAttribute('data-wumen-hidden')).toBe(false);
+      alert.remove();
+      header.setAttribute('aria-disabled', 'true');
+      engine.apply();
+      expect(overlay.hasAttribute('data-wumen-hidden')).toBe(false);
+      header.removeAttribute('aria-disabled');
+      engine.apply();
+      expect(overlay.hasAttribute('data-wumen-hidden')).toBe(true);
       const guard = document.createElement('iframe');
       guard.title = 'reCAPTCHA';
       document.body.append(guard);

@@ -1,6 +1,21 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 
+// One fresh browser after a connection timeout on the Threads entry.
+// Never retry an HTTP response, challenge, action, or partial observation.
+export async function sampleEntry(site, sample) {
+  const first = await sample();
+  if (
+    site !== 'threads' ||
+    first.blocked !== 'network-or-timeout' ||
+    first.http ||
+    first.before ||
+    first.incomplete
+  )
+    return first;
+  const retry = await sample();
+  return { ...retry, firstAttempt: 'network-or-timeout' };
+}
 export function healthFiles(out, historyDir = out) {
   mkdirSync(out, { recursive: true });
   const prior = path.join(historyDir, 'health.json');

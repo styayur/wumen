@@ -113,9 +113,6 @@ export function classifyGate(input: ClassifyGateInput): GateObservation {
 
   const login = groupConfidence(input.matched, 'login');
   if (login) {
-    if (input.content === 'ready' || input.content === 'partial') {
-      return build('soft-login', login === 'high' ? 'high' : 'medium');
-    }
     // A login dialog on a dedicated login route is a server gate. A modal over
     // an empty canvas could still be a soft gate; recovery closes it first.
     if (input.routeMatched) {

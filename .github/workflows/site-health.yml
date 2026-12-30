@@ -25,6 +25,11 @@ on:
       - scripts/release-readiness.mjs
       - tests/health-status.test.mjs
       - src/shared/sites.ts
+      - src/core/content/**
+      - src/core/continuity/**
+      - src/core/page-context/**
+      - src/core/gate-intelligence/**
+      - src/core/native-controls.ts
       - src/core/rule-engine/**
       - src/core/rule-spec/**
       - src/adapters/**

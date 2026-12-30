@@ -1,4 +1,5 @@
 import { restrictedMessage } from './messages';
+import { detectLocale } from '@/shared/i18n';
 import type { RestrictedMessageKey } from './types';
 
 const HOST_ATTR = 'data-wumen-restricted';
@@ -40,6 +41,7 @@ export class RestrictedView {
       return;
     }
     if (!this.host || !this.host.isConnected) {
+      this.hide();
       this.create();
     }
     if (!this.host || !this.text) {
@@ -76,6 +78,8 @@ export class RestrictedView {
     doc.querySelectorAll(`[${HOST_ATTR}="${this.id}"]`).forEach((node) => node.remove());
 
     const host = doc.createElement('div');
+    host.lang =
+      detectLocale(this.language ?? doc.defaultView?.navigator.language) === 'zh' ? 'zh-CN' : 'en';
     host.setAttribute(HOST_ATTR, this.id);
     host.id = `wumen-restricted-${this.id}`;
     host.hidden = true;
@@ -89,8 +93,7 @@ export class RestrictedView {
       "font: 400 16px/1.7 -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',",
       "'Hiragino Sans GB', 'Microsoft YaHei', sans-serif; }",
       ':host([hidden]) { display: none; }',
-      'p { margin: 0; max-width: 32em; font: inherit; color: inherit; }',
-      '::selection { background: transparent; }',
+      'p { margin: 0; max-width: 32em; font: inherit; color: inherit; text-wrap: balance; overflow-wrap: anywhere; }',
     ].join(' ');
     const paragraph = doc.createElement('p');
     paragraph.setAttribute('role', 'status');
