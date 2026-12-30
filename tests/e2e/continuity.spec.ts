@@ -121,6 +121,33 @@ test('native keyboard pause and media preferences survive an immediate same-sour
   expect(await video.evaluate((el: HTMLVideoElement) => el.currentTime)).toBeCloseTo(seconds, 0);
 });
 
+test('a site can synchronously replace the video inside its pause shortcut handler', async () => {
+  await startMedia();
+  await page.evaluate(() => {
+    document.addEventListener('keydown', (event) => {
+      if (event.code !== 'Space') return;
+      // The site paused the old node in the preceding document listener.
+      // Its queued pause event will never bubble through the document.
+      const old = document.querySelector('video')!;
+      const next = document.createElement('video');
+      next.width = 320;
+      next.height = 200;
+      next.src = old.currentSrc;
+      next.addEventListener('playing', () => (next.dataset.played = 'yes'));
+      next.addEventListener('canplay', () => void next.play(), { once: true });
+      old.replaceWith(next);
+    });
+  });
+  await page.keyboard.press('Space');
+  const video = page.locator('video');
+  await expect(video).toHaveAttribute('data-played', 'yes');
+  await expect(video).toHaveJSProperty('paused', true);
+  await expect(video).toHaveJSProperty('muted', true);
+  await expect(video).toHaveJSProperty('volume', 0.35);
+  await expect(video).toHaveJSProperty('playbackRate', 1.5);
+  expect(await video.evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThan(3);
+});
+
 test('a native close interrupting a playing element can recover only the interrupted playback', async () => {
   await startMedia();
   await page.evaluate(() => {

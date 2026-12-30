@@ -197,6 +197,23 @@ export function createContinuity(
       pauseTarget = new WeakRef(current);
   }
 
+  // pause() updates the property synchronously but queues a media event.
+  // A site may detach the element in this very keydown, so the document
+  // will never see that event. Check at the end of the same trusted key.
+  function confirmShortcut(event: Event) {
+    const video = pauseTarget?.deref();
+    if (
+      event.isTrusted &&
+      video?.paused &&
+      !video.ended &&
+      active() &&
+      performance.now() - lastInput < MAX_CLOSE_MS
+    ) {
+      media = snapshot(video);
+      media.userPaused = true;
+    }
+  }
+
   function transfer(video: HTMLVideoElement, previous: Playback) {
     media = undefined;
     if (
@@ -334,6 +351,7 @@ export function createContinuity(
       ])
         scope.listen(doc, event, reset, true);
       if (player) {
+        scope.listen(view, 'keydown', confirmShortcut);
         for (const type of [
           'playing',
           'loadeddata',
