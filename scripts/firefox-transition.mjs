@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { buildEvidence } from './build-evidence.mjs';
-import { bidi, freePort, firefoxSettings } from './browser-session.mjs';
+import { bidi, freePort, firefoxSettings, publicFirefox080 } from './browser-session.mjs';
 
 const [before, after, out] = process.argv.slice(2);
 const manifest = JSON.parse(readFileSync(path.join(before, 'manifest.json')));
@@ -88,7 +88,12 @@ try {
   await page.route('**/*', (route) =>
     route.fulfill({
       contentType: 'text/html; charset=utf-8',
-      body: new URL(route.request().url()).hostname === 'www.douyin.com' ? player : html,
+      body:
+        new URL(route.request().url()).pathname === '/user/demo'
+          ? '<!doctype html><section data-e2e="user-post-list"><a href="/video/1">public work</a><div class="login-panel" data-e2e="pagination">登录后加载更多</div></section>'
+          : new URL(route.request().url()).hostname === 'www.douyin.com'
+            ? player
+            : html,
     }),
   );
   for (const [stage, dir] of [
@@ -111,11 +116,22 @@ try {
     report.steps.push(step);
     assert.equal(step.injected, 1);
     assert.equal(step.passiveHidden, true);
-    assert.equal(step.credentialVisible, stage === 'upgrade');
+    // 0.8 already protected credentials. Check a *different* native
+    // sentinel to prove the new content script ran, including on rollback.
+    const previousIs080 =
+      report.prior.version === '0.8.0' && report.prior.buildSha256 === publicFirefox080;
+    assert.equal(step.credentialVisible, stage === 'upgrade' || previousIs080);
     if (stage === 'upgrade') {
       await page.locator('input').focus();
       await page.keyboard.press('1');
       assert.equal(await page.locator('input').inputValue(), '1');
+    }
+    if (previousIs080) {
+      await page.goto('https://www.douyin.com/user/demo');
+      await page.locator('style[data-wumen-owner]').waitFor({ state: 'attached', timeout: 5000 });
+      await page.waitForTimeout(1000);
+      step.paginationVisible = await page.locator('[data-e2e="pagination"]').isVisible();
+      assert.equal(step.paginationVisible, stage === 'upgrade');
     }
     await page.goto('https://www.bilibili.com/');
     await page.waitForTimeout(900);

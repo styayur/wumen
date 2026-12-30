@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { getRulesForSite } from '@/adapters';
 import {
+  DEFAULT_FEATURE_FLAGS,
   EXTENSION_VERSION,
   FEATURE_LABELS,
   FEATURE_ORDER,
@@ -29,9 +30,13 @@ import {
   updateFeature,
   toggleGlobal,
 } from './api';
+import { diagnosticLabels } from '@/core/diagnostics/labels';
+import { planFor } from '@/core/page-context/capabilities';
+import { englishRuleText } from './rule-labels';
 
 const messages = getMessages();
 const locale = detectLocale(globalThis.navigator?.language);
+const labels = diagnosticLabels(locale);
 
 type StatusKind =
   | 'unsupported'
@@ -59,16 +64,7 @@ const INITIAL_STATE: ViewState = {
   site: null,
   granted: false,
   enabled: false,
-  features: {
-    'login-wall': true,
-    ads: true,
-    'app-prompt': true,
-    copy: true,
-    video: true,
-    recommend: false,
-    live: true,
-    player: true,
-  },
+  features: { ...DEFAULT_FEATURE_FLAGS },
   tabId: null,
   diagnostics: null,
 };
@@ -151,16 +147,35 @@ function effectHint(state: ViewState): string {
   const d = state.diagnostics;
   if (!d?.running) return '';
   const core = d.corePerformance;
-  if (state.site?.id === 'douyin') {
-    if (!state.features.player || d.player?.enabled === false) return messages.playerOff;
-    if (core?.gateAllowed === false || d.player?.immersive === 'blocked')
+  if (d.gate?.userInitiated) return messages.userLogin;
+  switch (d.availability?.state) {
+    case 'PARTIAL':
+      return messages.partial;
+    case 'LAYOUT_CHANGED':
+      return messages.layoutChanged;
+    case 'LOADING':
+    case 'LOGIN_REQUIRED':
+    case 'EMPTY':
+    case 'LOAD_FAILED':
+    case 'UNKNOWN':
+      return labels.state(d.availability.state);
+  }
+  if (
+    state.site &&
+    d.player &&
+    (!core?.pageType || planFor(state.site, core.pageType).features.includes('player'))
+  ) {
+    if (!state.features.player || !d.player.enabled) return messages.playerOff;
+    if (
+      core?.gateAllowed === false ||
+      d.player.immersive === 'blocked' ||
+      d.player.danmaku === 'blocked'
+    )
       return messages.playerBlocked;
     if (core?.pageState === 'pending') return messages.checking;
-    const verified =
-      d.player &&
-      [d.player.immersive, d.player.danmaku].every((s) =>
-        ['matched', 'applied', 'user'].includes(s),
-      );
+    const verified = [d.player.immersive, d.player.danmaku].every((s) =>
+      ['matched', 'applied', 'user'].includes(s),
+    );
     return verified ? messages.playerOK : messages.playerPending;
   }
   if (core?.pageState === 'pending') return messages.checking;
@@ -168,24 +183,24 @@ function effectHint(state: ViewState): string {
   return core?.pageState === 'ready' ? messages.noEffect : messages.runtimeReady;
 }
 
-function statusTone(kind: StatusKind): string {
-  if (kind === 'running') {
-    return 'dot dot-on';
-  }
-  if (kind === 'restricted') {
-    return 'dot dot-warn';
-  }
-  if (kind === 'adapter-error') {
-    return 'dot dot-error';
-  }
-  return 'dot';
-}
-
 export function App() {
   const [state, setState] = useState<ViewState>(INITIAL_STATE);
   const [showInfo, setShowInfo] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const infoButton = useRef<HTMLButtonElement>(null);
+  const backButton = useRef<HTMLButtonElement>(null);
+  const returning = useRef(false);
+
+  useLayoutEffect(() => {
+    if (showInfo) {
+      backButton.current?.focus();
+      returning.current = true;
+    } else if (returning.current) {
+      infoButton.current?.focus();
+      returning.current = false;
+    }
+  }, [showInfo]);
 
   const refresh = useCallback(async () => {
     const snapshot = await readSnapshot();
@@ -204,11 +219,13 @@ export function App() {
   useEffect(() => {
     refresh().catch(() => {
       setState((current) => ({ ...current, loading: false }));
+      setNotice(messages.actionFailed);
     });
   }, [refresh]);
 
   const handleGlobal = async () => {
     setBusy(true);
+    setNotice('');
     try {
       await toggleGlobal(!state.globallyEnabled);
       await refresh();
@@ -264,9 +281,11 @@ export function App() {
 
   const handleFeature = async (feature: FeatureId, enabled: boolean) => {
     const site = state.site;
-    if (!site) {
+    if (!site || busy) {
       return;
     }
+    setBusy(true);
+    setNotice('');
     setState((current) => ({
       ...current,
       features: { ...current.features, [feature]: enabled },
@@ -276,45 +295,67 @@ export function App() {
       await refresh();
     } catch {
       setNotice(messages.actionFailed);
-      await refresh();
+      setState(state);
+    } finally {
+      setBusy(false);
     }
   };
 
-  const handleClear = async () => {
+  const handleRefresh = async (clear = false) => {
+    if (busy) return;
+    setBusy(true);
+    setNotice('');
     try {
-      await clearLocalData();
-      setNotice(messages.clearDone);
+      if (clear) await clearLocalData();
       await refresh();
+      setNotice(clear ? messages.clearDone : messages.refreshed);
     } catch {
       setNotice(messages.actionFailed);
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleCopyDiagnostics = async () => {
-    if (state.tabId === null) {
+    if (state.tabId === null || busy || !state.diagnostics) {
       return;
     }
-    const diagnostics = (await fetchDiagnostics(state.tabId)) ?? state.diagnostics;
-    if (!diagnostics) {
-      return;
+    setBusy(true);
+    setNotice('');
+    try {
+      const diagnostics = await fetchDiagnostics(state.tabId);
+      if (!diagnostics || diagnostics.siteId !== state.site?.id) {
+        setNotice(messages.diagnosticsEmpty);
+        return;
+      }
+      setState((current) => ({ ...current, diagnostics }));
+      const copied = await copyToClipboard(diagnosticsToText(diagnostics));
+      setNotice(copied ? messages.diagnosticsCopied : messages.actionFailed);
+    } catch {
+      setNotice(messages.actionFailed);
+    } finally {
+      setBusy(false);
     }
-    const copied = await copyToClipboard(diagnosticsToText(diagnostics));
-    setNotice(copied ? messages.diagnosticsCopied : messages.actionFailed);
   };
 
   const site = state.site;
   const status = deriveStatus(state);
-  const hint = status === 'running' ? effectHint(state) : statusHint(status);
-  const checked = status !== 'unsupported' && state.granted && state.enabled;
+  const hint = !state.globallyEnabled
+    ? messages.globalHint
+    : status === 'running'
+      ? effectHint(state)
+      : statusHint(status);
+  const checked = state.globallyEnabled && state.granted && state.enabled;
 
   return (
-    <div class="app">
+    <div class={showInfo ? 'app app-info' : 'app'}>
       <header class="header" inert={showInfo}>
         <div class="brand">
           <Logo size={18} />
           <span class="brand-name">{messages.appName}</span>
         </div>
         <button
+          ref={infoButton}
           type="button"
           class="info-button"
           aria-label={messages.info}
@@ -340,7 +381,7 @@ export function App() {
       ) : (
         <main class="main" inert={showInfo}>
           <div class="site-row">
-            <h1 class="site-name">{site.name}</h1>
+            <h1 class="site-name">{labels.site(site)}</h1>
             <button
               type="button"
               class={checked ? 'switch switch-on' : 'switch'}
@@ -355,15 +396,19 @@ export function App() {
               <span class="switch-thumb" aria-hidden="true" />
             </button>
           </div>
-          <p class="status" role="status">
-            <span class={statusTone(status)} aria-hidden="true" />
+          <p class="status" data-state={status} role="status">
+            <span class="dot" aria-hidden="true" />
             {statusText(status)}
           </p>
           {hint ? <p class="hint">{hint}</p> : null}
-          {notice ? <p class="notice">{notice}</p> : null}
         </main>
       )}
 
+      {!showInfo && notice && (
+        <p class="notice" role="status">
+          {notice}
+        </p>
+      )}
       {!state.loading && (
         <div class="global-row" inert={showInfo}>
           <button
@@ -374,8 +419,10 @@ export function App() {
             disabled={busy}
             onClick={() => void handleGlobal()}
           >
-            <span aria-hidden="true" class={state.globallyEnabled ? 'dot dot-on' : 'dot'} />
-            {locale === 'zh' ? '全局启用' : 'Enable globally'}
+            <span aria-hidden="true" class="global-check">
+              {state.globallyEnabled ? '✓' : ''}
+            </span>
+            {messages.global}
           </button>
           <a href={ISSUES_URL} target="_blank" rel="noreferrer">
             {messages.feedback}
@@ -384,6 +431,7 @@ export function App() {
       )}
       {showInfo ? (
         <InfoPanel
+          backButton={backButton}
           state={state}
           status={status}
           onBack={() => {
@@ -391,7 +439,8 @@ export function App() {
             setNotice('');
           }}
           onFeature={handleFeature}
-          onClear={handleClear}
+          onClear={() => void handleRefresh(true)}
+          onRefresh={() => void handleRefresh()}
           onCopyDiagnostics={handleCopyDiagnostics}
           busy={busy}
           notice={notice}
@@ -402,6 +451,7 @@ export function App() {
 }
 
 interface InfoPanelProps {
+  backButton: { current: HTMLButtonElement | null };
   state: ViewState;
   status: StatusKind;
   busy: boolean;
@@ -409,29 +459,70 @@ interface InfoPanelProps {
   onBack: () => void;
   onFeature: (feature: FeatureId, enabled: boolean) => void;
   onClear: () => void;
+  onRefresh: () => void;
   onCopyDiagnostics: () => void;
 }
 
 function InfoPanel(props: InfoPanelProps) {
   const { state, busy, notice } = props;
+  const [confirmClear, setConfirmClear] = useState(false);
   const site = state.site;
   const diagnostics = state.diagnostics;
   const rules = site ? getRulesForSite(site.id) : [];
+  // Legacy opt-in filters are declared on rules, outside the default capability list.
+  const features = FEATURE_ORDER.filter(
+    (feature) =>
+      site?.capabilities.includes(feature) || rules.some((rule) => rule.feature === feature),
+  );
+  const content = diagnostics?.availability;
+  const core = diagnostics?.corePerformance;
+  const pageFeatures = site && core?.pageType ? planFor(site, core.pageType).features : undefined;
+  const other = features.filter(
+    (feature) =>
+      pageFeatures && site?.capabilities.includes(feature) && !pageFeatures.includes(feature),
+  );
+  const here = features.filter((feature) => !other.includes(feature));
+  const toggle = (feature: FeatureId) => (
+    <label class="toggle" key={feature}>
+      <span>
+        {featureLabel(feature)}
+        {feature === 'continuity' && <small>{messages.continuityHint}</small>}
+      </span>
+      <input
+        type="checkbox"
+        checked={state.features[feature] === true}
+        disabled={busy || !site}
+        onChange={(event) => props.onFeature(feature, event.currentTarget.checked)}
+      />
+    </label>
+  );
 
   return (
-    <section class="info" aria-label={messages.info}>
+    <section
+      class="info"
+      aria-label={messages.info}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        if (confirmClear) setConfirmClear(false);
+        else props.onBack();
+      }}
+    >
       <header class="info-header">
-        <button type="button" class="back-button" onClick={props.onBack}>
+        <button type="button" class="back-button" ref={props.backButton} onClick={props.onBack}>
           {'\u2190'} {messages.back}
         </button>
-        <span class="info-title">{messages.appName}</span>
+        <span class="info-title">{messages.info}</span>
       </header>
 
       <div class="info-body">
         <details open>
           <summary>{messages.sectionSite}</summary>
           <div class="rows">
-            <Row label={messages.siteName} value={site ? site.name : messages.none} />
+            <Row label={messages.siteName} value={site ? labels.site(site) : messages.none} />
+            <Row label={messages.currentStatus} value={statusText(props.status)} />
+            {core?.pageType && <Row label={messages.pageType} value={labels.page(core.pageType)} />}
+            {content && <Row label={messages.pageContent} value={labels.state(content.state)} />}
             <Row
               label={messages.adapterVersion}
               value={site ? site.adapterVersion : messages.none}
@@ -439,12 +530,11 @@ function InfoPanel(props: InfoPanelProps) {
             {site && (
               <Row label={messages.supportTier} value={messages.supportTiers[site.status]} />
             )}
-            <Row label={messages.currentStatus} value={statusText(props.status)} />
             <Row label={messages.hostMatch} value={site ? messages.yes : messages.no} />
             <Row label={messages.scriptResponds} value={diagnostics ? messages.yes : messages.no} />
             <Row
               label={messages.contextState}
-              value={diagnostics?.corePerformance?.pageState ?? messages.none}
+              value={core?.pageState ? labels.context(core.pageState) : messages.none}
             />
             <Row
               label={messages.gateAllows}
@@ -468,34 +558,16 @@ function InfoPanel(props: InfoPanelProps) {
                 />
               </>
             )}
-            <Row label={messages.lastRun} value={diagnostics?.lastRunAt ?? messages.none} />
-            <Row
-              label={messages.capabilities}
-              value={
-                site
-                  ? site.capabilities.map((feature) => featureLabel(feature)).join(' · ')
-                  : messages.none
-              }
-            />
           </div>
         </details>
 
         <details>
           <summary>{messages.sectionFeatures}</summary>
+          <p class="body-text">{site ? messages.featureScope : messages.unsupportedHint}</p>
           <div class="toggles">
-            {FEATURE_ORDER.map((feature) => (
-              <label class="toggle" key={feature}>
-                <input
-                  type="checkbox"
-                  checked={state.features[feature]}
-                  disabled={busy || !site}
-                  onChange={(event) =>
-                    props.onFeature(feature, (event.currentTarget as HTMLInputElement).checked)
-                  }
-                />
-                <span>{featureLabel(feature)}</span>
-              </label>
-            ))}
+            {here.map(toggle)}
+            {other.length > 0 && <p class="body-text other-pages">{messages.otherPages}</p>}
+            {other.map(toggle)}
           </div>
         </details>
 
@@ -545,83 +617,126 @@ function InfoPanel(props: InfoPanelProps) {
           </ul>
         </details>
 
-        <details>
+        <details
+          onToggle={(event) => {
+            if (!event.currentTarget.open) setConfirmClear(false);
+          }}
+        >
           <summary>{messages.sectionPrivacy}</summary>
           <p class="body-text">{messages.privacyExplainer}</p>
           <p class="body-text">{messages.privacyStorage}</p>
           <p class="body-text">{messages.privacyNetwork}</p>
           <p class="body-text">{messages.privacyClearHint}</p>
-          <button type="button" class="secondary" onClick={props.onClear}>
-            {messages.clearData}
-          </button>
+          <div class="actions">
+            <button
+              type="button"
+              class="secondary"
+              disabled={busy}
+              onClick={() => {
+                if (confirmClear) props.onClear();
+                setConfirmClear(!confirmClear);
+              }}
+            >
+              {confirmClear ? messages.confirmClear : messages.clearData}
+            </button>
+            {confirmClear && (
+              <button type="button" class="secondary" onClick={() => setConfirmClear(false)}>
+                {messages.cancel}
+              </button>
+            )}
+          </div>
         </details>
 
         <details>
           <summary>{messages.sectionDiagnostics}</summary>
           {diagnostics ? (
-            <div class="rows">
-              <Row label={messages.currentStatus} value={statusText(props.status)} />
-              <Row
-                label={messages.diagnosticsDetected}
-                value={diagnostics.page.contentDetected ? messages.yes : messages.no}
-              />
-              <Row
-                label={messages.diagnosticsGate}
-                value={
-                  diagnostics.gate
-                    ? `${diagnostics.gate.gateType} · ${diagnostics.gate.content} · ${confidenceLabel(
-                        diagnostics.gate.confidence,
-                      )}`
-                    : messages.none
-                }
-              />
-              <Row
-                label={messages.diagnosticsGatePhase}
-                value={
-                  diagnostics.gate
-                    ? `${diagnostics.gate.phase} · ${diagnostics.gate.policyAction}`
-                    : messages.none
-                }
-              />
-              <Row
-                label={messages.diagnosticsGateView}
-                value={
-                  diagnostics.gate
-                    ? diagnostics.gate.restrictedViewShown
-                      ? messages.yes
+            <>
+              {content && (
+                <div class="rows regions">
+                  <Row label={messages.pageContent} value={labels.state(content.state)} />
+                  {labels.regions(content).map(({ key, label, value }) => (
+                    <Row key={key} label={label} value={value} />
+                  ))}
+                </div>
+              )}
+              <div class="rows">
+                <Row label={messages.currentStatus} value={statusText(props.status)} />
+                <Row label={messages.lastRun} value={diagnostics.lastRunAt ?? messages.none} />
+                <Row
+                  label={messages.diagnosticsDetected}
+                  value={diagnostics.page.contentDetected ? messages.yes : messages.no}
+                />
+                <Row
+                  label={messages.diagnosticsGate}
+                  value={
+                    diagnostics.gate
+                      ? `${labels.gate(diagnostics.gate.gateType)} · ${confidenceLabel(
+                          diagnostics.gate.confidence,
+                        )}`
+                      : messages.none
+                  }
+                />
+                <Row
+                  label={messages.diagnosticsGatePhase}
+                  value={diagnostics.gate ? labels.phase(diagnostics.gate.phase) : messages.none}
+                />
+                <Row
+                  label={messages.diagnosticsGateReason}
+                  value={
+                    diagnostics.gate ? labels.action(diagnostics.gate.policyAction) : messages.none
+                  }
+                />
+                <Row
+                  label={messages.diagnosticsGateView}
+                  value={
+                    diagnostics.gate
+                      ? diagnostics.gate.restrictedViewShown
+                        ? messages.yes
+                        : messages.no
                       : messages.no
-                    : messages.no
-                }
-              />
-              <Row
-                label={messages.diagnosticsRunning}
-                value={diagnostics.running ? messages.yes : messages.no}
-              />
-              <Row
-                label={messages.diagnosticsObserver}
-                value={diagnostics.observerActive ? messages.running : messages.no}
-              />
-              <Row label={messages.diagnosticsErrors} value={String(diagnostics.errors.length)} />
-              <Row
-                label={messages.diagnosticsDegradations}
-                value={String(diagnostics.degradations.length)}
-              />
-              <Row
-                label={messages.diagnosticsPerf}
-                value={`${diagnostics.performance.p50Ms}ms / ${diagnostics.performance.p95Ms}ms`}
-              />
-            </div>
+                  }
+                />
+                <Row
+                  label={messages.diagnosticsRunning}
+                  value={diagnostics.running ? messages.yes : messages.no}
+                />
+                <Row
+                  label={messages.diagnosticsObserver}
+                  value={diagnostics.observerActive ? messages.running : messages.no}
+                />
+                <Row label={messages.diagnosticsErrors} value={String(diagnostics.errors.length)} />
+                <Row
+                  label={messages.diagnosticsDegradations}
+                  value={String(diagnostics.degradations.length)}
+                />
+                <Row
+                  label={messages.diagnosticsPerf}
+                  value={`${diagnostics.performance.p50Ms}ms / ${diagnostics.performance.p95Ms}ms`}
+                />
+              </div>
+              <p class="body-text">{messages.copyHint}</p>
+            </>
           ) : (
             <p class="body-text">{messages.diagnosticsEmpty}</p>
           )}
-          <button
-            type="button"
-            class="secondary"
-            disabled={state.tabId === null}
-            onClick={props.onCopyDiagnostics}
-          >
-            {messages.diagnosticsCopy}
-          </button>
+          <div class="actions">
+            <button
+              type="button"
+              class="secondary"
+              disabled={busy || !site}
+              onClick={props.onRefresh}
+            >
+              {messages.refresh}
+            </button>
+            <button
+              type="button"
+              class="secondary"
+              disabled={busy || state.tabId === null || !diagnostics}
+              onClick={props.onCopyDiagnostics}
+            >
+              {messages.diagnosticsCopy}
+            </button>
+          </div>
         </details>
 
         <details>
@@ -649,12 +764,16 @@ function InfoPanel(props: InfoPanelProps) {
         <details>
           <summary>{messages.sectionChangelog}</summary>
           <p class="body-text">{messages.currentRelease}</p>
+          <p class="body-text">{messages.previousRelease}</p>
           <p class="body-text">{messages.releaseNotes}</p>
           <p class="body-text">{messages.releaseNotesPrev}</p>
         </details>
-
-        {notice ? <p class="notice">{notice}</p> : null}
       </div>
+      {notice ? (
+        <p class="notice" role="status">
+          {notice}
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -669,9 +788,11 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 function RuleItem({ rule }: { rule: Rule }) {
+  const [title, impact] =
+    locale === 'zh' ? [rule.description, rule.sideEffects] : englishRuleText(rule);
   return (
     <li class="rule">
-      <div class="rule-title">{rule.description}</div>
+      <div class="rule-title">{title}</div>
       <div class="rule-meta">
         {messages.ruleConfidence}: {confidenceLabel(rule.confidence)} · v{rule.version}
       </div>
@@ -691,9 +812,9 @@ function RuleItem({ rule }: { rule: Rule }) {
             .join(' · ')}
         </div>
       ) : null}
-      {rule.sideEffects ? (
+      {impact && impact !== messages.none ? (
         <div class="rule-meta">
-          {messages.ruleSideEffects}: {rule.sideEffects}
+          {messages.ruleSideEffects}: {impact}
         </div>
       ) : null}
     </li>

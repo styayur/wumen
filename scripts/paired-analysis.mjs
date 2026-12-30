@@ -266,7 +266,7 @@ export function analyze(load, build, now = Date.now()) {
   return { performance, soaks };
 }
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  const [root, buildSha256, version = '0.8.0'] = process.argv.slice(2);
+  const [root, buildSha256, version = '0.9.0'] = process.argv.slice(2);
   console.info(
     JSON.stringify(
       analyze((file) => JSON.parse(readFileSync(path.join(root, file))), { buildSha256, version }),

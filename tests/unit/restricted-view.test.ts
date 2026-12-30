@@ -38,6 +38,25 @@ describe('RestrictedView', () => {
     view.dispose();
   });
 
+  it('recreates a removed shadow host with the same language and text, leaving focus alone', () => {
+    const link = document.createElement('a');
+    link.href = '/signin';
+    document.body.append(link);
+    link.focus();
+    const view = new RestrictedView(document, 'spa', 'en-US');
+    view.show('restricted.authRequired');
+    document.querySelector(HOST_SELECTOR)?.remove();
+    view.show('restricted.authRequired');
+    const replacement = document.querySelector(HOST_SELECTOR);
+    expect(replacement?.hasAttribute('hidden')).toBe(false);
+    expect(replacement?.getAttribute('lang')).toBe('en');
+    expect(replacement?.shadowRoot?.querySelector('p')?.textContent).toBe(
+      'This site requires sign-in before the content can load.',
+    );
+    expect(document.activeElement).toBe(link);
+    view.dispose();
+  });
+
   it('removes the host on hide and dispose without touching the page', () => {
     document.body.innerHTML = '<main id="content">原文</main>';
     const view = new RestrictedView(document, 'c', 'zh-CN');

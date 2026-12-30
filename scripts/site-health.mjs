@@ -3,7 +3,7 @@ import { chromium } from '@playwright/test';
 import { buildEvidence, scriptHash } from './build-evidence.mjs';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { assess, promptMatches, metaLocale, healthFiles } from './health-status.mjs';
+import { assess, promptMatches, metaLocale, healthFiles, sampleEntry } from './health-status.mjs';
 
 import { publicLinks, targets, protectedRoute } from './public-targets.mjs';
 const extension = path.resolve(process.env.EXTENSION || '.output/chrome-mv3');
@@ -191,7 +191,9 @@ async function sample(site, [host, selector, link]) {
     };
     const url = new URL('https://' + host);
     if (['threads', 'instagram'].includes(site)) url.searchParams.set('hl', metaLocale(locale));
+    const navigationStart = performance.now();
     const response = await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    row.navigationMs = Math.round(performance.now() - navigationStart);
     row.http = response?.status();
     await page.waitForTimeout(5500);
     row.before = await observe();
@@ -292,6 +294,10 @@ async function sample(site, [host, selector, link]) {
                   ].includes(x.reason),
                 )
                 .map((x) => ({ ruleId: x.ruleId, reason: x.reason })),
+              pageType: d.corePerformance?.pageType,
+              availability: d.availability,
+              p95Ms: d.performance?.p95Ms,
+              gateP95Ms: d.corePerformance?.gatePerformance?.p95Ms,
               runs: d.applyCount,
               callbacks: d.corePerformance?.observation?.callbacks,
             }
@@ -445,7 +451,7 @@ if (!queue.length) throw new Error('No known site selected');
 async function run() {
   while (queue.length) {
     const [site, target] = queue.shift();
-    const row = await sample(site, target).catch(() => ({
+    const row = await sampleEntry(site, () => sample(site, target)).catch(() => ({
       site,
       host: target[0],
       incomplete: true,

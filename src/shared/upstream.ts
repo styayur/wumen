@@ -10,12 +10,19 @@ export interface UpstreamReference {
 }
 
 /**
- * Pinned snapshots reviewed through v0.4.0-rc.2. Code was not copied;
- * behavior-only references are marked as such. RedNote rules are independent
- * observations. See docs/research/UPSTREAM_AUDIT.md,
- * UPSTREAM_AUDIT_V0.4.0.md and UPSTREAM_AUDIT_V0.4.0-RC.2.md.
+ * Pinned snapshots displayed in the information panel. See docs/REFERENCES.md
+ * for the audits and design notes. Only converted rules set adapted.
  */
 export const UPSTREAM_REFERENCES: readonly UpstreamReference[] = Object.freeze([
+  {
+    name: 'margbug01/MyDouyin',
+    url: 'https://github.com/margbug01/MyDouyin',
+    license: 'Apache-2.0',
+    revision: 'a5d903455dc38e27b69a3eed75770f7507faf189',
+    usageZh: '仅参考能力声明、作品分页状态与播放恢复的设计和测试。未复用代码或规则。',
+    usageEn:
+      'Design and test reference for capabilities, pagination and playback recovery. No code or rules reused.',
+  },
   {
     name: 'XIU2/UserScript',
     url: 'https://github.com/XIU2/UserScript',

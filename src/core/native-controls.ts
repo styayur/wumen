@@ -1,5 +1,6 @@
+import { LOCAL_BOUNDARY } from './content';
 export const RESTRICTED =
-  /see this post|(?:log ?in|sign in) to (?:see|view) .{0,65}(?:post|video|reel)|查看(?:这篇|此)帖子|查看(?:這篇|這則|此)貼文|登入後查看|登录后查看|(?:登入|登录)以查看.{0,55}(?:貼文|帖子|影片|视频)|ログインしてこの投稿|この投稿を見る|(?:投稿|動画|リール)を見るには|captcha|challenge|verify|verification|security check|confirm your|one.time code|age.{0,10}(?:check|gate|limit)|over 18|18\+|sensitive content|adult content|members.only|subscri(?:be|ption)|premium|paywall|purchase|consent|cookie|privacy choices|验证码|驗證|验证|安全检查|人机|付费|付費|会员|會員|訂閱|订阅|年[龄齡]|認証|確認|有料|年齢|センシティブ|課金/i;
+  /see this post|(?:log ?in|sign in) to (?:see|view) .{0,65}(?:post|video|reel)|查看(?:这篇|此)帖子|查看(?:這篇|這則|此)貼文|登入後查看|登录后(?:可)?(?:查看|继续|加载)|请先登录|登录以继续|(?:登入|登录)以查看.{0,55}(?:貼文|帖子|影片|视频)|ログインしてこの投稿|この投稿を見る|(?:投稿|動画|リール)を見るには|captcha|challenge|verify|verification|security check|confirm your|one.time code|age.{0,10}(?:check|gate|limit)|over 18|18\+|sensitive content|adult content|members.only|subscri(?:be|ption)|premium|paywall|purchase|consent|cookie|privacy choices|验证码|驗證|验证|安全检查|人机|付费|付費|会员|會員|訂閱|订阅|年[龄齡]|認証|確認|有料|年齢|センシティブ|課金/i;
 export const PRIVATE_ROUTE =
   /\/(?:accounts?|auth|login|log-in|signin|sign-in|signup|register|i\/flow|oauth|checkpoint|challenge|captcha|security|verify|settings|messages|direct|checkout|premium|subscribe)(?:\/|$)/i;
 export const AUTH_ACTION =
@@ -70,6 +71,8 @@ export function protectsNative(element: Element, login: boolean): boolean {
   if (
     (focus && element.contains(focus)) ||
     element.closest(BOUNDARY) ||
+    element.closest(LOCAL_BOUNDARY) ||
+    element.querySelector(LOCAL_BOUNDARY) ||
     element.matches(CONTROLS) ||
     element.querySelector(CONTROLS)
   )

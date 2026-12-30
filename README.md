@@ -2,7 +2,9 @@
 
 Wumen hides unsolicited login prompts, sign-up cards, bottom banners and app invitations around public content. On the tested Threads desktop layout it removes the promotional column while preserving the original login link and footer. Pause it globally or for one site to restore the page.
 
-**0.8.0 · Autonomy Stable** applies to the extension core only. The 17 site profiles retain 4 Beta and 13 Experimental ratings. No site has Stable status. The [one-time release exception](docs/ACCEPTANCE.md) waives independent review, manual and signed-in evidence, and the Stable site minimum. Those human checks have not been performed. Automated browser, build, security and performance gates still apply.
+**Browse freely, sign in by choice.**
+
+[0.9.0 · Continuity](docs/CONTINUITY.md#user-guide) adds regional diagnostics and optional playback and reading recovery. Enable it per site in **i → Feature settings**. It stays off on upgrade. The 17 profiles retain 4 Beta and 13 Experimental ratings. None has reached Stable. The 0.8.0 exception has expired. The [normal acceptance process](docs/ACCEPTANCE.md) applies.
 
 On tested LinkedIn company and public post pages, Wumen hides optional invitations and keeps native sign-in available. Changed forms and unfamiliar layouts are left to the site. [Replay](docs/REPLAY.md), [adaptation experiments](docs/ADAPTATION.md) and [maintenance](docs/AUTONOMY.md) run outside the extension. Real hosted repair remains unconfirmed.
 
@@ -76,7 +78,7 @@ See [Privacy](docs/PRIVACY.md).
 
 ### From a release
 
-1. Download the ZIP for your browser and `SHA256SUMS` from [v0.8.0](https://github.com/styayur/wumen/releases/tag/v0.8.0). All archives are unsigned and intended for sideloading.
+1. Download the ZIP for your browser and `SHA256SUMS` from [the latest release](https://github.com/styayur/wumen/releases/latest). All archives are unsigned and intended for sideloading.
 2. Compare the SHA-256 of your ZIP with the matching line using `Get-FileHash -Algorithm SHA256` or `sha256sum`, then extract it.
 3. Enable Developer mode in `chrome://extensions` or `edge://extensions` and load the unpacked folder. For a temporary Firefox install, select its `manifest.json` in `about:debugging`.
 4. Review the requested origins. You can pause each site. After revoking access, grant it again and explicitly re-enable the site.

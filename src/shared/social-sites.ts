@@ -41,7 +41,10 @@ export const SOCIAL_SITES = Object.entries(SOCIAL_PROFILES).map<SiteDefinition>(
     matchPatterns: ['https://' + host + '/*'],
     adapterVersion: '0.8.0',
     status: 'experimental',
-    capabilities: ['login-wall', 'app-prompt'],
+    capabilities:
+      key === 'tiktok' || key === 'youtube'
+        ? ['login-wall', 'app-prompt', 'continuity']
+        : ['login-wall', 'app-prompt'],
     homepage: 'https://' + host + '/',
     contentSelectors: [content],
     loginSelectors: ['[role="dialog"] input[type="password"]', 'form[action*="/login"]'],

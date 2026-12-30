@@ -13,6 +13,7 @@ export interface EnhancementEnvironment {
     getContext: () => PageContext;
     session: Map<string, unknown>;
     protects?: (element: Element) => boolean;
+    isUserInitiated?: () => boolean;
     isDeparting?: () => boolean;
     allows: (feature: FeatureId) => boolean;
   };
@@ -22,6 +23,8 @@ export interface EnhancementEnvironment {
 export interface SiteEnhancement {
   start(): void;
   refresh?(): void;
+  /** Capture immediately before native dismissal. Call the return value only after a real close action. */
+  beforeSoftDismiss?(): (() => void) | undefined;
   getRuleStats?(): RuleRunStat[];
   getDiagnostics?(): PlayerDiagnostics;
   dispose(): void;

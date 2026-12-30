@@ -1,3 +1,7 @@
+import { SocialPrompts } from '@/core/rule-engine/prompts';
+import { DomLedger } from '@/core/rule-engine/ledger';
+import { requireSiteById } from '@/shared/sites';
+import { allFeatures } from '../helpers';
 import { it, expect, vi } from 'vitest';
 import { existsSync } from 'node:fs';
 import { registry, verifyRegistry } from '@/core/rule-spec/registry';
@@ -40,4 +44,32 @@ it.each([
   expect(state.state(16000)).toBe('automatic');
   expect(JSON.stringify([...session])).not.toContain('href');
   document.body.replaceChildren();
+});
+
+it('leaves a recycled TikTok provider chooser and its scroll lock under native control', () => {
+  const mock = vi
+    .spyOn(Element.prototype, 'getClientRects')
+    .mockReturnValue([new DOMRect(0, 0, 250, 70)] as unknown as DOMRectList);
+  const site = requireSiteById('tiktok');
+  document.body.innerHTML =
+    '<style>[data-wumen-hidden]{display:none!important}</style><main><video></video></main><section role="dialog" aria-modal="true"><h2>Log in to TikTok</h2><button>Log in</button><button>Continue with Google</button><button>Close</button></section>';
+  const dialog = document.querySelector('section')!;
+  const ledger = new DomLedger();
+  const prompts = new SocialPrompts(document, site, ledger, 'test', allFeatures());
+  try {
+    const scan = () => prompts.apply(undefined, false, site.homepage, false, () => true);
+    expect(scan()).toBe(false);
+    expect(ledger.ownedAttributes).toBe(0);
+    dialog.querySelector('h2')!.textContent = 'Sign up to follow';
+    dialog.querySelectorAll('button')[1]!.remove();
+    scan();
+    expect(dialog.hasAttribute('data-wumen-hidden')).toBe(true);
+    dialog.querySelector('h2')!.textContent = 'Log in to TikTok';
+    expect(scan()).toBe(false);
+    expect(dialog.hasAttribute('data-wumen-hidden')).toBe(false);
+  } finally {
+    prompts.dispose();
+    mock.mockRestore();
+    document.body.replaceChildren();
+  }
 });

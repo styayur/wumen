@@ -1,3 +1,4 @@
+import type { ContentReport } from '@/core/content';
 import type { SocialSiteId } from './social-sites';
 import type { GateController } from '@/core/gate-intelligence';
 import type { RuleEngine } from '@/core/rule-engine';
@@ -10,7 +11,15 @@ export type SiteId =
   SocialSiteId | 'zhihu' | 'xiaohongshu' | 'douyin' | 'bilibili' | 'weibo' | 'rednote';
 
 export type FeatureId =
-  'login-wall' | 'ads' | 'app-prompt' | 'copy' | 'video' | 'recommend' | 'live' | 'player';
+  | 'login-wall'
+  | 'ads'
+  | 'app-prompt'
+  | 'copy'
+  | 'video'
+  | 'recommend'
+  | 'live'
+  | 'player'
+  | 'continuity';
 
 export type Confidence = 'high' | 'medium' | 'low';
 
@@ -70,6 +79,7 @@ export interface FeatureFlags {
   recommend: boolean;
   live: boolean;
   player: boolean;
+  continuity?: boolean;
 }
 
 export interface SiteSettings {
@@ -175,6 +185,7 @@ export interface PlayerDiagnostics {
 }
 
 export interface AdapterDiagnostics {
+  availability?: ContentReport;
   player?: PlayerDiagnostics;
   siteEnabled?: boolean;
   siteId: SiteId;

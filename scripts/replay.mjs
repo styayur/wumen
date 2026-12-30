@@ -15,6 +15,8 @@ const dictionary = {
   signup: 'Sign up',
   join: 'Join the conversation',
   login: 'Log in',
+  chooser: 'Log in to TikTok',
+  provider: 'Continue with Google',
   close: 'Close',
   app: 'Better on the app',
   download: 'Get the app',
@@ -74,6 +76,9 @@ export function project({ source, selector }) {
       )
     )
       return 'protected';
+    if (/^(log in to tiktok|sign in to tiktok|登录\s*tiktok|登入\s*tiktok)/i.test(s))
+      return 'chooser';
+    if (/^continue with (?:google|apple|facebook)/i.test(s)) return 'provider';
     if (/continue with instagram|使用\s*instagram|instagramで続行/i.test(s)) return 'instagram';
     if (/join threads|say more with threads|加入\s*threads|在\s*threads|threadsで/i.test(s))
       return 'welcome';
@@ -321,6 +326,14 @@ function render({ frame, site, words }) {
       xiaohongshu: 'note-item',
       rednote: 'note-item',
     }[site] || '';
+  if (site === 'tiktok') {
+    anchor.href = '/video/1';
+    anchor.append(document.createElement('img'));
+    const login = document.createElement('a');
+    login.href = '/login';
+    login.textContent = 'Log in';
+    main.append(login);
+  }
   article.append(anchor);
   main.append(article);
   const place = (el, [x, y, w, h]) =>
@@ -332,6 +345,8 @@ function render({ frame, site, words }) {
       height: (h * 100) / 64 + 'vh',
     });
   place(article, frame.content);
+  const poster = anchor.querySelector('img');
+  if (poster) place(poster, frame.content);
   const elems = [];
   for (const [parent, role, intent, box] of frame.nodes) {
     const el = document.createElement(

@@ -1,3 +1,5 @@
+import { inspectContent } from '@/core/content';
+import { createContinuity } from '@/core/continuity';
 import { matchSiteUrl } from '@/shared/sites';
 import { pushError, sanitizeError, sanitizeUrl } from '@/core/diagnostics';
 import type { EnhancementFactory, SiteEnhancement } from '@/core/enhancement';
@@ -102,6 +104,7 @@ export class BaseAdapter implements SiteAdapter {
   private readonly scheduler: TaskScheduler;
   private readonly hub: ObserverHub;
   private readonly session: Map<string, unknown>;
+  private continuity: SiteEnhancement | null = null;
   private enhancement: SiteEnhancement | null = null;
   private pending = new MutationBuffer();
   private awaitingBody = false;
@@ -211,6 +214,7 @@ export class BaseAdapter implements SiteAdapter {
         getUrl: () => url,
         features: this.env.features,
         isUserInitiated: () => engine.hasActiveLoginIntent(),
+        beforeSoftDismiss: () => this.continuity?.beforeSoftDismiss?.(),
         schedule: (callback, delayMs) =>
           this.scheduler.schedule(
             scope,
@@ -249,20 +253,21 @@ export class BaseAdapter implements SiteAdapter {
     this.observe();
     this.runRules();
     if (scope.disposed) return;
-    if (this.enhancementFactory) {
-      const enhancementScope = scope.child();
+    const startLayer = (factory: EnhancementFactory | typeof createContinuity) => {
+      const child = scope.child();
       try {
-        const enhancement = this.enhancementFactory(
+        const instance = factory(
           {
             document,
-            getUrl: () => url,
+            getUrl: this.env.getUrl,
             runtime: {
               hub: this.hub,
-              scope: enhancementScope,
+              scope: child,
               scheduler: this.scheduler,
               getContext,
               session: this.session,
               allows,
+              isUserInitiated: () => engine.hasActiveLoginIntent(),
               protects: (element) =>
                 !!this.gate && (this.gate.pending || this.gate.protects(element)),
               isDeparting: () => this.disposed,
@@ -270,14 +275,20 @@ export class BaseAdapter implements SiteAdapter {
           },
           this.env.features,
         );
-        this.enhancement = enhancement;
-        scope.add('dom', () => enhancement.dispose());
-        enhancement.start();
+        if (instance) {
+          scope.add('dom', () => instance.dispose());
+          instance.start();
+          return instance;
+        }
       } catch (error) {
-        enhancementScope.dispose();
         pushError(this.errors, error);
       }
-    }
+      child.dispose();
+      return null;
+    };
+    if (this.env.features.continuity) this.continuity = startLayer(createContinuity);
+    if (this.enhancementFactory && !scope.disposed)
+      this.enhancement = startLayer(this.enhancementFactory);
   }
 
   applyRules(): void {
@@ -340,6 +351,7 @@ export class BaseAdapter implements SiteAdapter {
     }
     this.routeScope = null;
     this.enhancement = null;
+    this.continuity = null;
     this.pending = new MutationBuffer();
     this.lastPolicy = 0;
     this.refreshOnAllow = false;
@@ -361,6 +373,16 @@ export class BaseAdapter implements SiteAdapter {
   getDiagnostics(): AdapterDiagnostics {
     const engineErrors = this.engine?.getErrors() ?? [];
     const page = this.inspectPage();
+    const gate = this.gate?.getDiagnostics() ?? null;
+    const availability = inspectContent(
+      this.env.document,
+      this.site,
+      this.context?.pageType ?? 'unknown',
+      gate?.gateType === 'auth-required',
+    );
+    if (availability.state === 'PARTIAL' || availability.state === 'AVAILABLE')
+      page.contentDetected = true;
+    else if (this.id === 'douyin') page.contentDetected = false;
     const status = this.status(page);
     const resources = this.scope.registry.snapshot();
     const counters = {
@@ -391,7 +413,8 @@ export class BaseAdapter implements SiteAdapter {
       status,
       statusReason: this.statusReason(status, page),
       page,
-      gate: this.gate?.getDiagnostics() ?? null,
+      availability,
+      gate,
       player: this.enhancement?.getDiagnostics?.(),
       degradations: [...this.compatibility, ...(this.engine?.getDegradations() ?? [])],
       performance: this.engine?.getPerformance() ?? { ...EMPTY_PERFORMANCE },
@@ -467,6 +490,7 @@ export class BaseAdapter implements SiteAdapter {
       const revision = this.gate?.policyRevision ?? 0;
       this.hub.write(() => engine.apply(batch, revision !== this.lastPolicy));
       if (scope.disposed) return;
+      this.continuity?.refresh?.();
       const protectionChanged = this.refreshProtection || revision !== this.lastPolicy;
       this.refreshProtection = false;
       this.lastPolicy = revision;

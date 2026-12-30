@@ -1,3 +1,4 @@
+import { EXTENSION_VERSION } from './src/shared/constants';
 import { defineConfig } from 'wxt';
 import { registry, verifyRegistry } from './src/core/rule-spec/registry';
 import { SITE_MATCH_PATTERNS } from './src/shared/sites';
@@ -23,7 +24,7 @@ export default defineConfig({
     name: 'Wumen 无门',
     short_name: 'Wumen',
     description: '让网页回到内容本身。本地运行的网页增强扩展。',
-    version: '0.8.0',
+    version: EXTENSION_VERSION,
     ...(browser === 'firefox'
       ? {
           browser_specific_settings: {
@@ -34,7 +35,7 @@ export default defineConfig({
             },
           },
         }
-      : { version_name: '0.8.0', minimum_chrome_version: '116' }),
+      : { version_name: EXTENSION_VERSION, minimum_chrome_version: '116' }),
     default_locale: 'zh_CN',
     permissions: ['storage', 'activeTab', 'scripting'],
     // Reviewed scope: listed platforms only. No <all_urls>, no

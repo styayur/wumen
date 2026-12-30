@@ -1,3 +1,4 @@
+import { LOCAL_BOUNDARY } from '../content';
 import { AUTH_ACTION, RESTRICTED, PRIVATE_ROUTE } from '../native-controls';
 export { AUTH_ACTION, RESTRICTED, PRIVATE_ROUTE };
 import { boundedAdd } from './budget';
@@ -44,6 +45,8 @@ function classify(
   if (
     (site.id === 'linkedin' &&
       node.closest('.modal--contextual-sign-in,.guest-upsells,body > .cta-modal')) ||
+    node.closest(LOCAL_BOUNDARY) ||
+    node.querySelector(LOCAL_BOUNDARY) ||
     node.matches(PROTECTED) ||
     node.querySelector('form,input,select,[contenteditable]') ||
     node.querySelector(PROTECTED + ',' + SURFACE) ||
@@ -98,6 +101,14 @@ function classify(
     node.matches('[aria-modal="true"]') &&
     !node.querySelector('input,form');
   if (!welcome && !dismiss) return null;
+  // TikTok reuses the invitation portal for the native choice of sign-in
+  // providers. A close icon alone does not establish an optional offer.
+  if (
+    site.id === 'tiktok' &&
+    (/log in to tiktok|sign in to tiktok|登录\s*tiktok|登入\s*tiktok/i.test(copy) ||
+      actions.some((s) => /^(?:continue with|use phone|use email|使用手机|使用邮箱)/i.test(s)))
+  )
+    return null;
   return 'signup-invitation';
 }
 

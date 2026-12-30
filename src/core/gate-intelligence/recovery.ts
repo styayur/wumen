@@ -7,6 +7,11 @@ export interface SoftCloseOutcome {
 }
 
 function isActivatable(element: Element): element is HTMLElement {
+  if (
+    element.closest('form,[inert],[aria-disabled="true"],[disabled]') ||
+    element.matches('[form],[formaction]')
+  )
+    return false;
   if (element.tagName === 'A') {
     const anchor = element as HTMLAnchorElement;
     // Close controls must not navigate away from the page.

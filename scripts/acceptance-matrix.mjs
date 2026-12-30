@@ -95,12 +95,14 @@ export const capabilities = Object.fromEntries(
   Object.keys(support).map((id) => [
     id,
     {
-      zhihu: core,
+      zhihu: [...core, 'continuity'],
+      tiktok: ['login-wall', 'app-prompt', 'continuity'],
+      youtube: ['login-wall', 'app-prompt', 'continuity'],
       xiaohongshu: core,
       weibo: core,
       rednote: core,
-      douyin: ['login-wall', 'ads', 'app-prompt', 'video', 'player'],
-      bilibili: [...core, 'video', 'live'],
+      douyin: ['login-wall', 'ads', 'app-prompt', 'video', 'player', 'continuity'],
+      bilibili: [...core, 'video', 'live', 'continuity'],
     }[id] ?? ['login-wall', 'app-prompt'],
   ]),
 );
@@ -142,7 +144,7 @@ export function matrix(reports, build, firefox) {
                       reason: v.reason,
                       features: features.map((feature) => ({
                         feature,
-                        level: 'experimental',
+                        level: feature === 'continuity' ? 'experimental' : support[site],
                         hits: page === 'entry' ? (v.runtime?.features?.[feature] ?? null) : null,
                       })),
                     },

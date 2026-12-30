@@ -126,6 +126,17 @@ test('collector excludes forms, private routes, labels, URLs, IDs and free text'
     const data = read();
     assert.equal(data.nodes.length, 2);
     assert.ok(!JSON.stringify(data).includes('SECRET'));
+    w.document.body.insertAdjacentHTML(
+      'beforeend',
+      '<section role="dialog">Log in to TikTok SECRET<button>Continue with Google</button><button>Close</button></section>',
+    );
+    assert.deepEqual(
+      read()
+        .nodes.slice(-3)
+        .map((n) => n[2]),
+      ['chooser', 'provider', 'close'],
+    );
+    assert.ok(!JSON.stringify(read()).includes('SECRET'));
     w.history.replaceState(null, '', '/messages');
     assert.equal(read(), null);
   } finally {

@@ -1,4 +1,6 @@
-# 0.8.0 Autonomy 验收与发行边界
+# 0.9.0 Continuity 验收与发行边界
+
+当前版本采用下方[个人维护发行](#个人维护发行)流程。首段仅记录历史授权。
 
 ## 仅限 0.8.0 的核心发行授权
 
@@ -27,12 +29,12 @@ For an owner-maintained release, set `reviewWaiver` to `owner-maintained` and ke
 ## 先封存再核验
 
 1. 干净主线执行 `pnpm install --frozen-lockfile`、`pnpm check`、`pnpm build:firefox`、`pnpm audit`。运行 E2E 后需重新构建生产版。保留旧迁移输入 `release/download-verify/wumen-0.2.0-rc.1-chrome-mv3.zip`。校验器核对其固定摘要。
-2. `node scripts/release-bundle.mjs --prepare-evidence` 仅在 `.cache/release-0.8.0/quarantine` 封存一次未签名样本。`node scripts/release-verify.mjs --prepare-evidence --version=0.8.0` 执行解包、清单、全新安装和迁移。输出始终标为 BLOCKED。将 `verification-quarantine.json` 按原始字节纳入 HEALTH_OUT。预验收路径无法写入正式候选目录。
+2. `node scripts/release-bundle.mjs --prepare-evidence` 仅在 `.cache/release-0.9.0/quarantine` 封存一次未签名样本。`node scripts/release-verify.mjs --prepare-evidence --version=0.9.0` 执行解包、清单、全新安装和迁移。输出始终标为 BLOCKED。将 `verification-quarantine.json` 按原始字节纳入 HEALTH_OUT。预验收路径无法写入正式候选目录。
 3. 用 `scripts/acceptance-evidence.mjs` 导出的 `files` 核对验收目录。包括英文全量、三种本地化和独立静态对照、四浏览器 `native-*.json` 与 `updates-*.json`、人工记录、原始性能文件和封存检查。每份原始文件用 SHA-256 绑定，不允许重写时间或替换构建。所有时间均使用 UTC ISO 8601 格式，每一层时间戳到发行复核时都必须在七天以内。人工验收、登录态记录和封存检查须在主线合并后生成。
-4. `manual.json` 和 `signed-in.json` 由独立审核者核实。顶层保留 commit、buildSha256、reviewer、measuredAt、cases。每站记录 site、host（与 public-targets 一致）、实际 browser、measuredAt、outcome，逐项填写 inspectCases 的检查结果。原六站和所有 Stable 站点都需覆盖。匿名实测登录、滚动、搜索、详情、键盘、页面恢复和限制保护，视频站另测播放、切换、全屏和偏好。已获授权的登录态需验证原生登录、会话保留、凭据边界和退出。未授权或无法观察的项目必须留空或记录阻断。禁止将账号、令牌、输入内容、截图或私人链接放入仓库或公开评论。
-5. `acceptance.json` 以 commit、version、buildSha256、firefoxSha256、measuredAt、scope、review、reviewId、ci、codeql 标识当前主线、支持范围、已合并 PR、实际审批 ID 和两个 push 运行。scope 按原六站再加策略文件中的 Stable 站点去重排序，顺序与代码一致。files 映射相对文件名到原始 SHA-256，assets 映射四个 ZIP 及 SHA256SUMS 的文件名到 SHA-256。
-6. 使用固定仓库的 GitHub API 复核人类审核者身份、最新审查决定、提交树、最新工作流尝试、关键步骤、上传资产摘要和 Linux 两个构建目录。需要 gh 和 Python 3.10+ 标准库。审查者核实合并后的报告后，在原 PR 另发一条未编辑的确认评论，正文格式为 `Wumen acceptance <主线SHA> sha256:<acceptance.json原始摘要>`。将评论的数字 ID 存为 `receipt.txt`。此步骤提供可撤回的 GitHub 身份确认，无法单靠报告内容获得。未经独立审核不得生成该评论。
-7. `pnpm release:gate` 要求站点检查和发行证据均通过。`node scripts/release-bundle.mjs` 只会晋升已核准的原始字节。公开下载后将五个文件保存至 `.cache/release-0.8.0/downloaded`，运行 `node scripts/release-verify.mjs --version=0.8.0`，核对标签指向、Latest、GitHub 摘要、文件清单、解压目录及实际启动。任何阻断下均不发布。
+4. `manual.json` 和 `signed-in.json` 由所有者或独立审核者按所选流程核实。顶层保留 commit、buildSha256、reviewer、measuredAt、cases。每站记录 site、host（与 public-targets 一致）、实际 browser、measuredAt、outcome，逐项填写 inspectCases 的检查结果。原六站和所有 Stable 站点都需覆盖。匿名实测登录、滚动、搜索、详情、键盘、页面恢复和限制保护，视频站另测播放、切换、全屏和偏好。已获授权的登录态需验证原生登录、会话保留、凭据边界和退出。未授权或无法观察的项目必须留空或记录阻断。禁止将账号、令牌、输入内容、截图或私人链接放入仓库或公开评论。
+5. `acceptance.json` 以 commit、version、buildSha256、firefoxSha256、measuredAt、scope、review、reviewId、ci、codeql 标识当前主线、支持范围、已合并 PR、独立流程的实际审批 ID 和两个 push 运行。个人维护发行按上方说明省略审批 ID 并填写 reviewWaiver。scope 按原六站再加策略文件中的 Stable 站点去重排序，顺序与代码一致。files 映射相对文件名到原始 SHA-256，assets 映射四个 ZIP 及 SHA256SUMS 的文件名到 SHA-256。
+6. 使用固定仓库的 GitHub API 复核人类审核者身份、最新审查决定、提交树、最新工作流尝试、关键步骤、上传资产摘要和 Linux 两个构建目录。需要 gh 和 Python 3.10+ 标准库。个人维护发行使用上方所有者回执。独立审核流程中，审查者核实合并后的报告后，在原 PR 另发一条未编辑的确认评论，正文格式为 `Wumen acceptance <主线SHA> sha256:<acceptance.json原始摘要>`。将评论的数字 ID 存为 `receipt.txt`。此步骤提供可撤回的 GitHub 身份确认，无法单靠报告内容获得。未经独立审核不得生成该评论。
+7. `pnpm release:gate` 要求站点检查和发行证据均通过。`node scripts/release-bundle.mjs` 只会晋升已核准的原始字节。公开下载后将五个文件保存至 `.cache/release-0.9.0/downloaded`，运行 `node scripts/release-verify.mjs --version=0.9.0`，核对标签指向、Latest、GitHub 摘要、文件清单、解压目录及实际启动。任何阻断下均不发布。
 
 ## 性能与定时维护
 

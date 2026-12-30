@@ -1,4 +1,5 @@
-import { DOUYIN_PLAYBACK_VIDEO } from '@/core/page-context';
+import { DY_AUTHOR, DY_BODY, DY_SEARCH, DY_FEED, DY_NOTE, WORKS } from '@/core/content';
+import { classifyPageRoute, DOUYIN_PLAYBACK_VIDEO } from '@/core/page-context';
 import type { GateProbes } from '@/core/gate-intelligence/probes';
 import {
   combineProbes,
@@ -432,68 +433,74 @@ const DOUYIN_GATE: GateProfile = {
     signal('open-app', 'medium', '[data-e2e="open-app"]', '.open-app-btn', '[class*="open-app"]'),
   ],
   restrictedRoutes: [/^\/login(\/|$)/i, /^\/passport\//i],
-  loginContainers: ['#login-panel', '[class*="login-panel"]'],
+  loginContainers: [
+    '#login-panel',
+    '[class*="login-panel"]:not(button,[role="button"],[class*="login-panel-close"])',
+  ],
   softGateCloseSelectors: ['.login-panel-close', '[class*="close-btn"]', '[data-e2e="close"]'],
   loginTriggerSelectors: ['#login-panel .login-btn', '.login-btn', '[class*="login"]'],
   contentProbe: probeFor(
     (url) => {
-      const path = url.pathname;
-      if (/^\/(login|passport)(\/|$)/i.test(path)) {
-        return 'login';
-      }
-      if (/^\/video\//.test(path)) {
-        return 'video';
-      }
-      if (/^\/search(?:\/|$)/.test(path)) return 'search';
-      if (/^\/(?:jingxuan|recommend|follow)\/?$/.test(path)) {
-        return /^\d+$/.test(url.searchParams.get('modal_id') ?? '') ? 'video' : 'feed';
-      }
-      if (/^\/user\//.test(path)) {
-        return 'profile';
-      }
-      if (path === '/') {
-        return 'feed';
-      }
-      return 'other';
+      const page = classifyPageRoute('douyin', url).pageType;
+      return page === 'home'
+        ? 'feed'
+        : page === 'player'
+          ? 'video'
+          : page === 'detail'
+            ? 'note'
+            : page;
     },
-    (doc, pageType, probes) => {
-      switch (pageType) {
+    (doc, page, probes) => {
+      const cards = (selector: string, label: string, minCards: number) =>
+        probeCards(doc, { selectors: [selector], minText: 4, minCards }, label, probes);
+      const text = (selector: string, label: string, minLength: number) =>
+        probeText(doc, { selectors: [selector], minLength }, label, probes);
+      switch (page) {
         case 'login':
           return emptyOnLoginRoute('douyin');
         case 'search':
+          return combineProbes([cards(DY_SEARCH, 'douyin-search', 2)]);
+        case 'profile': {
+          const works = cards(WORKS, 'douyin-works', 1);
+          const author = text(DY_AUTHOR, 'douyin-author', 1);
+          // An author without any works is still public information. It is
+          // insufficient evidence for a rendered list or a dismissible wall.
+          const result = combineProbes([works, author]);
+          if (works.availability !== 'ready' && result.availability === 'ready') {
+            result.availability = 'partial';
+            result.confidence = 'medium';
+          }
+          return result;
+        }
+        case 'note':
           return combineProbes([
-            probeCards(
+            text(DY_BODY, 'douyin-note', 10),
+            probeImages(
               doc,
-              {
-                selectors: [
-                  '[data-e2e="search-result"] [data-e2e="search-card-video"]',
-                  '[data-e2e="search-card-video"]',
-                ],
-                minText: 4,
-                minCards: 2,
-              },
-              'douyin-search',
+              { selectors: [':is(' + DY_NOTE + ') img'], minLoaded: 1 },
+              'douyin-note',
               probes,
             ),
           ]);
-        case 'video':
-        case 'feed':
-        case 'profile':
+        case 'live':
           return combineProbes([
             probeVideo(
               doc,
-              {
-                selectors: [DOUYIN_PLAYBACK_VIDEO],
-              },
-              'douyin-video',
+              { selectors: ['[data-e2e="living-container"] video,[data-e2e="live-player"] video'] },
+              'douyin-live',
               probes,
             ),
-            probeText(
-              doc,
-              { selectors: ['[data-e2e="video-desc"]', '.video-info-detail'], minLength: 10 },
-              'douyin-video',
-              probes,
-            ),
+          ]);
+        case 'feed':
+          return combineProbes([
+            probeVideo(doc, { selectors: [DY_FEED] }, 'douyin-feed', probes),
+            cards('.discover-video-card-item', 'douyin-feed', 2),
+            text('[data-e2e="feed-active-video"] [data-e2e="video-desc"]', 'douyin-feed', 10),
+          ]);
+        case 'video':
+          return combineProbes([
+            probeVideo(doc, { selectors: [DOUYIN_PLAYBACK_VIDEO] }, 'douyin-video', probes),
+            text(DY_BODY, 'douyin-video', 10),
           ]);
         default:
           return unknownContent('douyin');

@@ -1,7 +1,7 @@
-import { getMessages } from '@/shared/i18n';
+import { detectLocale, restrictedMessages } from '@/shared/i18n';
 import type { GateType, RestrictedMessageKey } from './types';
 
-const KEY_MAP: Record<RestrictedMessageKey, string> = {
+const KEY_MAP: Record<RestrictedMessageKey, keyof typeof restrictedMessages.zh> = {
   'restricted.guest': 'restrictedGuest',
   'restricted.authRequired': 'restrictedAuthRequired',
   'restricted.captcha': 'restrictedCaptcha',
@@ -28,6 +28,6 @@ export function messageKeyForGate(gateType: GateType): RestrictedMessageKey {
 }
 
 export function restrictedMessage(key: RestrictedMessageKey, language?: string): string {
-  const messages = getMessages(language);
-  return (messages as unknown as Record<string, string>)[KEY_MAP[key]] ?? '';
+  const messages = restrictedMessages[detectLocale(language ?? globalThis.navigator?.language)];
+  return messages[KEY_MAP[key]] ?? '';
 }

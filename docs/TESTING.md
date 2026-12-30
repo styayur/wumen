@@ -1,5 +1,18 @@
 # 测试说明
 
+## Continuity 回归
+
+按[验收规则](ACCEPTANCE.md)构建干净的两个生产目录。在已安装 Playwright 浏览器的环境中执行以下额外观测。公开站点可能返回验证、空列表、原生遮罩或超时。仅记录实际观察到的步骤，真实登录和人工全屏按键另验。
+
+```sh
+node scripts/live-regions.mjs .output/chrome-mv3 .cache/douyin.json
+node scripts/live-regions.mjs .output/chrome-mv3 .cache/entries.json entries
+node scripts/live-continuity.mjs --extension=.output/chrome-mv3 --out=.cache/continuity.json
+node scripts/live-douyin-deep.mjs --extension=.output/chrome-mv3 --out=.cache/deep.json --switches=10
+```
+
+使用相同浏览器、相同场景和新配置对比已核对摘要的 0.8.0 解包目录与当前构建。直接对照的 `scripts/lab/paired.mjs` 输出单独保存。原有三版对照、8 小时和 24 小时门禁继续执行。合成回放和原生浏览器夹具只用于可重复的交互断言。
+
 ## 命令
 
 ```sh

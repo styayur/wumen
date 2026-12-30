@@ -10,6 +10,7 @@ import {
   type StorageAreaLike,
 } from '@/core/settings';
 import { formatDiagnostics } from '@/core/diagnostics';
+import { detectLocale } from '@/shared/i18n';
 import type { DiagnosticsResponse } from '@/shared/messages';
 import { matchSiteUrl } from '@/shared/sites';
 import type { AdapterDiagnostics, FeatureId, SiteDefinition, SiteSettings } from '@/shared/types';
@@ -57,6 +58,7 @@ export async function readSnapshot(): Promise<PopupSnapshot> {
     }
     if (granted && typeof tab?.id === 'number') {
       diagnostics = await fetchDiagnostics(tab.id);
+      if (diagnostics?.siteId !== site.id) diagnostics = null;
     }
   }
 
@@ -129,7 +131,7 @@ export async function clearLocalData(): Promise<void> {
 }
 
 export function diagnosticsToText(diagnostics: AdapterDiagnostics): string {
-  return formatDiagnostics(diagnostics);
+  return formatDiagnostics(diagnostics, detectLocale(navigator.language));
 }
 
 export async function copyToClipboard(text: string): Promise<boolean> {
@@ -142,9 +144,15 @@ export async function copyToClipboard(text: string): Promise<boolean> {
     textarea.style.position = 'fixed';
     textarea.style.opacity = '0';
     document.body.appendChild(textarea);
-    textarea.select();
-    const copied = document.execCommand('copy');
-    textarea.remove();
-    return copied;
+    const focused = document.activeElement;
+    try {
+      textarea.select();
+      return document.execCommand('copy');
+    } catch {
+      return false;
+    } finally {
+      textarea.remove();
+      if (focused instanceof HTMLElement) focused.focus();
+    }
   }
 }
