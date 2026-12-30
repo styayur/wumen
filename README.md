@@ -4,6 +4,8 @@ Wumen hides unsolicited login prompts, sign-up cards, bottom banners and app inv
 
 **Browse freely, sign in by choice.**
 
+[Try v0.9.0-alpha.1](https://github.com/styayur/wumen/releases/tag/v0.9.0-alpha.1) · [Stable v0.8.0](https://github.com/styayur/wumen/releases/tag/v0.8.0). The Alpha uses browser version 0.8.0.1. Manual, signed-in and full-duration endurance checks remain unverified.
+
 [0.9.0 · Continuity](docs/CONTINUITY.md#user-guide) adds regional diagnostics and optional playback and reading recovery. Enable it per site in **i → Feature settings**. It stays off on upgrade. The 17 profiles retain 4 Beta and 13 Experimental ratings. None has reached Stable. The 0.8.0 exception has expired. The [normal acceptance process](docs/ACCEPTANCE.md) applies.
 
 On tested LinkedIn company and public post pages, Wumen hides optional invitations and keeps native sign-in available. Changed forms and unfamiliar layouts are left to the site. [Replay](docs/REPLAY.md), [adaptation experiments](docs/ADAPTATION.md) and [maintenance](docs/AUTONOMY.md) run outside the extension. Real hosted repair remains unconfirmed.

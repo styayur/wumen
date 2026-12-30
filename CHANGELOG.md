@@ -2,7 +2,11 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 的结构，版本号遵循 SemVer。
 
-## 0.9.0 · Continuity (unreleased)
+## 0.9.0-alpha.1 · Continuity · 2026-12-30
+
+本次为预发行。浏览器内部版本 0.8.0.1，支持从 0.8.0 升级。仅本次 Alpha 免除人工及授权登录态验收。此前 0.9.0 构建的长测约 71 分钟后提前停止，未完成 8 小时和 24 小时验证。Stable 发行条件保持不变。
+
+This prerelease uses numeric extension version 0.8.0.1. Manual and signed-in acceptance were waived for this Alpha only. The preceding build's endurance runs stopped early. The 8-hour and 24-hour checks remain incomplete and all Stable requirements still apply.
 
 - 修复流式 HTML 尾部的首屏提示落入 120 ms 常规防抖队列的问题。播放和阅读恢复仍需按站点开启。
 - 抖音搜索识别延迟出现的原生验证框，Bilibili 视频诊断支持开放影子根内的评论与相关作品。优化窄屏和缩放下的弹窗导航与焦点恢复。

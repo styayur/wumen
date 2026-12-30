@@ -3,7 +3,9 @@ import type { FeatureFlags, FeatureId, WumenSettings } from './types';
 export const STORAGE_KEY = 'wumen.settings.v2';
 export const LEGACY_STORAGE_KEYS = ['wumen.settings.v1'] as const;
 export const SETTINGS_SCHEMA_VERSION = 2 as const;
-export const EXTENSION_VERSION = '0.9.0';
+export const EXTENSION_VERSION = '0.9.0-alpha.1';
+// Numeric MV3 version sorts above 0.8.0 and below the future 0.9.0 stable build.
+export const MANIFEST_VERSION = '0.8.0.1';
 export const PROJECT_URL = 'https://github.com/styayur/wumen';
 export const ISSUES_URL = 'https://github.com/styayur/wumen/issues';
 

@@ -78,7 +78,7 @@ const zh = {
     user: '保留手动选择',
   },
   currentRelease:
-    'v0.9.0 Continuity 支持按区域查看内容状态。可在功能开关中启用播放与阅读进度保护。',
+    'v0.9.0-alpha.1 Continuity 支持按区域查看内容状态。可在功能开关中启用播放与阅读进度保护。',
   statusPaused: '已暂停',
   statusNeedsPermission: '缺少浏览器访问权限',
   statusRestricted: '已启用 · 网站仍要求登录或受限',
@@ -224,7 +224,7 @@ const en: Dictionary = {
     user: 'User choice',
   },
   currentRelease:
-    'v0.9.0 Continuity shows content availability by section. Turn on playback and reading position protection in Features.',
+    'v0.9.0-alpha.1 Continuity shows content availability by section. Turn on playback and reading position protection in Features.',
   statusPaused: 'Paused',
   statusNeedsPermission: 'Browser site access is missing',
   statusRestricted: 'Enabled · the site still requires login or is restricted',
