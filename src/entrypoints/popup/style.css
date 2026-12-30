@@ -1,15 +1,16 @@
 :root {
   color-scheme: light;
-  --bg: #fcfdfb;
-  --fg: #202922;
-  --secondary: #566259;
-  --muted: #eff3ee;
-  --line: #dde4dd;
-  --accent: #286548;
+  --bg: #f8faf6;
+  --fg: #243632;
+  --secondary: #556760;
+  --muted: #edf2ed;
+  --line: #c5cdc6;
+  --accent: #315b50;
   --warn: #815413;
-  --error: #9a3a2e;
+  --error: #8d4231;
   font:
-    13px/1.5 -apple-system,
+    14px/1.5 system-ui,
+    -apple-system,
     BlinkMacSystemFont,
     'Segoe UI',
     'PingFang SC',
@@ -23,6 +24,7 @@
 }
 body {
   width: 340px;
+  max-width: 100%;
   font: inherit;
   margin: 0;
   color: var(--fg);
@@ -58,7 +60,7 @@ a:hover,
   outline-offset: 3px;
 }
 .app {
-  padding: 14px 20px 10px;
+  padding: 7px 18px 5px;
   overflow-wrap: anywhere;
 }
 .header,
@@ -82,17 +84,26 @@ summary {
 .brand-name {
   color: var(--fg);
   font-weight: 650;
-  font-size: 14px;
+  font-size: 15px;
 }
 .info-button {
-  width: 28px;
-  height: 28px;
-  border: 1px solid #b9c5ba;
-  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 44px;
+  height: 44px;
   color: var(--secondary);
+  border-radius: 50%;
   font:
-    italic 16px/1 Georgia,
+    italic 17px/1 Georgia,
     serif;
+}
+.info-button::after {
+  position: absolute;
+  content: '';
+  inset: 9px;
+  border: 1.5px solid currentColor;
+  border-radius: inherit;
 }
 .info-button:hover,
 .secondary:hover:enabled {
@@ -101,8 +112,8 @@ summary {
   background: var(--muted);
 }
 .main {
-  padding: 21px 0 17px;
-  min-height: 115px;
+  padding: 9px 0 16px;
+  min-height: 100px;
 }
 .site-name {
   margin: 0;
@@ -115,7 +126,7 @@ summary {
   display: flex;
   align-items: center;
   gap: 7px;
-  margin: 8px 0 0;
+  margin: 4px 0 0;
   color: var(--secondary);
 }
 .status[data-state='running'] {
@@ -134,7 +145,7 @@ summary {
   background: currentColor;
   border-radius: 50%;
 }
-.hint,
+.site-hint,
 .notice,
 .body-text,
 .rule-meta,
@@ -142,38 +153,59 @@ small {
   margin: 4px 0 0;
   color: var(--secondary);
   line-height: 1.55;
-  font-size: 12px;
+  font-size: 13px;
 }
-.hint {
+.site-hint {
   padding-left: 14px;
 }
+.limit::before {
+  content: ' · ';
+}
+.limit {
+  color: var(--warn);
+}
+.retry {
+  margin-top: 12px;
+}
+button.danger {
+  color: var(--error);
+  border-color: currentColor;
+}
+
 .notice {
   padding: 0 0 12px;
 }
 .switch {
   position: relative;
   width: 44px;
-  height: 26px;
-  padding: 3px;
-  border-radius: 13px;
-  background: #747e74;
+  height: 44px;
   flex: none;
+  border-radius: 6px;
+}
+.switch::before {
+  content: '';
+  position: absolute;
+  inset: 9px 0;
+  border-radius: 13px;
+  background: #707b75;
 }
 .switch-thumb {
+  position: relative;
   display: block;
+  margin-left: 3px;
   width: 20px;
   height: 20px;
   border-radius: 50%;
   background: white;
 }
-.switch-on {
+.switch-on::before {
   background: var(--accent);
 }
 .switch-on .switch-thumb {
   transform: translateX(18px);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .switch {
+  .switch::before {
     transition: background-color 120ms ease;
   }
   .switch-thumb {
@@ -182,14 +214,17 @@ small {
 }
 .global-row {
   border-top: 1px solid var(--line);
-  padding-top: 8px;
-  font-size: 12px;
+  padding-top: 3px;
+  font-size: 13px;
   color: var(--secondary);
 }
 .global-toggle,
 .global-row a,
 .back-button {
   padding: 7px 0;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
 }
 .global-row a {
   color: inherit;
@@ -202,7 +237,7 @@ small {
   width: 15px;
   height: 15px;
   border-radius: 4px;
-  border: 1px solid #7a857b;
+  border: 1px solid #70837a;
   text-align: center;
   font:
     600 11px/13px system-ui,
@@ -225,28 +260,36 @@ small {
 .info {
   display: flex;
   flex-direction: column;
-  height: 550px;
+  /* Chromium may cap a toolbar popup at 510px. Reserve space for a
+     single inner scroller without inheriting the short main view. */
+  height: 500px;
+  min-width: 0;
 }
 .info-header {
-  padding: 10px 20px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg);
+  padding: 6px 18px;
   border-bottom: 1px solid var(--line);
 }
 .back-button {
   color: var(--accent);
 }
 .info-title {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 .info-body {
   flex: 1;
   overflow-y: auto;
-  padding: 0 17px 16px 20px;
+  padding: 0 15px 16px 18px;
+  scroll-padding-block: 8px;
   scrollbar-width: thin;
 }
 .info .notice {
   margin: 0;
-  padding: 10px 20px;
+  padding: 6px 18px;
   background: var(--muted);
 }
 details {
@@ -256,10 +299,10 @@ details[open] {
   padding-bottom: 14px;
 }
 summary {
-  min-height: 42px;
+  min-height: 44px;
   list-style: none;
   cursor: pointer;
-  font-weight: 550;
+  font-weight: 600;
 }
 summary::-webkit-details-marker {
   display: none;
@@ -284,7 +327,7 @@ details[open] summary {
   display: grid;
   grid-template-columns: minmax(0, 46%) minmax(0, 1fr);
   gap: 10px;
-  font-size: 12px;
+  font-size: 13px;
   padding: 3px 0;
 }
 .row-label {
@@ -304,14 +347,14 @@ details[open] summary {
 }
 .toggle {
   gap: 14px;
-  min-height: 38px;
+  min-height: 44px;
   padding: 6px 0;
   cursor: pointer;
 }
 .toggle input {
   flex: none;
-  width: 17px;
-  height: 17px;
+  width: 18px;
+  height: 18px;
   accent-color: var(--accent);
 }
 small {
@@ -333,11 +376,11 @@ small {
   margin-top: 12px;
 }
 .secondary {
-  min-height: 34px;
+  min-height: 40px;
   padding: 4px 10px;
-  border: 1px solid #c3cdc3;
+  border: 1px solid #70837a;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .rules,
 .upstream {
@@ -358,17 +401,117 @@ small {
 .rule-title {
   font-weight: 500;
 }
+summary:focus-visible,
+.toggle:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 5px;
+}
+.toggle:has(:focus-visible) input {
+  outline: none;
+}
+.toggle:has(small) {
+  align-items: flex-start;
+}
+.toggle:has(small) input {
+  margin-top: 2px;
+}
+summary,
+.toggle {
+  -webkit-tap-highlight-color: transparent;
+}
+summary:active,
+.toggle:active {
+  background: var(--muted);
+}
+.info-body {
+  min-height: 0;
+}
+.info-header,
+.info .notice {
+  flex: none;
+}
+.info-title {
+  text-align: right;
+}
+.global-row {
+  flex-wrap: wrap;
+}
+.actions button,
+.site-row > :first-child,
+.toggle > :first-child,
+.back-button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.info .notice {
+  max-height: 33%;
+  overflow: auto;
+}
+@media (max-width: 339px) {
+  .app:not(.app-info) {
+    padding-inline: 12px;
+  }
+  .info {
+    max-height: 100dvh;
+  }
+  .info-header {
+    padding: 4px 12px;
+  }
+  .info-body {
+    padding-inline: 12px;
+  }
+  .info-title {
+    font-size: 14px;
+  }
+  .back-button {
+    flex: none;
+  }
+  .toggle {
+    gap: 8px;
+  }
+  .site-hint {
+    padding-left: 0;
+  }
+}
+@media (max-width: 239px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1px;
+    padding-block: 5px;
+  }
+  .row-value {
+    text-align: left;
+  }
+  .site-name {
+    font-size: 19px;
+  }
+  .actions > button {
+    width: 100%;
+  }
+  .global-row {
+    gap: 0;
+  }
+  .global-toggle {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
 @media (forced-colors: active) {
-  .switch {
+  .switch::before {
     border: 1px solid ButtonText;
   }
   .switch-thumb {
     background: ButtonText;
   }
-  .switch-on {
+  .switch-on::before {
     background: Highlight;
   }
   .switch-on .switch-thumb {
     background: HighlightText;
+  }
+  :focus-visible,
+  .toggle:has(:focus-visible) {
+    outline-color: Highlight;
   }
 }

@@ -14,6 +14,8 @@ This exception applies only to the 0.8.0 core release. It waives independent app
 
 ## 个人维护发行
 
+[验收工作台](WORKBENCH.md)按当前提交和两个生产构建组织人工流程。它提供独立的公开页面观察、验收资料整理和只读回执核对。工作台不能批准自己的测试，仍要求真实人工操作、符合标准的 Stable 站点及完整发行校验。
+
 常规发行可由所有者验收。清单使用 `reviewWaiver` 值 `owner-maintained`，`review` 仍指向对应合并 PR。省略 `reviewId`、`reviewer`、`policy` 和 `waivers`。所有者亲自核实以下第 4 步的两份真实报告，其中 reviewer 填写实际验收账号。第 6 步由所有者在原 PR 留下未编辑的 `Wumen owner acceptance <主线SHA> sha256:<acceptance.json原始摘要>`，保留评论 ID 和时间约束。校验器核对固定仓库和所有者的数字 ID、合并树及未解决的变更请求。证据不齐时保持阻断。该授权只免除第二维护者审批，原有站点级别、人工和登录态实测、安全审计、构建及性能门禁均保留。选择独立审核时仍执行下述原流程。
 
 For an owner-maintained release, set `reviewWaiver` to `owner-maintained` and keep the merged PR URL in `review`. Omit approval IDs and any core-only policy or waivers. The owner must verify the actual manual and signed-in reports and acknowledge the manifest digest on the PR using the owner receipt format above. All site, build, security and evidence checks still apply. The independent route remains available.

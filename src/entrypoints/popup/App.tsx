@@ -143,6 +143,14 @@ function statusHint(kind: StatusKind): string {
   }
 }
 
+function localTime(iso: string | null) {
+  if (!iso || !Number.isFinite(Date.parse(iso))) return messages.none;
+  return new Date(iso).toLocaleString(locale === 'zh' ? 'zh-CN' : 'en-GB', {
+    dateStyle: 'short',
+    timeStyle: 'medium',
+  });
+}
+
 function effectHint(state: ViewState): string {
   const d = state.diagnostics;
   if (!d?.running) return '';
@@ -187,6 +195,8 @@ export function App() {
   const [state, setState] = useState<ViewState>(INITIAL_STATE);
   const [showInfo, setShowInfo] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const pendingControl = useRef<HTMLElement | null>(null);
   const [notice, setNotice] = useState('');
   const infoButton = useRef<HTMLButtonElement>(null);
   const backButton = useRef<HTMLButtonElement>(null);
@@ -202,8 +212,27 @@ export function App() {
     }
   }, [showInfo]);
 
+  // Native disabled controls lose focus during asynchronous storage writes.
+  // Restore it only when the user has not moved to a different control.
+  function beginAction() {
+    pendingControl.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setBusy(true);
+    setNotice('');
+  }
+
+  useLayoutEffect(() => {
+    if (busy) return;
+    const target = pendingControl.current;
+    pendingControl.current = null;
+    if (target?.isConnected && document.activeElement === document.body) {
+      target.focus({ preventScroll: true });
+    }
+  }, [busy]);
+
   const refresh = useCallback(async () => {
     const snapshot = await readSnapshot();
+    setLoadFailed(false);
     setState({
       loading: false,
       site: snapshot.site,
@@ -214,18 +243,23 @@ export function App() {
       tabId: snapshot.tabId,
       diagnostics: snapshot.diagnostics,
     });
+    return snapshot.diagnostics;
   }, []);
 
-  useEffect(() => {
-    refresh().catch(() => {
+  const load = useCallback(async () => {
+    try {
+      await refresh();
+    } catch {
       setState((current) => ({ ...current, loading: false }));
-      setNotice(messages.actionFailed);
-    });
+      setLoadFailed(true);
+    }
   }, [refresh]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const handleGlobal = async () => {
-    setBusy(true);
-    setNotice('');
+    beginAction();
     try {
       await toggleGlobal(!state.globallyEnabled);
       await refresh();
@@ -240,8 +274,7 @@ export function App() {
     if (!site || busy) {
       return;
     }
-    setBusy(true);
-    setNotice('');
+    beginAction();
     try {
       if (!state.granted) {
         const granted = await requestSiteAccess(site);
@@ -267,8 +300,7 @@ export function App() {
     if (!site || busy) {
       return;
     }
-    setBusy(true);
-    setNotice('');
+    beginAction();
     try {
       await pauseSite(site, state.tabId);
       await refresh();
@@ -284,15 +316,15 @@ export function App() {
     if (!site || busy) {
       return;
     }
-    setBusy(true);
-    setNotice('');
+    beginAction();
     setState((current) => ({
       ...current,
       features: { ...current.features, [feature]: enabled },
     }));
     try {
       await updateFeature(site, feature, enabled);
-      await refresh();
+      // A late diagnostics failure must not undo the switch after storage committed.
+      await refresh().catch(() => setNotice(messages.settingsSaved));
     } catch {
       setNotice(messages.actionFailed);
       setState(state);
@@ -303,12 +335,13 @@ export function App() {
 
   const handleRefresh = async (clear = false) => {
     if (busy) return;
-    setBusy(true);
-    setNotice('');
+    beginAction();
     try {
       if (clear) await clearLocalData();
-      await refresh();
-      setNotice(clear ? messages.clearDone : messages.refreshed);
+      const diagnostics = await refresh();
+      setNotice(
+        clear ? messages.clearDone : diagnostics ? messages.refreshed : messages.diagnosticsEmpty,
+      );
     } catch {
       setNotice(messages.actionFailed);
     } finally {
@@ -320,11 +353,11 @@ export function App() {
     if (state.tabId === null || busy || !state.diagnostics) {
       return;
     }
-    setBusy(true);
-    setNotice('');
+    beginAction();
     try {
       const diagnostics = await fetchDiagnostics(state.tabId);
       if (!diagnostics || diagnostics.siteId !== state.site?.id) {
+        setState((current) => ({ ...current, diagnostics: null }));
         setNotice(messages.diagnosticsEmpty);
         return;
       }
@@ -346,6 +379,15 @@ export function App() {
       ? effectHint(state)
       : statusHint(status);
   const checked = state.globallyEnabled && state.granted && state.enabled;
+  const regions = state.diagnostics?.availability?.regions;
+  const limit =
+    hint !== messages.partial
+      ? ''
+      : regions?.pagination === 'LOGIN_REQUIRED'
+        ? messages.moreLogin
+        : regions?.comments === 'LOGIN_REQUIRED'
+          ? messages.commentLogin
+          : '';
 
   return (
     <div class={showInfo ? 'app app-info' : 'app'}>
@@ -360,6 +402,9 @@ export function App() {
           class="info-button"
           aria-label={messages.info}
           title={messages.info}
+          aria-expanded={showInfo}
+          aria-controls={showInfo ? 'site-info' : undefined}
+          disabled={loadFailed || state.loading}
           onClick={() => {
             setShowInfo(true);
             setNotice('');
@@ -372,6 +417,24 @@ export function App() {
       {state.loading ? (
         <main class="main" inert={showInfo}>
           <p class="status">{messages.loading}</p>
+        </main>
+      ) : loadFailed ? (
+        <main class="main">
+          <p class="status" role="alert">
+            {messages.loadError}
+          </p>
+          <button
+            type="button"
+            class="secondary retry"
+            disabled={busy}
+            onClick={async () => {
+              beginAction();
+              await load();
+              setBusy(false);
+            }}
+          >
+            {messages.retry}
+          </button>
         </main>
       ) : !site ? (
         <main class="main" inert={showInfo}>
@@ -389,6 +452,7 @@ export function App() {
               aria-checked={checked}
               aria-label={checked ? messages.toggleOff : messages.toggleOn}
               disabled={busy || !state.globallyEnabled}
+              aria-describedby={hint ? 'site-hint' : undefined}
               onClick={() => {
                 void (checked ? handlePause() : handleEnable());
               }}
@@ -400,7 +464,12 @@ export function App() {
             <span class="dot" aria-hidden="true" />
             {statusText(status)}
           </p>
-          {hint ? <p class="hint">{hint}</p> : null}
+          {hint && (
+            <p id="site-hint" class="site-hint">
+              <span class="hint">{hint}</span>
+              {limit && <span class="limit">{limit}</span>}
+            </p>
+          )}
         </main>
       )}
 
@@ -409,7 +478,7 @@ export function App() {
           {notice}
         </p>
       )}
-      {!state.loading && (
+      {!state.loading && !loadFailed && (
         <div class="global-row" inert={showInfo}>
           <button
             class="global-toggle"
@@ -486,10 +555,14 @@ function InfoPanel(props: InfoPanelProps) {
     <label class="toggle" key={feature}>
       <span>
         {featureLabel(feature)}
-        {feature === 'continuity' && <small>{messages.continuityHint}</small>}
+        {feature === 'continuity' && (
+          <small id="continuity-description">{messages.continuityHint}</small>
+        )}
       </span>
       <input
         type="checkbox"
+        aria-label={featureLabel(feature)}
+        aria-describedby={feature === 'continuity' ? 'continuity-description' : undefined}
         checked={state.features[feature] === true}
         disabled={busy || !site}
         onChange={(event) => props.onFeature(feature, event.currentTarget.checked)}
@@ -500,6 +573,7 @@ function InfoPanel(props: InfoPanelProps) {
   return (
     <section
       class="info"
+      id="site-info"
       aria-label={messages.info}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
@@ -530,22 +604,6 @@ function InfoPanel(props: InfoPanelProps) {
             {site && (
               <Row label={messages.supportTier} value={messages.supportTiers[site.status]} />
             )}
-            <Row label={messages.hostMatch} value={site ? messages.yes : messages.no} />
-            <Row label={messages.scriptResponds} value={diagnostics ? messages.yes : messages.no} />
-            <Row
-              label={messages.contextState}
-              value={core?.pageState ? labels.context(core.pageState) : messages.none}
-            />
-            <Row
-              label={messages.gateAllows}
-              value={
-                diagnostics?.corePerformance
-                  ? diagnostics.corePerformance.gateAllowed
-                    ? messages.yes
-                    : messages.no
-                  : messages.none
-              }
-            />
             {diagnostics?.player && (
               <>
                 <Row
@@ -563,7 +621,9 @@ function InfoPanel(props: InfoPanelProps) {
 
         <details>
           <summary>{messages.sectionFeatures}</summary>
-          <p class="body-text">{site ? messages.featureScope : messages.unsupportedHint}</p>
+          <p class="body-text">
+            {site ? labels.site(site) + ' · ' + messages.featureScope : messages.unsupportedHint}
+          </p>
           <div class="toggles">
             {here.map(toggle)}
             {other.length > 0 && <p class="body-text other-pages">{messages.otherPages}</p>}
@@ -630,7 +690,7 @@ function InfoPanel(props: InfoPanelProps) {
           <div class="actions">
             <button
               type="button"
-              class="secondary"
+              class={confirmClear ? 'secondary danger' : 'secondary'}
               disabled={busy}
               onClick={() => {
                 if (confirmClear) props.onClear();
@@ -661,7 +721,27 @@ function InfoPanel(props: InfoPanelProps) {
               )}
               <div class="rows">
                 <Row label={messages.currentStatus} value={statusText(props.status)} />
-                <Row label={messages.lastRun} value={diagnostics.lastRunAt ?? messages.none} />
+                <Row label={messages.hostMatch} value={site ? messages.yes : messages.no} />
+                <Row
+                  label={messages.scriptResponds}
+                  value={diagnostics ? messages.yes : messages.no}
+                />
+                <Row
+                  label={messages.contextState}
+                  value={core?.pageState ? labels.context(core.pageState) : messages.none}
+                />
+                <Row
+                  label={messages.gateAllows}
+                  value={
+                    diagnostics?.corePerformance
+                      ? diagnostics.corePerformance.gateAllowed
+                        ? messages.yes
+                        : messages.no
+                      : messages.none
+                  }
+                />
+
+                <Row label={messages.localTime} value={localTime(diagnostics.lastRunAt)} />
                 <Row
                   label={messages.diagnosticsDetected}
                   value={diagnostics.page.contentDetected ? messages.yes : messages.no}

@@ -132,7 +132,7 @@ function surface(site: SiteDefinition, page: PageType, region: Region): Surface 
             root: '[role="feed"]',
             items:
               site.id === 'bilibili'
-                ? '.bili-video-card,.bili-dyn-item,.video-item'
+                ? '.bili-video-card,.bili-dyn-item,.video-item,.recommend-list-v1 .video-page-card-small'
                 : site.id === 'zhihu'
                   ? '.TopstoryItem,.SearchResult-Card,.HotItem'
                   : fallback,
@@ -160,17 +160,28 @@ function mediaState(el: Element): AvailabilityState {
 }
 
 // Called only for diagnostics. Never export node identities, text, titles or links.
-function inspect(doc: Document, region: Region, { root, items }: Surface): AvailabilityState {
-  const container = root
-    ? Array.from(doc.querySelectorAll(root))
-        .slice(0, 8)
-        .find((el) => isElementRendered(el))
-    : undefined;
+function inspect(
+  doc: Document,
+  region: Region,
+  { root, items }: Surface,
+  rendered: (node: Element) => boolean,
+): AvailabilityState {
+  let container: Element | undefined;
+  if (root) {
+    const candidates = doc.querySelectorAll(root);
+    for (let i = 0; i < Math.min(candidates.length, 8); i++) {
+      if (rendered(candidates[i]!)) {
+        container = candidates[i];
+        break;
+      }
+    }
+  }
   let notice: AvailabilityState = 'UNKNOWN';
   if (container) {
-    const signals = [container, ...Array.from(container.querySelectorAll(STATUS)).slice(0, 8)];
-    for (const el of signals) {
-      if (!isElementRendered(el) || (region !== 'pagination' && el.closest(PAGINATION))) continue;
+    const signals = container.querySelectorAll(STATUS);
+    for (let i = 0; i <= Math.min(signals.length, 8); i++) {
+      const el: Element = i === 0 ? container : signals[i - 1]!;
+      if ((i > 0 && !rendered(el)) || (region !== 'pagination' && el.closest(PAGINATION))) continue;
       if (
         el === container &&
         el.childElementCount &&
@@ -186,12 +197,27 @@ function inspect(doc: Document, region: Region, { root, items }: Surface): Avail
     if (!container || notice !== 'UNKNOWN') return notice;
     if (container.matches(items)) return 'AVAILABLE';
   }
+  // The Bilibili host can be visible while it contains only a spinner.
+  // Inspect open roots only. Never read the body of a comment.
+  if (
+    region === 'comments' &&
+    container?.localName === 'bili-comments' &&
+    container.shadowRoot &&
+    !container.closest('[inert],.skeleton,form')
+  ) {
+    const threads = container.shadowRoot.querySelectorAll('bili-comment-thread-renderer');
+    for (let i = 0; i < Math.min(threads.length, 8); i++) {
+      const item = threads[i]!;
+      if (rendered(item) && !item.closest('[inert],.skeleton,[aria-busy="true"]'))
+        return notice === 'UNKNOWN' ? 'AVAILABLE' : 'PARTIAL';
+    }
+  }
   const entries = (region === 'pagination' ? container! : doc).querySelectorAll(items);
   let value: AvailabilityState = 'UNKNOWN';
   for (let i = 0; i < Math.min(entries.length, 16); i++) {
     const el = entries[i]!;
     if (
-      !isElementRendered(el) ||
+      !rendered(el) ||
       el.closest('form,nav[aria-hidden=true],[inert],.skeleton,[data-e2e="feed-ad"]')
     )
       continue;
@@ -205,7 +231,7 @@ function inspect(doc: Document, region: Region, { root, items }: Surface): Avail
       value = 'AVAILABLE';
     else {
       const img = el.querySelector('img');
-      if (img && isElementRendered(img)) value = mediaState(img);
+      if (img && rendered(img)) value = mediaState(img);
     }
     if (value === 'AVAILABLE') return notice === 'UNKNOWN' ? 'AVAILABLE' : 'PARTIAL';
   }
@@ -222,7 +248,12 @@ export function inspectContent(
   const regions: ContentReport['regions'] = {};
   if (page === 'login') return { state: 'LOGIN_REQUIRED', regions };
   if (!plan.regions.length) return { state: 'UNKNOWN', regions };
-  for (const key of plan.regions) regions[key] = inspect(doc, key, surface(site, page, key));
+  // All checks are synchronous, read-only and on the same document. Never
+  // carry computed styles into gate decisions, writes, or subsequent reports.
+  const options = { ignoreOwnedHides: false, styles: new WeakMap<Element, CSSStyleDeclaration>() };
+  const rendered = (node: Element) => isElementRendered(node, options);
+  for (const key of plan.regions)
+    regions[key] = inspect(doc, key, surface(site, page, key), rendered);
   const primary: Region =
     plan.kind === 'profile' ? 'works' : plan.kind === 'feed' ? 'feed' : plan.regions[0]!;
   const main = regions[primary] ?? 'UNKNOWN';
@@ -244,7 +275,7 @@ export function inspectContent(
     if (doc.readyState === 'loading' || area?.matches('[aria-busy=true]')) state = 'LOADING';
     else if (
       area &&
-      isElementRendered(area) &&
+      rendered(area) &&
       area.querySelector('article,section,[role=feed]') &&
       !area.querySelector('form,dialog,[role=dialog],.skeleton,[aria-busy=true]') &&
       (area.textContent?.trim().length ?? 0) > 100

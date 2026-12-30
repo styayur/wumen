@@ -32,6 +32,10 @@ export class GateProbes {
         ...profile.geoSignals,
         ...profile.appPromoSignals,
       ].flatMap((signal) => signal.selectors),
+      // Search can mount its native verification frame after the first scan.
+      // This is an invalidation hint only. The collector requires the route,
+      // title and empty shell before classifying a challenge.
+      ...(profile.siteId === 'douyin' ? ['#root > iframe', 'title'] : []),
       ...profile.loginContainers,
       ...(profile.loginBackdrops ?? []),
       loginForm,

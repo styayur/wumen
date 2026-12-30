@@ -45,6 +45,7 @@ async function open() {
   await act(async () => {
     render(h(App, {}), root);
   });
+  await vi.waitFor(() => expect(root.querySelector('.site-name, .retry')).not.toBeNull());
   await act(async () => {
     query('.info-button').click();
   });
@@ -71,6 +72,9 @@ describe('popup', () => {
   it('keeps partial access local, focuses Back, and returns to the info button on Escape', async () => {
     await open();
     expect(query('.hint').textContent).toBe(messages.partial);
+    expect(query('.limit').textContent).toBe(messages.moreLogin);
+    expect(query('.switch').getAttribute('aria-describedby')).toBe('site-hint');
+    expect(query('.info-button').getAttribute('aria-expanded')).toBe('true');
     expect(query('.status').textContent).toBe(messages.statusRunning);
     expect(query('.regions').textContent).toMatch(/分页需要登录|More resultsSign-in required/);
     expect(document.activeElement).toBe(query('.back-button'));
@@ -98,6 +102,42 @@ describe('popup', () => {
     );
     expect(check.checked).toBe(false);
     expect(query('.notice').textContent).toBe(messages.actionFailed);
+  });
+
+  it('keeps an explicit choice if only the follow-up status read failed', async () => {
+    await open();
+    const check = query<HTMLInputElement>('.toggle:has(small) input');
+    expect(check.getAttribute('aria-describedby')).toBe('continuity-description');
+    vi.mocked(readSnapshot).mockRejectedValueOnce(new Error('offline'));
+    await act(async () => {
+      check.click();
+    });
+    await vi.waitFor(() => expect(query('.notice').textContent).toBe(messages.settingsSaved));
+    expect(check.checked).toBe(true);
+  });
+
+  it('offers retry on initial read failure without claiming site support or global state', async () => {
+    vi.mocked(readSnapshot).mockRejectedValueOnce(new Error('unavailable'));
+    await open();
+    expect(query('[role=alert]').textContent).toBe(messages.loadError);
+    expect(root.querySelector('.global-toggle, .site-name')).toBeNull();
+    await act(async () => {
+      query('.retry').click();
+    });
+    await vi.waitFor(() => expect(query('.status').textContent).toBe(messages.statusRunning));
+    expect(query('.switch').getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('does not report a successful refresh when the site stopped responding', async () => {
+    await open();
+    const snapshot = await readSnapshot();
+    vi.mocked(readSnapshot).mockResolvedValueOnce({ ...snapshot, diagnostics: null });
+    await act(async () => {
+      query('details:nth-of-type(7) button').click();
+    });
+    await vi.waitFor(() => expect(query('.notice').textContent).toBe(messages.diagnosticsEmpty));
+    expect(query('details:nth-of-type(7) button:last-child').disabled).toBe(true);
+    expect(root.querySelector('.regions')).toBeNull();
   });
 
   it('requires explicit confirmation before clearing all site settings', async () => {

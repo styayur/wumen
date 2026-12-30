@@ -258,7 +258,13 @@ export function resolvePageContext(
   const selectors = selectorsFor(siteId);
   const body = doc.body;
   const mainSelector = 'main, [role="main"]';
-  const main = body?.querySelector(mainSelector) ?? null;
+  // Avoid a document-wide fallback lookup when a site-specific surface
+  // already identifies the root. Keep negative results for this read only.
+  let main: Element | null | undefined;
+  const findMain = () => {
+    if (main === undefined) main = body?.querySelector(mainSelector) ?? null;
+    return main;
+  };
   let content: Element | null = null;
   let player: Element | null = null;
   let feed: Element | null = null;
@@ -285,22 +291,22 @@ export function resolvePageContext(
     } else if (pageType === 'player') {
       player =
         playbackRoot() ??
-        main?.querySelector(siteId === 'douyin' ? DOUYIN_PLAYBACK_VIDEO : 'video') ??
+        findMain()?.querySelector(siteId === 'douyin' ? DOUYIN_PLAYBACK_VIDEO : 'video') ??
         null;
       content = find(body, selectors.playerContent) ?? player;
     } else if (pageType === 'detail') {
-      content = find(body, selectors.detail) ?? main?.querySelector('article') ?? null;
+      content = find(body, selectors.detail) ?? findMain()?.querySelector('article') ?? null;
     } else if (pageType === 'search') {
       // Search results and home recommendations can coexist. Require result-specific evidence.
       content = feed = find(body, selectors.search);
     } else if (pageType === 'profile' && selectors.profile) {
       content = find(body, selectors.profile);
     } else if (isFeedRoute(pageType)) {
-      feed = find(body, selectors.feed) ?? find(main ?? body, '[role="feed"]');
+      feed = find(body, selectors.feed) ?? find(findMain() ?? body, '[role="feed"]');
       if (siteId === 'douyin' && (pageType === 'home' || pageType === 'feed')) {
         player = playbackRoot();
       }
-      content = feed ?? player ?? find(main ?? body, selectors.card);
+      content = feed ?? player ?? find(findMain() ?? body, selectors.card);
     }
   }
 
@@ -310,7 +316,7 @@ export function resolvePageContext(
   const surfaces = [content, player, feed];
   // A lone recommendation card is evidence for a feed route, not its root.
   const cardOnly = isFeedRoute(pageType) && !feed && !player;
-  let root = anchor ? (anchor.closest(mainSelector) ?? (cardOnly ? body : anchor)) : main;
+  let root = anchor ? (anchor.closest(mainSelector) ?? (cardOnly ? body : anchor)) : findMain();
   while (root) {
     const candidate = root;
     if (surfaces.every((node) => !node || candidate.contains(node))) break;

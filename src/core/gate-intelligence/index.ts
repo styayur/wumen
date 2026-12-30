@@ -709,6 +709,7 @@ export class GateController {
   }
 
   private hidePromos(elements: readonly Element[]): void {
+    if (!elements.length && !this.markedPromos.size && !this.promoStyle) return;
     const active = new Set<Element>();
     for (const element of elements) {
       if (isStructural(element, this.doc, false)) {
@@ -736,7 +737,8 @@ export class GateController {
 
     this.ensurePromoStyle();
     for (const element of active) {
-      element.setAttribute('data-wumen-gate-promo', this.instanceId);
+      if (element.getAttribute('data-wumen-gate-promo') !== this.instanceId)
+        element.setAttribute('data-wumen-gate-promo', this.instanceId);
       this.markedPromos.add(element);
     }
   }
