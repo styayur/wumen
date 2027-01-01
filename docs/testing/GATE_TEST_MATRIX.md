@@ -1,6 +1,6 @@
 # Gate Intelligence 测试矩阵
 
-本文把 v0.4.0 的 Gate Intelligence 覆盖拆成「Gate 类型 × 测试层级」，并记录每个平台的验收状态。fixture、单元与 E2E 通过只计入 `automated`，不代表真实平台通过。
+本文记录 [v0.4.0-rc.1](acceptance-2026-12-11-v0.4.0-rc.1.md) 这一轮的检查。下表把 Gate Intelligence 覆盖拆成「Gate 类型 × 测试层级」，并记录每个平台的验收状态。fixture、单元与 E2E 通过只计入 `automated`，不代表真实平台通过。
 
 状态定义：
 
@@ -116,12 +116,17 @@ E2E 使用 `context.route` 把真实域名映射到 `tests/fixtures` 静态页�
 
 ## 复现命令
 
+在 v0.4.0-rc.1 的独立工作区中使用 Node.js 22.12 或更高版本和 pnpm 12.28.0。以下示例把新结果放在本地缓存目录，不覆盖原始记录。E2E 测试结束后先重新构建生产版，再测性能。
+
 ```sh
-export FNM_DIR=/d/apps/runtimes/Node && eval "$(/d/apps/fnm/fnm.exe env --shell bash)"
+pnpm install --frozen-lockfile
+pnpm exec playwright install chromium
 pnpm test
 pnpm test:e2e
-node scripts/perf-stress.mjs --extension=.output/chrome-mv3 --label=v0.4.0-rc.1 --out=docs/testing/perf-v0.4.0-rc.1.json
-node scripts/soak-test.mjs --extension=.output/chrome-mv3 --label=v0.4.0-rc.1 --out=docs/testing/soak-v0.4.0-rc.1.json --minutes=15
+pnpm build
+pnpm audit:manifest
+node scripts/perf-stress.mjs --extension=.output/chrome-mv3 --label=v0.4.0-rc.1 --out=.cache/recheck/perf-v0.4.0-rc.1.json
+node scripts/soak-test.mjs --extension=.output/chrome-mv3 --label=v0.4.0-rc.1 --out=.cache/recheck/soak-v0.4.0-rc.1.json --minutes=15
 ```
 
-Windows Git Bash 需要先加载 fnm 环境；Playwright Chromium 安装见 [测试说明](../TESTING.md)。
+当前主线的测试范围和命令见[测试说明](../TESTING.md)。

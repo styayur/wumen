@@ -2,7 +2,7 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 的结构，版本号遵循 SemVer。
 
-## 0.9.0-alpha.1 · Continuity · 2026-12-30
+## [0.9.0-alpha.1] · Continuity · 2026-12-30
 
 本次为预发行。浏览器内部版本 0.8.0.1，支持从 0.8.0 升级。仅本次 Alpha 免除人工及授权登录态验收。此前 0.9.0 构建的长测约 71 分钟后提前停止，未完成 8 小时和 24 小时验证。Stable 发行条件保持不变。
 
@@ -17,11 +17,11 @@ This update improves first-page handling on streamed documents, recognizes delay
 - 区分页面与局部的八种内容状态。抖音作者、作品列表、分页、搜索和弹层分别判断，已加载的公开内容可继续使用。
 - 新增五站按需启用的播放与阅读恢复。用户操作、登录表单和真实限制优先。修复抖音播放器反复重建时的监听器累积。
 - 双语诊断展示区域状态。修正 LinkedIn 隐藏空提示误判，保护 TikTok 登录选择，记录 Threads 首次访问超时和复测结果。
-- 维持 24 条 HTTPS 匹配、17 站分级和现有权限。新增[指南与验收边界](docs/CONTINUITY.md)。
+- 保持原有的 24 条主机匹配规则，其中 11 条同时匹配 HTTP 和 HTTPS，13 条只匹配 HTTPS。17 个站点的评级和扩展权限不变。新增[指南与验收边界](docs/CONTINUITY.md)。
 
-Regional content detection now separates visible works from a restricted next page. Session-only continuity is opt-in. Player replacement, sign-in controls and native focus have additional regression coverage. The 0.8.0 exception does not apply.
+Regional content detection now separates visible works from a restricted next page. Position recovery is opt-in and stops when you leave the page. Of the 24 host patterns, 11 cover both HTTP and HTTPS and 13 cover HTTPS only. Player replacement, sign-in controls and native focus have additional regression coverage. The 0.8.0 exception does not apply.
 
-## 0.8.0 · Autonomy Stable (core)
+## [0.8.0] · Autonomy Stable (core)
 
 - 保留原生登录表单、账号入口、焦点及访问限制。核对主线、跨平台产物与原始测量。仅本次核心版豁免独立评审、人工和授权登录态验收材料、Stable 站点数量下限。上述人工验收未执行，站点维持 4 个 Beta 和 13 个 Experimental。详见[验收边界](docs/ACCEPTANCE.md)。
 - Preserve native login, keyboard focus and access controls. This unsigned core release retains all 17 site tiers. Independent approval, manual and signed-in evidence and the minimum Stable site count are waived once. No such checks are claimed. Automated gates remain mandatory.
@@ -240,7 +240,7 @@ Gate Intelligence：访问判定、内容可用性探测、受限说明、软登
 ### Notes
 
 - `host_permissions` 只覆盖五个受支持站点；安装时由 Chrome 展示访问提示，用户仍可按站点撤销。
-- E2E 构建预授予权限；正式发行包不包含测试消息或测试专用权限。
+- 本版的 E2E 构建和正式版都在清单中声明站点访问权限。正式发行包不包含模拟撤权消息。
 - 未完成 P0 匿名人工验收，因此本版保持 Release Candidate。
 
 ## [0.2.0-rc.1] - 2026-12-10
@@ -280,12 +280,6 @@ Gate Intelligence：访问判定、内容可用性探测、受限说明、软登
 - 外部撤销权限的 E2E 事件由仅存在于 `WUMEN_E2E=1` 构建的消息模拟；正式构建不含该消息。
 - 稳定版 `v0.2.0` 需在 P0 平台完成匿名人工验收后评估。
 
-[0.4.0-rc.1]: https://github.com/styayur/wumen/releases/tag/v0.4.0-rc.1
-[0.3.0-rc.2]: https://github.com/styayur/wumen/releases/tag/v0.3.0-rc.2
-[0.3.0-rc.1]: https://github.com/styayur/wumen/releases/tag/v0.3.0-rc.1
-[0.2.0-rc.1]: https://github.com/styayur/wumen/releases/tag/v0.2.0-rc.1
-[0.1.0-rc.1]: https://github.com/styayur/wumen/releases/tag/v0.1.0-rc.1
-
 ## [0.1.0-rc.1] - 2026-12-10
 
 首个发布候选版本。`manifest.version` 为 `0.1.0`，GitHub Release 标记为 `v0.1.0-rc.1`，因为 P0 平台的匿名人工验收尚未完成。
@@ -321,4 +315,14 @@ Gate Intelligence：访问判定、内容可用性探测、受限说明、软登
 - 不伪造身份、不绕过会员、付费墙、DRM、验证码、年龄或地区限制。
 - 稳定版 `v0.1.0` 需在 P0 平台完成匿名人工验收后发布。
 
+[0.9.0-alpha.1]: https://github.com/styayur/wumen/releases/tag/v0.9.0-alpha.1
+[0.8.0]: https://github.com/styayur/wumen/releases/tag/v0.8.0
+[0.5.0-alpha.3]: https://github.com/styayur/wumen/releases/tag/v0.5.0-alpha.3
+[0.5.0-alpha.2]: https://github.com/styayur/wumen/releases/tag/v0.5.0-alpha.2
+[0.5.0-alpha.1]: https://github.com/styayur/wumen/releases/tag/v0.5.0-alpha.1
+[0.4.0-rc.2]: https://github.com/styayur/wumen/releases/tag/v0.4.0-rc.2
+[0.4.0-rc.1]: https://github.com/styayur/wumen/releases/tag/v0.4.0-rc.1
+[0.3.0-rc.2]: https://github.com/styayur/wumen/releases/tag/v0.3.0-rc.2
+[0.3.0-rc.1]: https://github.com/styayur/wumen/releases/tag/v0.3.0-rc.1
+[0.2.0-rc.1]: https://github.com/styayur/wumen/releases/tag/v0.2.0-rc.1
 [0.1.0-rc.1]: https://github.com/styayur/wumen/releases/tag/v0.1.0-rc.1
