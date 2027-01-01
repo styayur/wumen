@@ -60,7 +60,9 @@ Chromium 159.0.8154.6，发布包内容脚本 SHA-256 为 `a719c50f1de7febf607c4
 | 抖音     | BLOCKED       | LIVE_OBSERVED | BLOCKED      | BLOCKED      | BLOCKED       | BLOCKED       | BLOCKED       |
 | Bilibili | LIVE_OBSERVED | NOT_EXECUTED  | NOT_EXECUTED | NOT_EXECUTED | NOT_EXECUTED  | LIVE_OBSERVED | LIVE_OBSERVED |
 | 微博     | BLOCKED       | LIVE_OBSERVED | NOT_EXECUTED | NOT_EXECUTED | BLOCKED       | BLOCKED       | BLOCKED       |
-| RedNote  | LIVE_OBSERVED | NOT_EXECUTED  | NOT_EXECUTED | NOT_EXECUTED | LIVE_OBSERVED | LIVE_OBSERVED | LIVE_OBSERVED |
+| RedNote  | NOT_EXECUTED  | NOT_EXECUTED  | NOT_EXECUTED | NOT_EXECUTED | LIVE_OBSERVED | LIVE_OBSERVED | LIVE_OBSERVED |
+
+勘误：原表将 RedNote 的播放器标为 `LIVE_OBSERVED`。本轮[原始计数](live-v0.5.0-alpha.3.json)中，RedNote 四个入口的可见视频和播放数均为 0，只有 Bilibili 详情页记录了播放操作。RedNote 的详情导航、滚动和暂停恢复结果不变。
 
 - **知乎** 首页和搜索转入登录流程，热榜和问题详情返回 HTTP 403。详情没有可归类的 Gate 节点，诊断中 `none` 不代表页面可用。搜索结果、评论和正文操作均受阻。
 - **小红书** 首页、探索与搜索同时有登录路径和限制信号（`website-login/error`，error 300012 网络风控）。不能单独归因为验证码或特定风控类型。没有可打开的笔记，无法检查图片和动态推荐。
