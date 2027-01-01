@@ -37,7 +37,7 @@ E2E 覆盖：
 2. 小红书 fixture：登录容器、遮罩、下载提示隐藏；笔记正文可复制。
 3. Popup：340px 宽度、主界面、i 信息中心七个分组、规则与许可证信息。
 
-证据：
+本轮截图保存在 [v0.1.0-rc.1 的截图目录](https://github.com/styayur/wumen/tree/2ef5fe070d2c791278c024ec5199265719816adf/docs/testing/screenshots)。后续验收更新了同名文件。
 
 - `docs/testing/screenshots/automated-zhihu.png`
 - `docs/testing/screenshots/automated-popup-main.png`
@@ -45,7 +45,7 @@ E2E 覆盖：
 
 ## 真实平台观测
 
-原始数据：`docs/testing/real-platform-results.json`
+原始数据见 [v0.1.0-rc.1 的观测记录](https://github.com/styayur/wumen/blob/2ef5fe070d2c791278c024ec5199265719816adf/docs/testing/real-platform-results.json)。
 截图：`docs/testing/screenshots/real-<site>.png`
 
 | 平台     | 优先级 | 最终 URL                                          | 观测结果                                                | 验收状态     | 说明                                     |

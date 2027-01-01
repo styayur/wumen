@@ -1,16 +1,16 @@
 # 抖音精选页现场记录
 
-2026-12-12，Windows，上海时间。目标为[用户指定的精选视频弹窗](https://www.douyin.com/jingxuan?modal_id=7715442131309693178)。输入只有文字描述，没有随附原截图文件。诊断只记控件状态、聚合数量与枚举。没有连接现有私人标签、复制浏览器配置、读取登录数据、调用私有接口或修改用户的安装。
+2026-12-12，Windows，上海时间。目标为[指定的精选视频弹窗](https://www.douyin.com/jingxuan?modal_id=7715442131309693178)。输入只有文字描述，没有随附原截图文件。诊断只记控件状态、聚合数量与枚举。没有连接现有私人标签、复制浏览器配置、读取登录数据、调用私有接口或修改用户的安装。
 
 ## 版本和证据范围
 
-- Chrome 159.0.8154.58 的 Default 配置登记了本机解压加载的 Wumen，ID 为 `lhob…moij（本机 ID 已脱敏）`，没有禁用原因。磁盘 manifest 为 0.4.0，SHA-256 为 `0f348aec7a26ad54588888b9dbc6bfbeb5e5a34352669f8931ad39f3345f47d2`。13 个文件分别按相对路径和 SHA-256 比较，全部等于 [rc.2 发布包](https://github.com/styayur/wumen/releases/tag/v0.4.0-rc.2)。ZIP 为 `e61e97ba6ddc030d323b1449f0a381b438381df6962119dda2df17dbbb748ede`，内容脚本为 `37da2bf8982a8446d86d449fa87287251c362721b39d974dbf06881e2751967b`。
+- Chrome 159.0.8154.58 中的 Wumen 以解压方式加载，没有禁用记录。磁盘 manifest 为 0.4.0，SHA-256 为 `0f348aec7a26ad54588888b9dbc6bfbeb5e5a34352669f8931ad39f3345f47d2`。13 个文件分别按相对路径和 SHA-256 比较，全部等于 [rc.2 发布包](https://github.com/styayur/wumen/releases/tag/v0.4.0-rc.2)。ZIP 为 `e61e97ba6ddc030d323b1449f0a381b438381df6962119dda2df17dbbb748ede`，内容脚本为 `37da2bf8982a8446d86d449fa87287251c362721b39d974dbf06881e2751967b`。
 - 该页匹配 `*://www.douyin.com/*`。原 Chrome 标签当时的权限、脚本内存版本、开关设置和注入时序为 **BLOCKED**。没有可读取该标签的现成调试会话。磁盘登记和隔离复测不能还原截图发生时的一切条件。
 - 在全新 Chromium 159.0.8154.6 配置中，分别加载该目录和 [alpha.1 ZIP](https://github.com/styayur/wumen/releases/tag/v0.5.0-alpha.1) 解压目录。两者 HTTP 200、权限允许、内容脚本可应答、适配器运行。没有预置设置，player 默认开启。rc.2 尚无现代 PageContext。alpha.1 路由识别为 player，旧 Gate 内容分类为 feed。稳定后记录到 Gate none，旧包无独立的 player 放行和生效回包。不能从 running 推断两个功能成功。
 
 ## 如何复现
 
-1. 在全新无登录配置访问目标，等到活动视频下出现 xg-icon。最早出现的 video 来自页面头部。验证码登录文案也曾出现在主播放器挂载前，不能把它单独当作 CAPTCHA。真实播放器晚于最初 4 秒采样。页面含预加载实例，活动容器由 data-e2e=feed-active-video 指明。活动视频本身也可能位于 .header-ui 祖先下。
+1. 使用 v0.5.0-alpha.2 的独立工作区和全新未登录的浏览器配置访问目标，等到活动视频下出现 xg-icon。最早出现的 video 来自页面头部。验证码登录文案也曾出现在主播放器挂载前，不能把它单独当作 CAPTCHA。真实播放器晚于最初 4 秒采样。页面含预加载实例，活动容器由 data-e2e=feed-active-video 指明。活动视频本身也可能位于 .header-ui 祖先下。
 2. 如果出现可关闭登录面板，在原生界面正常关闭。登录面板可拦截鼠标，不能点穿。出现实际验证或没有可用关闭入口时停止。独立的[常规矩阵](PLATFORM_ACCEPTANCE_MATRIX.md)没有执行此步骤，保留了阻塞结果。
 3. 打开原生清屏开关，比较按钮 class、播放器 class、按钮伪元素 transform 和 aria-checked。对弹幕图标悬停，读取下一步操作提示，点击后再读。原生实验使用页面已提供的按钮和图标，无服务端写入。切换前后测得下列差异。
 
@@ -29,7 +29,9 @@
 
 ## 候选包实测
 
-[原始状态序列](douyin-v0.5.0-alpha.2.json) 来自候选 ZIP，内容脚本 `006021b4d4cd1d5e39c1a9e2a400156976d1219483608c7252df2151f826df29`。脚本使用新的本地浏览器配置。交互模式允许点已核实位置的可见关闭图标、操作原生控件、切换该临时配置中的站点设置。遇未知布局中止。
+[原始状态序列](douyin-v0.5.0-alpha.2.json) 来自 v0.5.0-alpha.2 候选 ZIP，内容脚本 `006021b4d4cd1d5e39c1a9e2a400156976d1219483608c7252df2151f826df29`。脚本使用新的本地浏览器配置。交互模式允许点已核实位置的可见关闭图标、操作原生控件、切换该临时配置中的站点设置。遇未知布局中止。
+
+下例中，`EXTRACTED_DIR` 是解包后的扩展目录，`RESULT.json` 是新的本地文件名。请勿覆盖原始状态序列。
 
 ```powershell
 node scripts/live-douyin.mjs --extension=EXTRACTED_DIR --out=RESULT.json --interact

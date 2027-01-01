@@ -16,7 +16,7 @@ v0.3.0-rc.1、v0.3.0-rc.2、v0.4.0-rc.1、v0.4.0-rc.2、v0.5.0-alpha.1、v0.5.0-
   所有改动只通过新提交和新的 Draft PR 进入评审，不自动合并 main，不发布 Stable。
 - alpha.2 的验收与问题结论保留在提交历史中；本轮只更新当前适用的总账、整改记录和验收文档。
 
-## 可复核的施工顺序
+## 修订与验证顺序
 
 | 阶段 | 提交和范围            | 复现与证据                                                                                                                                                                                                                                                                |
 | ---- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -34,6 +34,8 @@ v0.3.0-rc.1、v0.3.0-rc.2、v0.4.0-rc.1、v0.4.0-rc.2、v0.5.0-alpha.1、v0.5.0-
 | 11   | W-26 复审计数器       | 新增仅测试用途的原生 DOM 工作计数器（querySelectorAll/matches/closest/候选/保护/快照复用），不插桩 `Element.prototype`；`incremental-rules.test.ts` 断言增长方向                                                                                                          |
 | 12   | 规则清单缺口审计      | 六站 45 条目录规则逐站复核父-子双重隐藏、广告角标残留、推广与认证混淆、复制恢复、SPA 陈旧规则；同元素异规则由外属所有权跳过，转换规则先释放旧属权                                                                                                                         |
 | 13   | 发布候选              | Chrome MV3 ZIP、源码 ZIP、SHA256SUMS，`release-verify.mjs --candidate` 与重新下载核验均 44/44；标签 `v0.5.0-alpha.3` 打在 `8f1158a`，源码归档注释即该 SHA，包内内容脚本 `a719c50f`；GitHub Pre-release 已发布，仅预发布                                                   |     |
+
+第 4 阶段的换片数据来自候选构建，发布包复测时播放器未能加载。第 8 阶段只记录当时的导航观察。v0.8.0 已[修复页头登录入口被误隐藏的问题](../../CHANGELOG.md)。
 
 ## 规则与恢复边界
 
@@ -57,17 +59,20 @@ CSS，不存在独立静态隐藏表或 DNR。Bilibili 直播推荐和抖音原�
 
 ## 复现入口
 
-在独立目录按锁文件安装，依次执行 `pnpm typecheck`、`pnpm lint`、`pnpm format:check`、
+使用 `v0.5.0-alpha.3` 的独立工作区，按锁文件安装，依次执行 `pnpm typecheck`、`pnpm lint`、`pnpm format:check`、
 `pnpm test`、`pnpm test:e2e`，最后执行 `pnpm build`、`pnpm run audit:manifest`、
-`pnpm audit --audit-level high`。E2E 使用专用消息和网络夹具，禁止直接发布其输出。
+`pnpm audit --audit-level high`。E2E 使用专用消息和网络夹具，禁止直接发布其输出。将 `ALPHA2`、`ALPHA3` 分别替换为解压后的两版扩展目录。每次复测使用新的本地输出目录，勿覆盖原始证据。
 
 ```sh
 node scripts/live-douyin-deep.mjs --extension=.output/chrome-mv3 \
-  --out=docs/testing/douyin-v0.5.0-alpha.3.json --switches=10
+  --out=.cache/recheck/douyin-v0.5.0-alpha.3.json --switches=10
 node scripts/perf-paired.mjs --rc2=ALPHA2 --alpha=ALPHA3 --pairs=5
 node scripts/soak-test.mjs --extension=ALPHA3 --label=v0.5.0-alpha.3 \
-  --minutes=30 --out=docs/testing/soak-v0.5.0-alpha.3.json
-node scripts/live-matrix.mjs --extension=ALPHA3 --out=docs/testing/live-v0.5.0-alpha.3.json
+  --minutes=30 --out=.cache/recheck/soak-v0.5.0-alpha.3.json
+node scripts/live-matrix.mjs --extension=ALPHA3 --out=.cache/recheck/live-v0.5.0-alpha.3.json
+# 最后一条命令检查本地候选包。预先将两个 ZIP 与 SHA256SUMS 放入
+# .cache/release-0.5.0-alpha.3/local-candidate/，并将 v0.2.0-rc.1 的
+# Chrome ZIP 放入 release/download-verify/。
 node scripts/release-verify.mjs --version=0.5.0-alpha.3 --candidate
 ```
 

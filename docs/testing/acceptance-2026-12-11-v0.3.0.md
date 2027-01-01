@@ -57,7 +57,7 @@ Bilibili 的 `running` 只表示未登录公网视频页可访问、Wumen 已注
 | Unit + Integration | 88 passed（8 个文件，其中集成 17 项）                              |
 | E2E                | 13 passed                                                          |
 | Production build   | passed                                                             |
-| Manifest 权限检查  | passed（精确五站点静态内容脚本与 host 权限，无 all_urls/E2E 消息） |
+| Manifest 权限检查  | passed（脚本和主机权限共用五条子域通配规则，无 all_urls/E2E 消息） |
 | Dependency audit   | passed（`pnpm audit --audit-level high` 无 high/critical）         |
 
 E2E 覆盖的关键场景：
@@ -65,7 +65,7 @@ E2E 覆盖的关键场景：
 - 全新安装后五个站点默认启用，允许权限即自动增强，无欢迎页与逐站点击。
 - v1 设置迁移到 v2，保留暂停状态与自定义功能开关。
 - DOM 所有权：只恢复自己写入且未被站点改写的节点；隐藏节点复用、删除后重插、SPA 导航均可重新评估。
-- 单平台权限撤销关闭全局增强并恢复该平台所有已打开标签页；跨平台标签页不受影响；重新授权不自动恢复。
+- 撤销单个平台的权限后，该平台的所有已打开标签页恢复原状，其他平台不受影响。重新授权后，该平台仍保持停用。
 - 双标签页隔离与 20 次暂停/恢复后仅一份运行时与一份样式。
 - Bilibili 播放器、弹幕、字幕与视频信息保留。
 - 受限页面、不支持站点与 Popup 九种状态显示正确；Popup 无页脚标语。
@@ -96,7 +96,7 @@ v0.3 的虚拟列表复用与属性变化场景由「未收敛」变为「收敛
 - Popup 仅保留 Logo、Wumen 名称、右上角 i、当前站点、状态与一个启用/暂停开关；无大号暂停按钮、无页脚「本地运行 · 无浏览记录上传」。
 - i 信息中心包含隐私说明、诊断、版本与许可证等分组，诊断只显示脱敏信息。
 - 状态覆盖运行、暂停、缺权限、平台限制、不支持与适配器错误，不只依赖样式或隐藏数量。
-- 截图：`docs/testing/screenshots/automated-popup-main.png`、`automated-popup-info.png`、`automated-popup-restricted.png`。
+- [本轮截图](https://github.com/styayur/wumen/tree/7e8270ae5d7190d57de70de2a3b117ee862bd572/docs/testing/screenshots)包括 `automated-popup-main.png`、`automated-popup-info.png`、`automated-popup-restricted.png`。
 
 ## CI 与 CodeQL
 
@@ -109,7 +109,7 @@ v0.3 的虚拟列表复用与属性变化场景由「未收敛」变为「收敛
 - 资产：`wumen-0.3.0-rc.1-chrome-mv3.zip`、`wumen-0.3.0-rc.1-source.zip`、`SHA256SUMS`。
 - 从 Release 重新下载三个资产后执行 `sha256sum -c SHA256SUMS`：两项均为 `OK`。
 - 重新解压下载的 ZIP：manifest 版本 `0.3.0`，权限为 `storage`、`activeTab`、`scripting`，`host_permissions` 仅包含五个受支持站点，`content_scripts` 仅包含 `content-scripts/wumen.js`，`all_frames: false`，`run_at: document_start`，无 E2E 专用消息。
-- 在全新 Playwright Chromium 配置中加载解压目录：Service Worker `background.js` 启动，`chrome.permissions.getAll()` 返回五个精确 origins 与三项权限；存储初始为空；加载知乎 fixture 后 10 个 `data-wumen-hidden` 标记、1 个自有样式节点；Popup 正常渲染且无页脚。
+- 在全新 Playwright Chromium 配置中加载解压目录：Service Worker `background.js` 启动，`chrome.permissions.getAll()` 返回五条子域通配规则与三项扩展权限；存储初始为空；加载知乎 fixture 后 10 个 `data-wumen-hidden` 标记、1 个自有样式节点；Popup 正常渲染且无页脚。
 - `v0.1.0-rc.1` 与 `v0.2.0-rc.1` 的标签、Release 与资产保持不变，未被覆盖。
 
 SHA-256：

@@ -25,15 +25,15 @@ Gate 类型与测试层级明细见 [Gate 测试矩阵](GATE_TEST_MATRIX.md)。
 
 - 单元 + 集成：13 个文件、158 项通过（`pnpm test`）。
 - Playwright E2E：24 项通过（`pnpm test:e2e`），含 RedNote 笔记/验证码/风控/信息流、抖音、微博、Bilibili、真实剪贴板、受限状态上报与 20 次暂停恢复。
-- 类型检查、lint、格式检查、正式构建、`audit:manifest` 与依赖审计通过；正式 manifest 仅含 13 个精确 origin 与 `storage/activeTab/scripting`。
+- 类型检查、lint、格式检查、正式构建、`audit:manifest` 与依赖审计通过；正式 manifest 声明 13 条主机匹配规则（11 条匹配 HTTP 和 HTTPS，RedNote 的两条仅匹配 HTTPS）与 `storage/activeTab/scripting`。
 - CI：五个 job 全部通过；CodeQL 通过（提交 `74714c4`）。
 
 ### 下载资产
 
 `scripts/release-verify.mjs` 使用 GitHub Release 下载的两个归档，独立重算 SHA-256 后执行两个场景，37/37 通过：
 
-- 全新安装：manifest `0.4.0`、13 个 origin、无 `<all_urls>` 与 E2E 消息；自动增强与广告隐藏；RedNote 登录遮罩隐藏、正文复制恢复、站点复制标记不被覆盖；验证码说明层单句文案、`position: fixed`、浅色背景、原页面保留；暂停隐藏、恢复重现。
-- v0.2.0-rc.1 升级：v1 设置迁移为 v2，暂停站点保持暂停，自定义开关保留，遗留动态脚本清理，旧授权覆盖 12 个既有 origin，暂停页面不注入，启用页面正常增强。
+- 全新安装：manifest `0.4.0`、13 条主机匹配规则、无 `<all_urls>` 与 E2E 消息；自动增强与广告隐藏；RedNote 登录遮罩隐藏、正文复制恢复、站点复制标记不被覆盖；验证码说明层单句文案、`position: fixed`、浅色背景、原页面保留；暂停隐藏、恢复重现。
+- v0.2.0-rc.1 升级：v1 设置迁移为 v2，暂停站点保持暂停，自定义开关保留，遗留动态脚本清理，升级测试逐一核对了 11 条既有主机匹配规则（不含新增的两条 RedNote 规则），暂停页面不注入，启用页面正常增强。
 
 原始数据：`docs/testing/release-verify-v0.4.0-rc.1.json`。
 

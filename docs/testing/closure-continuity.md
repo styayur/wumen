@@ -11,7 +11,7 @@ node --test tests/closure-observations.test.mjs
 node scripts/closure-live.mjs --extension=.cache/v09-chrome
 ```
 
-以下命令仅检查 Bilibili 和抖音的两个具体页面与一种设置。
+以下命令只启用 Continuity 这一组设置，分别检查 Bilibili 和抖音的视频页与搜索页，共四个入口。
 
 ```sh
 node scripts/closure-live.mjs --extension=.cache/v09-chrome --only=bilibili,douyin --states=continuity --routes=video,search

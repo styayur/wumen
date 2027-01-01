@@ -58,6 +58,11 @@
 | `bilibili-live-recommendations` | live       | .feed-card, .bili-video-card, #live_recommend_report, #live_recommand_report, .video-container-v1 .pop-live-small-mode<br>谓词: bilibili-live-card                                                                                                                                                         | #bilibili-player, .bpx-player-container, .bpx-player-video-area, video                                       | procedural-hide                                                                                                              | high   | wumen:observed:2026-12 / 0.5.0                           | true                 | bilibili-feed-filter.test.ts                                                      | 入口 LIVE_OBSERVED；规则级 NOT_EXECUTED                               |
 | `douyin-player-preferences`     | player     | 活动播放器内的清屏和弹幕原生开关；表面身份 = 播放器根 + video 元素 + 媒体 src + 清屏开关 + 弹幕开关五元组，任一变化即重置重试                                                                                                                                                                              | 非播放区、直播、受保护元素                                                                                   | 原生点击；最多 3 次读取后重试；用户点击立即优先；媒体事件（loadstart/emptied/loadedmetadata/durationchange/playing）触发重查 | high   | wumen:observed:2026-12 / 0.5.0                           | 恢复已确认的程序修改 | douyin-player-preferences.test.ts（12 例 FIXTURE_VERIFIED）/ live-douyin-deep.mjs | LIVE_OBSERVED（10 下/10 上、滚轮、快速切换、用户选择、暂停恢复）      |
 
+## 历史结果的适用范围
+
+- 表中的抖音播放器观察来自[候选构建](douyin-next-video-v0.5.0-alpha.3.md)。发布构建的现场复测在播放器加载时受阻，没有取得换片样本。
+- Bilibili 页头登录入口也承担原生登录操作。表中记录的是当时的行为，[v0.8.0 已修复误隐藏](../../CHANGELOG.md)。
+
 ## 说明
 
 - 所有隐藏动作都通过 DOM ledger 或站点 owner 标记恢复；页面路由、暂停、关闭站点和 Gate 禁止时释放。
@@ -65,7 +70,7 @@
 - “入口 LIVE_OBSERVED；规则级 NOT_EXECUTED”表示只确认页面没有受限且扩展运行，没有逐条对照开关前后的真实效果。
 - 抖音播放器清屏与弹幕是增强层，不是目录规则；其原生状态在更换视频、Gate 拒绝和暂停时处理方式不同。
 
-## 六站缺口审计（七类）
+## 六站缺口审计（六类）
 
 - **父-子双重隐藏。** 引擎对同一元素的不同规则采用外属所有权跳过：先命中的规则写入
   `instance:ruleId`，后到的规则在 `shouldSkip` 中看到非己属标记即让行；卡片在同类之间
@@ -75,13 +80,11 @@
 - **广告角标残留。** 详情页实测 3 个可见「广告」标签（含 `ad-report-inner` 内文本）随
   容器一并归零，无残留角标；其余站点因入口 BLOCKED 无法线上判定，目录选择器以容器为
   单位，不单独隐藏角标。
-- **推广与认证混淆。** Bilibili 未登录顶栏「下载客户端」「登录」为推广入口，已并入
-  `bilibili-app-download` 与新增 `bilibili-nav-login-promo`，均带登录语义前置
-  （`requireLoginSignal`）与登录意图窗口；真实扫码/密码登录面板（`.bili-mini-login`、
-  `.login-panel-popover`）受意图窗口保护不被隐藏，页头 大会员/消息/动态/收藏/历史/创作
-  中心/投稿 七项保留。
-- **洞。** 匿名不可访问站点的选择器覆盖只能停留在 FIXTURE_VERIFIED；合法命中未观测到
-  时不当作失败（`matched` 为 0 是干净页面，不是故障）。已知未验证项保留
+- **推广与认证混淆。** 本版将 Bilibili 顶栏的下载和登录入口都视作推广。
+  只有登录规则设置了 `requireLoginSignal`。两种视口下都保留了大会员、消息、动态、
+  收藏、历史、创作中心和投稿七个导航项，未验证真实登录后的面板状态。
+- **覆盖缺口。** 匿名不可访问站点的选择器覆盖只能停留在 FIXTURE_VERIFIED；合法命中未观测到
+  时不当作失败（`matched` 为 0 只表示没有匹配到目标，不能据此判断页面状态）。已知未验证项保留
   `NOT_EXECUTED` / `BLOCKED`，不放宽为 PASS。
 - **复制恢复。** `restoreCopy` 只在仍可归属的标记上恢复，站点或用户后写入不覆盖；
   RedNote 首页/详情样例可见 22 个允许选择的节点并可在恢复后重建。
