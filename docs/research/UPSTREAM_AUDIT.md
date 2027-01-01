@@ -18,18 +18,20 @@
 
 ## 固定快照
 
-| 项目                                                                            | 固定提交                                   | 提交日期   | 许可证                                | 审计范围                                          |
-| ------------------------------------------------------------------------------- | ------------------------------------------ | ---------- | ------------------------------------- | ------------------------------------------------- |
-| [XIU2/UserScript](https://github.com/XIU2/UserScript)                           | `8ef9d3eb59974a9341ebf1b76a5f655ad266ec23` | 2026-09-07 | GPL-3.0                               | 知乎登录弹窗与页面清理                            |
-| [WhiteSevs/TamperMonkeyScript](https://github.com/WhiteSevs/TamperMonkeyScript) | `d72ea4b6ad763137d5983f121de4301cd15e280a` | 2026-12-09 | GPL-3.0                               | 脚本生命周期、组件结构；快照无知乎/小红书桌面脚本 |
-| [the1812/Bilibili-Evolved](https://github.com/the1812/Bilibili-Evolved)         | `5015359f58a994d83083f80c6e5c9dab9c17bbfd` | 2026-12-06 | MIT + 附加分发限制                    | Bilibili 广告、播放器、动态页结构                 |
-| [tiansh/yawf](https://github.com/tiansh/yawf)                                   | `4a179d8d37b50c5df93dc9cb21c2245501fed219` | 2026-02-02 | 未声明许可证                          | 微博结构化广告字段                                |
-| [AdguardTeam/AdguardFilters](https://github.com/AdguardTeam/AdguardFilters)     | `e842564e477355034374b62580f4f61ce9caa07e` | 2026-12-10 | GPL-3.0                               | 中文过滤规则                                      |
-| [uBlockOrigin/uAssets](https://github.com/uBlockOrigin/uAssets)                 | `686a39b991c50f816a96776ca2e0bc8a4e6582d5` | 2026-12-10 | GPL-3.0                               | 固定快照规则审查                                  |
-| [gorhill/uBlock](https://github.com/gorhill/uBlock)                             | `25949b66a46f3ffffe70986cf77c4f1d3529b8b3` | 2026-12-10 | GPL-3.0                               | 元素隐藏模型与 DOM 观察                           |
-| [easylist/easylistchina](https://github.com/easylist/easylistchina)             | `2cbb483c24dc2567783a7a97234a9c76c616003e` | 2026-12-10 | EasyList 条款：CC BY-SA 3.0 / GPL-3.0 | 中文广告选择器                                    |
+| 项目                                                                            | 固定提交                                   | 提交日期   | 许可证                                | 审计范围                                             |
+| ------------------------------------------------------------------------------- | ------------------------------------------ | ---------- | ------------------------------------- | ---------------------------------------------------- |
+| [XIU2/UserScript](https://github.com/XIU2/UserScript)                           | `8ef9d3eb59974a9341ebf1b76a5f655ad266ec23` | 2026-09-07 | GPL-3.0                               | 知乎登录弹窗与页面清理                               |
+| [WhiteSevs/TamperMonkeyScript](https://github.com/WhiteSevs/TamperMonkeyScript) | `d72ea4b6ad763137d5983f121de4301cd15e280a` | 2026-12-09 | GPL-3.0                               | 脚本生命周期、组件结构；当时未取得可供转换的桌面规则 |
+| [the1812/Bilibili-Evolved](https://github.com/the1812/Bilibili-Evolved)         | `5015359f58a994d83083f80c6e5c9dab9c17bbfd` | 2026-12-06 | MIT + 附加分发限制                    | Bilibili 广告、播放器、动态页结构                    |
+| [tiansh/yawf](https://github.com/tiansh/yawf)                                   | `4a179d8d37b50c5df93dc9cb21c2245501fed219` | 2026-02-02 | 未声明许可证                          | 微博结构化广告字段                                   |
+| [AdguardTeam/AdguardFilters](https://github.com/AdguardTeam/AdguardFilters)     | `e842564e477355034374b62580f4f61ce9caa07e` | 2026-12-10 | GPL-3.0                               | 中文过滤规则                                         |
+| [uBlockOrigin/uAssets](https://github.com/uBlockOrigin/uAssets)                 | `686a39b991c50f816a96776ca2e0bc8a4e6582d5` | 2026-12-10 | GPL-3.0                               | 固定快照规则审查                                     |
+| [gorhill/uBlock](https://github.com/gorhill/uBlock)                             | `25949b66a46f3ffffe70986cf77c4f1d3529b8b3` | 2026-12-10 | GPL-3.0                               | 元素隐藏模型与 DOM 观察                              |
+| [easylist/easylistchina](https://github.com/easylist/easylistchina)             | `2cbb483c24dc2567783a7a97234a9c76c616003e` | 2026-12-10 | EasyList 条款：CC BY-SA 3.0 / GPL-3.0 | 中文广告选择器                                       |
 
 `easylist/easylistchina` 仓库本身没有 `LICENSE` 文件，EasyList 项目条款为 CC BY-SA 3.0 或 GPL-3.0。Wumen 只转换了少量选择器，并在 [THIRD_PARTY_LICENSES.md](../THIRD_PARTY_LICENSES.md) 中单独声明来源与许可，不把这些规则归入 Wumen 自有代码。
+
+**后续勘误**　早期检索未覆盖整个仓库。后来的[扩展技术评审](MODERN_EXTENSION_TECHNOLOGY_REVIEW.md)在同一个 WhiteSevs 提交中核读了小红书和抖音模块。下表仅记录 v0.3.0-rc.1 当时采用的来源与测试。
 
 ## 平台矩阵
 
@@ -45,13 +47,13 @@
 
 ### 小红书
 
-| 功能            | Wumen 当前实现                                                              | 上游项目 / 文件                                                                                            | 上游方法 | 许可证 | 已知问题                       | 是否采用   | 采用方式                                                         | 测试                                       |
-| --------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------------------------ | ---------- | ---------------------------------------------------------------- | ------------------------------------------ |
-| 登录容器与遮罩  | `.login-container`、`.login-modal`、`.reds-mask`、`.login-mask`             | 固定快照中无可用桌面实现（XIU2 只有知乎；WhiteSevs 快照无小红书脚本；AdGuard/EasyList 未见稳定登录选择器） | —        | —      | 平台结构变化快                 | 自行观察到 | `requireAny` + `requireLoginSignal` + 笔记正文保护；登录路由识别 | 集成 3 项；E2E 新装自动增强                |
-| App 提示        | `.download-app`、`.open-app`、`.download-btn` 及同类名                      | 无                                                                                                         | —        | —      | 同类名可能命中普通下载按钮     | 自行观察到 | `maxMatches` 限制，`hideBanner` 可逆                             | 集成 App 提示                              |
-| 推广笔记        | 类名含 `sponsored` / `commercial` / `note-ad` 且文本命中推广词              | 无                                                                                                         | —        | —      | 笔记正文可能包含“广告/推广”    | 自行观察到 | `filterSponsoredContent` + 笔记保护                              | 集成正文不误伤                             |
-| 正文复制        | `.note-content`、`.note-text`、`.note-detail .desc`、`.note-scroller .desc` | 无                                                                                                         | —        | —      | 任意 `.desc` 会误伤个人简介    | 自行观察到 | 只处理笔记容器内的描述区域                                       | 集成“任意 `.desc` 不当作正文”              |
-| 登录/风控错误页 | `/website-login/error` 等路径 + 强限制文案                                  | 无                                                                                                         | —        | —      | 旧实现会把错误页报告为 running | 自行观察到 | `inspectPage` 限制路径与文案检测；`status: restricted`           | 集成 `website-login/error`；真实公网 smoke |
+| 功能            | Wumen 当前实现                                                              | 上游项目 / 文件                                                                                                   | 上游方法 | 许可证 | 已知问题                       | 是否采用   | 采用方式                                                         | 测试                                       |
+| --------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------------------------ | ---------- | ---------------------------------------------------------------- | ------------------------------------------ |
+| 登录容器与遮罩  | `.login-container`、`.login-modal`、`.reds-mask`、`.login-mask`             | 固定快照中无可用桌面实现（XIU2 只有知乎；本次未核读 WhiteSevs 的小红书模块；AdGuard/EasyList 未见稳定登录选择器） | —        | —      | 平台结构变化快                 | 自行观察到 | `requireAny` + `requireLoginSignal` + 笔记正文保护；登录路由识别 | 集成 3 项；E2E 新装自动增强                |
+| App 提示        | `.download-app`、`.open-app`、`.download-btn` 及同类名                      | 无                                                                                                                | —        | —      | 同类名可能命中普通下载按钮     | 自行观察到 | `maxMatches` 限制，`hideBanner` 可逆                             | 集成 App 提示                              |
+| 推广笔记        | 类名含 `sponsored` / `commercial` / `note-ad` 且文本命中推广词              | 无                                                                                                                | —        | —      | 笔记正文可能包含“广告/推广”    | 自行观察到 | `filterSponsoredContent` + 笔记保护                              | 集成正文不误伤                             |
+| 正文复制        | `.note-content`、`.note-text`、`.note-detail .desc`、`.note-scroller .desc` | 无                                                                                                                | —        | —      | 任意 `.desc` 会误伤个人简介    | 自行观察到 | 只处理笔记容器内的描述区域                                       | 集成“任意 `.desc` 不当作正文”              |
+| 登录/风控错误页 | `/website-login/error` 等路径 + 强限制文案                                  | 无                                                                                                                | —        | —      | 旧实现会把错误页报告为 running | 自行观察到 | `inspectPage` 限制路径与文案检测；`status: restricted`           | 集成 `website-login/error`；真实公网 smoke |
 
 ### 抖音
 
@@ -87,14 +89,14 @@
 | 上游                         | 文件                                                                  | 参考点                              | 未采用的部分                                                               |
 | ---------------------------- | --------------------------------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------- |
 | gorhill/uBlock               | `src/js/contentscript.js`、`src/js/scriptlets/dom-survey-elements.js` | 元素隐藏与低成本 DOM 观察的分层思路 | 不引入网络过滤、脚本注入或 uBlock 的规则解释器                             |
-| WhiteSevs/TamperMonkeyScript | `scripts-vite/【移动端】bilibili优化/src/*`                           | 入口、组件、生命周期拆分            | 固定快照中没有五个桌面站点规则；未复制移动端 Bilibili 代码                 |
+| WhiteSevs/TamperMonkeyScript | `scripts-vite/【移动端】bilibili优化/src/*`                           | 入口、组件、生命周期拆分            | 此次只核对移动端组件，未复制其代码                                         |
 | uBlockOrigin/uAssets         | `filters/annoyances-others.txt`、`filters/quick-fixes.txt`            | 固定快照审查                        | 未找到可安全转换到五站默认规则的条目；不复制规则                           |
 | AdguardFilters               | `ChineseFilter/sections/specific.txt`                                 | 中文站点明确广告选择器              | 不使用脚本注入、`json-prune` 或 `:contains` 文案规则；只转换少量明确选择器 |
 
 ## 许可证结论
 
-- XIU2、WhiteSevs、AdGuard、uBlock Origin、uAssets 为 GPL-3.0；Wumen 为 AGPL-3.0-only，二者兼容，但 Wumen **未包含**这些项目的源代码。
-- Bilibili-Evolved 为 MIT + 附加分发限制。Wumen 未复制代码或资源，因此附加限制不触发；如果未来复用，必须重新审查。
+- XIU2、WhiteSevs、AdGuard、uBlock Origin、uAssets 为 GPL-3.0；Wumen 为 AGPL-3.0-only，本次审计未发现引入这些项目的源代码。转换的选择器及其来源另列。
+- Bilibili-Evolved 为 MIT + 附加分发限制。本次记录区分了选择器转换和组件代码复用。完整脚本的分发条件需另行核对。
 - yawf 未声明许可证。Wumen 只观察“按结构化广告字段过滤”这一行为，未复制代码或规则文本。
 - EasyList China 采用 CC BY-SA 3.0 / GPL-3.0 双许可。转换后的少量选择器保留来源标注 `easylistchina@2cbb483`，并在第三方许可证文档中单独列明；不把上游规则宣称为 Wumen 原创。
 - 所有上游名称与商标归各自权利人所有。

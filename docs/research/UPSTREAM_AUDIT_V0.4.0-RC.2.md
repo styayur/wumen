@@ -4,7 +4,7 @@
 
 ## 范围
 
-本轮新增三类实现，按任务要求直接研究对应上游：
+本次核对三个站点的行为和一项架构设计：
 
 1. **RedNote 本地化路由与可逆登录弹窗**（P0）——研究 WaterEast 的 RedNote 专属脚本。
 2. **抖音精选播放器偏好**（P0）——研究 WhiteSevs 抖音优化。
@@ -23,7 +23,7 @@
 
 ## 固定快照与摘要
 
-原始文件在研究期间保存于 `docs/research/raw/v0.4.0-rc.2/`（本地快照，不随仓库分发），可按表内固定版本与获取路径重新取得。SHA-256 为完整摘要。
+原始文件在研究期间保存于 `docs/research/raw/v0.4.0-rc.2/`（本地快照，不随仓库分发），复核时请按下表查找对应版本，并用 SHA-256 核对取得的文件。只有版本号时，无法保证仍能下载相同字节。
 
 | 上游                         | 版本 / 提交                                                            | 许可证     | 文件                                                                         | SHA-256                                                            |
 | ---------------------------- | ---------------------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -121,11 +121,13 @@ Greasy Fork 483960，版本 2026.11.24，GPL-3.0-only。功能清单与本轮修
 ## 许可证结论
 
 - Wumen 仍为 AGPL-3.0-only；Preact 仍是唯一打包运行时依赖（MIT）。
-- 本轮参考的 MIT（Consent-O-Matic、Bilibili-Evolved、WaterEast）与 GPL-3.0（WhiteSevs）项目均未复制源代码，不产生新的分发义务。
-- Bilibili-Evolved 的附加分发限制未被触发（未复制代码或资源）。
+- 本次没有引入 Consent-O-Matic、WaterEast、WhiteSevs 或 Bilibili-Evolved 的源代码。许可范围按上表分别记录。
+- Bilibili-Evolved 另有附加分发条件，后续复用前应核对具体文件及分发方式。
 - 新增条目已同步到 [REFERENCES.md](../REFERENCES.md) 与 [THIRD_PARTY_LICENSES.md](../THIRD_PARTY_LICENSES.md)。
 
 ## 未完成与限制
+
+以下限制记录 rc.2 当时的取证情况。后来的[技术评审](MODERN_EXTENSION_TECHNOLOGY_REVIEW.md)补读了同一提交中的部分模块，仍需与完整脚本及真实页面验证分开。
 
 1. **WhiteSevs 完整源码未下载成功**（Greasy Fork / raw.githubusercontent SSL 错误、GitHub API 限流）。只固定了仓库提交与 `package.json` 版本；抖音脚本的 Greasy Fork 页面版本号未记录。标记为 `blocked`，不以 fixture 冒充。
 2. 小红书脚本未逐行研究，仅参考功能清单与公开描述。
