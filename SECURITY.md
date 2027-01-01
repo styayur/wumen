@@ -48,7 +48,7 @@ Wumen 不伪造身份、不伪造 Cookie、不修改服务端请求，也不声�
 
 ## 安全设计
 
-- 安装时只申请六个受支持站点的精确 host 权限；不使用 `<all_urls>`。
+- 0.8.0 和 0.9.0-alpha.1 覆盖 17 个站点，安装时声明 24 条主机匹配规则，其中 11 条同时匹配 HTTP 和 HTTPS。扩展还申请 `storage`、`activeTab` 和 `scripting`，不使用 `<all_urls>`。
 - 不申请 `cookies`、`history`、`tabs`、`webRequestBlocking` 或无关权限。
 - 不加载远程代码，不发起网络请求，不使用云端 AI 或远程规则下发。
 - DOM 修改可逆，暂停后恢复。

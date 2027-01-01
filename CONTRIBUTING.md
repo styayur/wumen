@@ -9,12 +9,14 @@
 - Chrome / Chromium >= 116
 
 ```sh
-pnpm install
+pnpm install --frozen-lockfile
 pnpm dev            # WXT 开发模式
 pnpm typecheck
 pnpm lint
+pnpm format:check
 pnpm test
 pnpm build
+pnpm audit:manifest
 ```
 
 E2E：
@@ -79,7 +81,7 @@ chore(deps): bump wxt
 - 是否突破安全边界。
 - 权限是否仍为最小集。
 - 测试是否覆盖暂停/恢复与动态内容。
-- 开发构建的 manifest 是否只包含 17 个适配器在审计清单中的 24 条 host 权限与静态 `content_scripts`，且不含测试消息或无关域名。
+- 发行构建的 `manifest.json` 是否仅声明所需的三项扩展权限，以及 17 个适配器对应的 24 条主机匹配规则。核对静态 `content_scripts` 的作用域，确认发行包不含测试消息或无关域名。
 - Gate 判定是否有单元/集成/E2E 证据，是否如实区分 `automated`、`live` 与 `manual`。
 
 原有六个平台仍需匿名人工验收。支持等级、单次健康和工程检查单独记录，见 [Resilience](docs/RESILIENCE.md)。缺少必要验收时保留预发布状态。
