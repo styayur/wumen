@@ -5,14 +5,14 @@
 真实公网页面 `https://www.douyin.com/jingxuan`，未登录，Playwright Chromium、独立临时配置，
 未复用日常浏览器资料、未提交凭证、未重放请求。
 
-发布构建（内容脚本 `a719c50f1de7febf607c4ef993046ef42f141214684a1aa91382a655119ed2aa`）2026-12-13 用同一脚本匿名复跑两次，均在 `player mount` 阶段被站点风控阻断（HTTP 200，`[data-e2e="feed-active-video"]` 内清屏控件 55 s 未出现），记为 **BLOCKED**，未采到换片样本、不计为通过。发布构建的换片逻辑由 [12 例 `FIXTURE_VERIFIED` 夹具矩阵](#五元表面身份的自动化回归) 在当前代码上确定验证。
+发布构建（内容脚本 `a719c50f1de7febf607c4ef993046ef42f141214684a1aa91382a655119ed2aa`）2026-12-13 用同一脚本匿名复跑两次，均在 `player mount` 阶段超时（HTTP 200，`[data-e2e="feed-active-video"]` 内清屏控件 55 s 未出现），记为 **BLOCKED**，未采到换片样本、不计为通过。发布构建的换片逻辑仅由 [12 例 `FIXTURE_VERIFIED` 夹具矩阵](#五元表面身份的自动化回归) 在当时的代码上验证。
 
 原始记录：候选 30 次采样 [douyin-v0.5.0-alpha.3-candidate.json](douyin-v0.5.0-alpha.3-candidate.json)，发布复测 [douyin-v0.5.0-alpha.3.json](douyin-v0.5.0-alpha.3.json)。
-运行命令：
+在对应历史版本的独立工作区运行。以下命令将新记录写到本地缓存，避免覆盖上面的发布复测记录。对照不同构建时请分别指定扩展目录和输出路径。
 
 ```sh
 node scripts/live-douyin-deep.mjs --extension=.output/chrome-mv3 \
-  --out=docs/testing/douyin-v0.5.0-alpha.3.json --switches=10
+  --out=.cache/recheck/douyin-v0.5.0-alpha.3.json --switches=10
 ```
 
 ## 结论
@@ -23,20 +23,20 @@ node scripts/live-douyin-deep.mjs --extension=.output/chrome-mv3 \
 `user`，随后三次换片与暂停恢复都保持 `user`，没有被写回默认值；暂停后运行时停止、
 扩展标记归零。以下一项缺少可信页面证据标记 **BLOCKED**：Gate 登录面板往返。BLOCKED 不计为 PASS。
 
-| 断言               | 结果         | 证据                                                           |
-| ------------------ | ------------ | -------------------------------------------------------------- |
-| HTTP 与内容脚本    | PASS         | 入口 200，内容脚本 SHA-256 等于生产构建，诊断 `errors` 全为 0  |
-| 10 次向下换片      | PASS         | 10/10 样本清屏开启、弹幕关闭，`affectedNative=0`               |
-| 10 次向上换片      | PASS         | 10/10 样本清屏开启、弹幕关闭                                   |
-| 滚轮换片           | PASS         | 新活动根出现，清屏与弹幕恢复为增强态                           |
-| 快速三连换片       | PASS         | 快速切换后仍为增强态，无旧任务写入                             |
-| 控件身份不跨片复用 | PASS         | 26 个不同视频源摘要，根/视频/控件节点身份均不同                |
-| 清屏用户选择保持   | PASS         | 手动关闭清屏后 `immersive=user`，后续换片不写回默认值          |
-| 弹幕用户选择保持   | **OBSERVED** | 手动打开弹幕后 `danmaku=user`，三次换片保持 `user`             |
-| 暂停停止运行       | PASS         | `running=false`，隐藏输入标记与所有者标记归零                  |
-| 恢复后保持用户选择 | PASS         | 恢复后 `immersive=user`、`danmaku=user`                        |
-| Gate 禁止时还原    | **BLOCKED**  | 点击页头登录未出现 `[id^="login-full-panel-"]`，Gate 仍为 none |
-| PageDown 换片      | NOT_EXECUTED | 页面未响应 PageDown，未把它算作通过或失败                      |
+| 断言               | 结果         | 证据                                                                   |
+| ------------------ | ------------ | ---------------------------------------------------------------------- |
+| HTTP 与内容脚本    | PASS         | 入口 200，内容脚本 SHA-256 对应候选构建 `feb47d`，诊断 `errors` 全为 0 |
+| 10 次向下换片      | PASS         | 10/10 样本清屏开启、弹幕关闭，`affectedNative=0`                       |
+| 10 次向上换片      | PASS         | 10/10 样本清屏开启、弹幕关闭                                           |
+| 滚轮换片           | PASS         | 新活动根出现，清屏与弹幕恢复为增强态                                   |
+| 快速三连换片       | PASS         | 快速切换后仍为增强态，无旧任务写入                                     |
+| 控件身份不跨片复用 | PASS         | 26 个不同视频源摘要，根/视频/控件节点身份均不同                        |
+| 清屏用户选择保持   | PASS         | 手动关闭清屏后 `immersive=user`，后续换片不写回默认值                  |
+| 弹幕用户选择保持   | **OBSERVED** | 手动打开弹幕后 `danmaku=user`，三次换片保持 `user`                     |
+| 暂停停止运行       | PASS         | `running=false`，隐藏输入标记与所有者标记归零                          |
+| 恢复后保持用户选择 | PASS         | 恢复后 `immersive=user`、`danmaku=user`                                |
+| Gate 禁止时还原    | **BLOCKED**  | 点击页头登录未出现 `[id^="login-full-panel-"]`，Gate 仍为 none         |
+| PageDown 换片      | NOT_EXECUTED | 页面未响应 PageDown，未把它算作通过或失败                              |
 
 弹幕用户选择在本轮取得 `user` 证据，不计入 BLOCKED；上一轮“登出态弹幕图标不可读”的
 窗口在本次布局可读，点击取反语义保留。Gate 往返仍无线上证据：页头登录入口点击后没有
