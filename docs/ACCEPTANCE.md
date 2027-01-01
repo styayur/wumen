@@ -1,6 +1,8 @@
 # 0.9.0 Continuity 验收与发行边界
 
-当前版本采用下方[个人维护发行](#个人维护发行)流程。首段仅记录历史授权。
+当前版本是 v0.9.0-alpha.1。下文的[个人维护发行](#个人维护发行)流程和 `--version=0.9.0` 命令用于未来的正式版。只有当源码版本、构建和验收材料都对应正式候选时，才可执行正式发行步骤。Alpha 不能生成正式验收清单。0.8.0 的授权已经失效。
+
+The [owner-maintained process](#个人维护发行) and `--version=0.9.0` commands below are for the future stable release. The current Alpha cannot produce a stable acceptance manifest or reuse the 0.8.0 exception.
 
 ## 仅限 0.8.0 的核心发行授权
 
@@ -8,13 +10,13 @@
 
 This exception applies only to the 0.8.0 core release. It waives independent approval and its receipt, manual and authorized signed-in evidence, and the minimum Stable site count. No such approval or human acceptance is claimed. All site ratings and automated checks remain in force. The archives are unsigned.
 
-[#12](https://github.com/styayur/wumen/pull/12) 的候选已被 [#13](https://github.com/styayur/wumen/pull/13) 的依赖和扫描更新取代。仅 [#14](https://github.com/styayur/wumen/pull/14) 从指定父提交 206afe5合并到主线的签名提交和两个指定目录摘要可使用此授权。校验器核对仓库与所有者 ID、合并者、PR 提交和主线文件树、当前默认分支及其全部必需检查。清单使用 `policy` 值 `autonomy-core-only-0.8.0`、空站点范围及 [本次明确列出的四项例外](../scripts/core-0.8.0.mjs)，保留所有 28 份自动化原始输入和五个归档相关摘要。不得生成虚假的审核 ID、签字或登录态报告。
+[#12](https://github.com/styayur/wumen/pull/12) 的候选已被 [#13](https://github.com/styayur/wumen/pull/13) 的依赖和扫描更新取代。仅 [#14](https://github.com/styayur/wumen/pull/14) 从指定父提交 `206afe5` 合并到主线的签名提交和两个指定目录摘要可使用此授权。校验器核对仓库与所有者 ID、合并者、PR 提交和主线文件树、当前默认分支及其全部必需检查。清单使用 `policy` 值 `autonomy-core-only-0.8.0`、空站点范围及 [本次明确列出的四项例外](../scripts/core-0.8.0.mjs)，保留所有 28 份自动化原始输入和五个归档相关摘要。不得生成虚假的审核 ID、签字或登录态报告。
 
 构建清单完成后，仓库所有者账号在该 PR 公开披露本次范围、主线 SHA 和清单 SHA-256。该记录是自动生成的发行信息，不是独立审批。将其评论 ID 存入 `core-record.txt`。校验器拒绝编辑过的记录、其他来源、错配摘要或过期输入。仅填写本地文件无法获得发行资格。合并提交一旦被取代，该授权自动失效。已发布的 0.8.0 核心版保留原始记录。
 
 ## 个人维护发行
 
-[验收工作台](WORKBENCH.md)按当前提交和两个生产构建组织人工流程。它提供独立的公开页面观察、验收资料整理和只读回执核对。工作台不能批准自己的测试，仍要求真实人工操作、符合标准的 Stable 站点及完整发行校验。
+[验收工作台](WORKBENCH.md)按当前提交和两个生产构建组织人工流程。它提供独立的公开页面观察、验收资料整理和只读回执核对。工作台不能批准自己的测试。仍须由本人实际验收，至少有一个经核实的 Stable 站点，并通过全部发行检查。
 
 常规发行可由所有者验收。清单使用 `reviewWaiver` 值 `owner-maintained`，`review` 仍指向对应合并 PR。省略 `reviewId`、`reviewer`、`policy` 和 `waivers`。所有者亲自核实以下第 4 步的两份真实报告，其中 reviewer 填写实际验收账号。第 6 步由所有者在原 PR 留下未编辑的 `Wumen owner acceptance <主线SHA> sha256:<acceptance.json原始摘要>`，保留评论 ID 和时间约束。校验器核对固定仓库和所有者的数字 ID、合并树及未解决的变更请求。证据不齐时保持阻断。该授权只免除第二维护者审批，原有站点级别、人工和登录态实测、安全审计、构建及性能门禁均保留。选择独立审核时仍执行下述原流程。
 
@@ -26,7 +28,7 @@ For an owner-maintained release, set `reviewWaiver` to `owner-maintained` and ke
 
 运行 `node scripts/interaction-invariants.mjs chromium .output/chrome-mv3 native-chromium.json`。为 chrome、msedge、firefox 分别使用对应的浏览器及构建目录。测试拦截所有页面请求，运行实际扩展，记录滚轮位移、表单提交、键盘焦点、账号入口、前进后退、动态控件、视频帧推进、音量、倍速、换片、全屏、验证控件命中和卸载。Chromium 系列另测站点暂停和恢复。真实站点证据单独保存在 `health.json`、`coverage.json` 与 `feature-support.json`。请求语言不保证页面实际采用该语言。
 
-升级、回滚使用新建配置目录，Chromium 系列通过 `scripts/upgrade-v2.mjs --channel=浏览器 --previous=旧目录 --candidate=新目录 --out=文件` 核对同一 ID 和设置。Firefox 用 `node scripts/firefox-transition.mjs 旧目录 新目录 文件` 实测 BiDi 临时替换。使用空白配置、全程拦截的页面及同 ID 同站点权限的测试夹具，在切换前写入设置，回滚后读回。旧版、当前版和回滚版本均直接加载未经修改的扩展目录。逐次核对知乎原生控件、Bilibili 暂停及抖音播放器偏好。此测试只涵盖该配置内的临时替换，商店签名、跨会话保存与商店更新仍需另验。
+升级、回滚使用新建配置目录，Chromium 系列通过 `node scripts/upgrade-v2.mjs --channel=浏览器 --previous=旧目录 --candidate=新目录 --out=文件` 核对同一 ID 和设置。Firefox 用 `node scripts/firefox-transition.mjs 旧目录 新目录 文件` 实测 BiDi 临时替换。使用空白配置、全程拦截的页面及同 ID 同站点权限的测试夹具，在切换前写入设置，回滚后读回。旧版、当前版和回滚版本均直接加载未经修改的扩展目录。逐次核对知乎原生控件、Bilibili 暂停及抖音播放器偏好。此测试只涵盖该配置内的临时替换，商店签名、跨会话保存与商店更新仍需另验。
 
 ## 先封存再核验
 

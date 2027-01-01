@@ -1,5 +1,9 @@
 # 路线图
 
+[v0.8.0](https://github.com/styayur/wumen/releases/tag/v0.8.0) 是稳定版，[v0.9.0-alpha.1](CONTINUITY.md) 供试用进度恢复与区域诊断。两版均有 17 个站点，4 个为 Beta，13 个为 Experimental。扩展的发行渠道与站点评级分开管理。
+
+下列阶段保留原计划和当时的验收状态。未勾选项不代表当前完全没有实现。例如，Firefox 已提供临时安装包，商店签名和跨会话更新仍需另验。现行发行要求见文末。
+
 ## Phase 0：工程基础
 
 - [x] Manifest V3 + WXT + TypeScript + Preact + pnpm。
@@ -93,7 +97,11 @@
 - [ ] Chrome Web Store 上架评估。
 - [ ] 长期兼容性监控与规则更新流程。
 
-## 发布门禁
+## 当前发行条件
+
+v0.8.0 的一次性授权已失效。正式版按[验收规则](ACCEPTANCE.md)核对主线、两种生产构建、站点健康、性能、人工和授权登录态实测、封存附件及真实回执。至少一个站点须经核定达到 Stable。两版的清单均限于 24 条主机匹配规则，详见[权限审计](../scripts/audit-manifest.mjs)。自动化维护的能力和限制见[维护边界](AUTONOMY.md)。
+
+### 早期六站阶段的发布门禁（历史记录）
 
 - 单元/集成/E2E 全部通过。
 - `pnpm audit:manifest` 通过：只允许六个受支持站点的静态内容脚本与 host 权限，拒绝 `<all_urls>`、无关域名、测试消息与远程代码。

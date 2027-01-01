@@ -2,6 +2,8 @@
 
 ## Continuity 回归
 
+以下步骤针对 v0.9.0-alpha.1。请先完成[本地检查](#本地检查)，再进行需要访问公开站点的观察。历史记录中的用例总数和测量结果只对应当时的提交。
+
 新增[匿名三态实测](testing/closure-continuity.md)、[首屏性能剖析及逐页原始指标](testing/startup-profile-v0.9.0.md)和[本人验收工作台](WORKBENCH.md)。工作台界面回归在 CI 中仅使用隔离预览。
 
 按[验收规则](ACCEPTANCE.md)构建干净的两个生产目录。在已安装 Playwright 浏览器的环境中执行以下额外观测。公开站点可能返回验证、空列表、原生遮罩或超时。仅记录实际观察到的步骤，真实登录和人工全屏按键另验。
@@ -15,32 +17,31 @@ node scripts/live-douyin-deep.mjs --extension=.output/chrome-mv3 --out=.cache/de
 
 使用相同浏览器、相同场景和新配置对比已核对摘要的 0.8.0 解包目录与当前构建。直接对照的 `scripts/lab/paired.mjs` 输出单独保存。原有三版对照、8 小时和 24 小时门禁继续执行。合成回放和原生浏览器夹具只用于可重复的交互断言。
 
-## 命令
+## 本地检查
+
+在项目根目录使用 Node.js 22.12 或更高版本，以及 `package.json` 指定的 pnpm。
 
 ```sh
-pnpm install
+pnpm install --frozen-lockfile
 pnpm typecheck
 pnpm lint
 pnpm format:check
-pnpm test           # 单元 + 集成（Vitest + jsdom）
-pnpm build          # 正式构建
-pnpm audit:manifest # 发行清单权限门禁
-pnpm test:e2e       # E2E（会先执行 E2E 构建，再运行 Playwright）
-node scripts/perf-stress.mjs --extension=.output/chrome-mv3 --label=v0.4.0-rc.1 --out=docs/testing/perf-v0.4.0-rc.1.json
-node scripts/soak-test.mjs --extension=.output/chrome-mv3 --label=v0.4.0-rc.1 --out=docs/testing/soak-v0.4.0-rc.1.json --minutes=15
-node scripts/live-smoke.mjs --extension=.output/chrome-mv3 --out=docs/testing/live-smoke.json --screenshots=docs/testing/screenshots
-```
-
-E2E 首次运行前需要安装浏览器：
-
-```sh
+pnpm test
+node --test tests/workbench.test.mjs
 pnpm exec playwright install chromium
+pnpm test:e2e
+pnpm build
+pnpm audit:manifest
+pnpm build:firefox
 ```
 
-本项目在本地可使用项目内缓存目录，避免污染系统盘：
+端到端测试会重写 Chromium 构建目录。即使测试中断，继续做性能、站点或发行检查前也要重新运行 `pnpm build` 和 `pnpm audit:manifest`。Firefox 另用 `pnpm build:firefox` 生成并审计。
+
+如果希望把浏览器缓存放在项目目录下，请在安装 Chromium 前设置路径，并在同一个终端中继续运行测试。
 
 ```sh
-PLAYWRIGHT_BROWSERS_PATH=.cache/ms-playwright pnpm exec playwright install chromium
+export PLAYWRIGHT_BROWSERS_PATH="$PWD/.cache/ms-playwright"
+pnpm exec playwright install chromium
 ```
 
 在仓库根目录打开 PowerShell。后续运行浏览器测试时，请在同一终端保留此变量。
@@ -48,6 +49,13 @@ PLAYWRIGHT_BROWSERS_PATH=.cache/ms-playwright pnpm exec playwright install chrom
 ```powershell
 $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $PWD ".cache/ms-playwright"
 pnpm exec playwright install chromium
+```
+
+以下两项可在生产构建上单独运行，结果只作短时对照。每次请为输出选择独立目录，保留已有的原始记录。
+
+```sh
+node scripts/perf-stress.mjs --extension=.output/chrome-mv3 --label=local --out=.cache/local/perf.json
+node scripts/soak-test.mjs --extension=.output/chrome-mv3 --label=local --out=.cache/local/soak.json --minutes=15
 ```
 
 ## 测试层级
@@ -76,18 +84,20 @@ pnpm exec playwright install chromium
 - RedNote：独立规则目录、登录容器与遮罩、App 推广、笔记正文保留、复制恢复、暂停清理。
 - 抖音：侧栏广告 iframe、播放器与视频信息保留；精选播放器偏好（清屏开、弹幕关、状态优先、单次点击、用户选择记忆、未登录输入隐藏）。
 - Bilibili：登录弹窗、App 引导、广告卡片、跟踪运营卡、播放器/弹幕/评论保留；首页直播卡与侧栏直播推荐独立过滤，直播页与播放器不处理。
-- RedNote 本地化：`/zh` 路由归一化、无关闭控件弹窗的 Gate 回退隐藏与 dispose 还原、滚动锁恢复。
+- RedNote 本地化：`/zh` 路由归一化。带可用输入框的原生登录表单须保留，焦点和页面滚动锁另由 E2E 核对。
 - 微博：结构化广告字段、正文保护、`/newlogin` 限制路由。
 - 延迟渲染：初始化后插入的遮罩仍会被处理。
 - 规则目录一致性：每个站点规则 ID 唯一、平台匹配、来源与版本完整。
 
-当前单元 + 集成共 **172 项通过**。Vitest 使用顺序文件执行（`fileParallelism: false`），避免 Windows 上并发 jsdom worker 启动超时；每个文件仍保持独立环境。
+[v0.4.0-rc.2](testing/acceptance-2026-12-11-v0.4.0-rc.2.md) 的单元与集成测试共 **172 项通过**。当前数量以 `pnpm test` 为准。Vitest 使用顺序文件执行（`fileParallelism: false`），避免 Windows 上并发 jsdom worker 启动超时；每个文件仍保持独立环境。
 
 ### E2E（Playwright）
 
-E2E 使用 `WUMEN_E2E=1` 构建。构建仍包含正式的六站点静态内容脚本与 host 权限，额外编译 `wumen:e2e-simulate-permission-removal` 消息；正式构建不包含该消息。原生权限弹窗无法被 Playwright 自动化，因此外部撤销用该测试消息触发与生产相同的停用路径。
+E2E 使用 `WUMEN_E2E=1` 构建。构建仍包含与生产版相同的 17 站静态内容脚本和 24 条主机匹配规则，额外编译 `wumen:e2e-simulate-permission-removal` 消息；正式构建不包含该消息。原生权限弹窗无法被 Playwright 自动化，因此外部撤销用该测试消息触发与生产相同的停用路径。
 
-E2E 覆盖（28 项）：
+当前场景见 [extension.spec.ts](../tests/e2e/extension.spec.ts) 及同目录下的访问边界、连续性和韧性测试。运行 `pnpm exec playwright test --list` 可以列出测试，不会启动浏览器。
+
+以下 28 项记录 v0.4.0-rc.2 的 E2E 覆盖范围。第 25、26 项中的弹窗和滚动预期只适用于旧版。当前版本要求保留可交互的原生表单、输入焦点和站点自己的滚动锁。
 
 1. 全新安装、无 Popup/欢迎页：知乎自动增强，登录遮罩、广告、App 提示被隐藏，普通推广内容保留，复制恢复，诊断为运行且 URL 脱敏。
 2. 小红书默认自动增强，只隐藏自身登录遮罩。
@@ -135,32 +145,28 @@ E2E 使用 `context.route` 将真实域名映射到 `tests/fixtures` 中的静�
 
 v0.4.0 关键结果：六个场景耗时 330ms / 1401ms / 2886ms / 2098ms / 3211ms / 415ms，长任务 0 个；诊断 `gate` 正常求值（`deciding`，`pageType: article`，`content: partial`，`confidence: high`，`no-gate`）；规则耗时 p50 0.6ms、p95 1.0ms、max 1.5ms，优于 v0.3.0-rc.1 的 p50 0.7ms、p95 1.2ms、max 1.7ms。
 
-长期运行：
-
-```sh
-node scripts/soak-test.mjs --extension=.output/chrome-mv3 --label=v0.4.0-rc.1 --out=docs/testing/soak-v0.4.0-rc.1.json --minutes=15
-```
+#### 历史长测结果
 
 15 分钟 soak 覆盖连续插入、虚拟列表复用、SPA 导航、动态模态与多标签页，采样堆内存、脚本/任务耗时、Observer/Listener 数量与长任务。v0.4.0 实际运行 15.02 分钟、449 轮、31 次采样：长任务 133 个（合计 7658ms，最大 116ms），堆增长 669,980 字节，Observer 1、Listener 11，无运行时错误。v0.3.0-rc.2 的 30 分钟对照为长任务 1674 个（合计 115,368ms，最大 173ms）、堆增长 1,048,148 字节；折算每分钟约 8.9 个 vs 55.8 个。时长不同，结论仅限原始观测对照。结果写入 `docs/testing/soak-v0.4.0-rc.1.json`。
 
 ### 发行资产校验
 
-`scripts/release-verify.mjs` 只使用从 GitHub Release 下载的归档，独立重算 SHA-256，并在全新配置中安装、在 v0.2.0-rc.1 配置上原位升级。v0.4.0-rc.2 结果 **44/44 通过**：全新安装 13 个 origin 全部授权；RedNote 默认页与 `/zh` 首页/详情自动增强、可逆弹窗隐藏、滚动释放、正文复制；抖音 `/jingxuan` 清屏开/弹幕关、未登录输入隐藏；Bilibili 首页直播卡过滤且普通卡保留；验证码说明层、暂停隐藏与恢复重现通过；升级后 manifest 为 `0.4.0`，v1 设置迁移为 v2，暂停与自定义开关保留，遗留动态脚本被清理，旧授权覆盖 12 个既有 origin。原始数据见 `docs/testing/release-verify-v0.4.0-rc.2.json`。v0.4.0-rc.1 的历史结果 37/37 见 `docs/testing/release-verify-v0.4.0-rc.1.json`。
+当前脚本区分封存样本、候选和公开下载，请按[验收说明](ACCEPTANCE.md)指定版本与目录。以下旧版结果来自 GitHub Release 下载的归档，独立重算 SHA-256，并在全新配置中安装、在 v0.2.0-rc.1 配置上原位升级。v0.4.0-rc.2 结果 **44/44 通过**：全新安装 13 个 origin 全部授权；RedNote 默认页与 `/zh` 首页/详情自动增强、可逆弹窗隐藏、滚动释放、正文复制；抖音 `/jingxuan` 清屏开/弹幕关、未登录输入隐藏；Bilibili 首页直播卡过滤且普通卡保留；验证码说明层、暂停隐藏与恢复重现通过；升级后 manifest 为 `0.4.0`，v1 设置迁移为 v2，暂停与自定义开关保留，遗留动态脚本被清理，旧授权覆盖 12 个既有 origin。原始数据见 `docs/testing/release-verify-v0.4.0-rc.2.json`。v0.4.0-rc.1 的历史结果 37/37 见 `docs/testing/release-verify-v0.4.0-rc.1.json`。
 
 ### 真实平台验收
 
-`scripts/live-smoke.mjs` 使用全新持久化配置、未登录状态、正式构建，依次访问六个平台并记录 HTTP 状态、最终 URL、是否注入、隐藏标记数、自有样式、限制信号、诊断与截图。
+`scripts/live-smoke.mjs` 使用全新持久化配置、未登录状态、正式构建，依次访问原五站（不含 RedNote），记录 HTTP 状态、最终 URL、是否注入、隐藏标记数、自有样式、限制信号、诊断与截图。
 
 v0.4.0 本轮**没有**重跑该脚本。此前的 v0.3.0 结果为：Bilibili `live: running`；知乎、小红书、抖音、微博 `live: restricted`。RedNote 在 v0.4.0 为未观测。上述 v0.3.0 结果不能当作 v0.4.0 的真实平台通过证据。
 
-必须在未登录状态下人工执行，并单独记录：
+以下是匿名人工检查的基本步骤。登录态另用获授权的独立临时配置，用[验收工作台](WORKBENCH.md)分别记录。
 
-1. 使用干净 Chromium 配置安装发行 ZIP 或加载 `.output/chrome-mv3`。
+1. 先校验并解压发行 ZIP，再用全新的 Chromium 配置加载解压目录或 `.output/chrome-mv3`。
 2. 不登录任何账号，访问平台首页与至少一篇内容页。
 3. 确认安装授权后自动增强，无需逐站点点击。
 4. 检查登录遮罩、广告、App 提示、正文可读性与复制。
 5. 暂停增强，确认页面恢复。
-6. 记录截图、页面 URL（去除敏感 query）与结果。
+6. 记录站点、检查步骤和结果。截图与完整网址仅限必要的本地排查。不要将私人链接、截图、页面内容或账号信息放入仓库、公开评论或验收报告。
 
 验收状态模型：
 
@@ -174,6 +180,8 @@ v0.4.0 本轮**没有**重跑该脚本。此前的 v0.3.0 结果为：Bilibili `
 2026-12-11 的 v0.3.0 结果：Bilibili 为 `live: running`；知乎、小红书、抖音、微博为 `live: restricted`；RedNote 当时未支持。全部平台 `manual: not_executed`。v0.4.0 没有重跑公网 smoke，RedNote `live` 为未观测。
 
 ## 证据
+
+当前 `extension.spec.ts` 的指定截图写入 `.cache/alpha2-screenshots/`。以下列表中的截图与 JSON 为仓库保留的历史材料。公网脚本 `live-smoke.mjs` 需要指定截图目录和报告路径，请为两者选择新的本地目录，不要覆盖历史文件。
 
 - 自动化 E2E 截图：`docs/testing/screenshots/automated-*.png`（含 `automated-rednote*.png`）
 - 真实公网截图：`docs/testing/screenshots/live-*.png`（v0.3.0）
@@ -189,4 +197,4 @@ v0.4.0 本轮**没有**重跑该脚本。此前的 v0.3.0 结果为：Bilibili `
 
 `.github/workflows/ci.yml` 包含 lint、format、typecheck、单元/集成、正式构建、`audit:manifest`、E2E 与依赖审计；`.github/workflows/codeql.yml` 运行 CodeQL。
 
-E2E 在 Linux 无头 Chromium 中运行，使用 Playwright 的 Chromium 通道。真实平台验收不进入 CI，也不能由 CI 结果替代。
+E2E 在 Linux 无头 Chromium 中运行，使用 Playwright 的 Chromium 通道。[站点健康工作流](../.github/workflows/site-health.yml)另行收集匿名观察。两类自动化结果都不能替代人工验收。

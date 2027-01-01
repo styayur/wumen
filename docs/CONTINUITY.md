@@ -6,7 +6,7 @@
 
 在支持的公开页面打开扩展，顶部开关只影响当前站点，底部开关暂停或恢复整个扩展。要登录，直接使用站点的原生登录按钮。账号输入框、支付、验证、地区和会员限制都应保留。页面恢复公开内容后，扩展按新页面重新判断。
 
-在 **i → 功能设置** 中，可为抖音、Bilibili、TikTok、YouTube 和知乎开启「保持播放与阅读进度」。升级后该项默认关闭，原有抖音清屏与弹幕偏好仍单独控制。站点重建播放器时，扩展只对能够确认是同一媒体的单个播放器尝试恢复。多视频、画中画、全屏、受限内容或刚发生用户操作时会让行。它不会主动取消静音或提高音量。
+在 [v0.9.0-alpha.1](https://github.com/styayur/wumen/releases/tag/v0.9.0-alpha.1) 的 **i → 功能开关** 中，可为抖音、Bilibili、TikTok、YouTube 和知乎开启「保持播放与阅读进度」。升级后该项默认关闭，原有抖音清屏与弹幕偏好仍单独控制。站点重建播放器时，扩展只对能够确认是同一媒体的单个播放器尝试恢复。多视频、画中画、全屏、受限内容或刚发生用户操作时会让行。它不会主动取消静音或提高音量。
 
 在 **i → 诊断** 查看当前页面及各区域。作品已显示而分页要求登录时，已有作品继续保留，下一页由站点处理。没有显示内容可能是加载慢、列表为空或布局变化，不能单凭空白判断需要登录。关闭功能或暂停站点可停止增强。暂停会撤销仍由扩展持有的页面标记。平台处理过的原生点击无法撤回。
 
@@ -14,7 +14,7 @@
 
 The top switch pauses the current site. The bottom switch pauses the extension everywhere without resetting individual choices. Use the site's own sign-in controls. Account forms, verification, subscriptions and geographic limits remain under site control.
 
-Open **i → Feature settings** to enable **Keep playback and reading position** for a supported site. It starts off, including after an upgrade. Douyin clear-screen and danmaku settings stay separate. A single replacement player must match the old media before Wumen can recover a reset position. Newer user choices, fullscreen, picture-in-picture, multiple players and access checks take priority. The extension never increases volume or unmutes a video.
+In [v0.9.0-alpha.1](https://github.com/styayur/wumen/releases/tag/v0.9.0-alpha.1), visit Zhihu, Bilibili, Douyin, TikTok or YouTube. Open **i → Features** to enable **Keep playback and reading position** for that site. Recovery uses only the current page’s memory and stops when you navigate away. It starts off, including after an upgrade. Douyin clear-screen and danmaku settings stay separate. A single replacement player must match the old media before Wumen can recover a reset position. Newer user choices, fullscreen, picture-in-picture, multiple players and access checks take priority. The extension never increases volume or unmutes a video.
 
 Open **i → Diagnostics** to inspect the current page and its regions. If the next page requires an account, the visible works remain available. A blank list alone cannot establish a login requirement. Turn off continuity or pause the site to stop enhancements. Pausing removes changes still owned by Wumen. A native click already handled by the site cannot be undone.
 

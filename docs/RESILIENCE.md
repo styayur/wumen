@@ -1,12 +1,12 @@
 # Resilience development preview · 韧性开发预览
 
-The published alpha.3 archive covers six sites. The development build adds 11 experimental profiles. A healthy sample covers one browser session and one route. It does not establish complete site support or approval for release.
+This preview compares v0.5.0-alpha.3 (six sites) with v0.6.0-dev.3 (11 additional experimental profiles). Both v0.8.0 and v0.9.0-alpha.1 now cover 17 sites. Use the [current acceptance procedure](ACCEPTANCE.md) for release decisions. A healthy sample covers one browser session and one route. It does not establish complete site support or approval for release.
 
-已发布的 alpha.3 覆盖原有六站。开发版新增 11 个实验性配置。健康状态描述单次匿名浏览的指定路径。网站可能按网络、时段、语言或实验分组返回不同页面。
+本页对照 v0.5.0-alpha.3 的原有六站和 v0.6.0-dev.3 新增的 11 个实验性配置。v0.8.0 和 v0.9.0-alpha.1 都已覆盖这 17 个站点。健康状态描述单次匿名浏览的指定路径。网站可能按网络、时段、语言或实验分组返回不同页面。
 
 ## dev.3 验收方式
 
-本页记录开发线的样本边界。原六站的历史记录见[支持矩阵](SITE_SUPPORT.md)，本轮结果按构建单独保存。支持等级在扩展信息页和 [发行清单](../scripts/site-support.json) 中逐站核对。
+以下命令、版本号和样本只用于回顾当时的开发线。不要用当前工作区生成的包复现旧版摘要。原六站的历史记录见[支持矩阵](SITE_SUPPORT.md)，本轮结果按构建单独保存。支持等级在扩展信息页和 [发行清单](../scripts/site-support.json) 中逐站核对。
 
 - 单独记录 `siteGate` 和 `releaseGate`。所有入口须有对应的、七天内同一生产构建的记录。样本缺失和报告重复拦截验收，运行异常、登录入口丢失、回滚失败、预算或漂移暂停不受站点等级豁免。
 - Stable 要求有效真实样本，Beta 的 DEGRADED 也会阻断。实验站和不可用站的外部阻断、未验证结果保留为观察项。Threads 的多语言静态、布局、原生登录和独立无弹窗对照仍属专门回归检查。常规发行至少要求一个已审查 Stable 站点。[0.8.0 核心版](ACCEPTANCE.md)获得一次性范围豁免。
@@ -21,7 +21,7 @@ The published alpha.3 archive covers six sites. The development build adds 11 ex
 
 The offline `node scripts/browser-smoke.mjs chrome msedge firefox chromium` check uses temporary profiles and a local fixture. To collect public entry observations, explicitly set `PUBLIC_ENTRIES` to the health report directory, choose `PROBE_LOCALE` and `PROBE_VIEWPORT` (desktop or compact) and run the same command. It samples the public Threads, Bilibili and LinkedIn entries with the extension enabled. A positive observation means the content was hit-testable, the entry visible and governance markers present. The browser's requested locale can differ from the document language.
 
-用 `node scripts/acceptance-matrix.mjs REPORT_DIR CHROMIUM_BUILD FIREFOX_BUILD` 汇总。按浏览器、包哈希和视口分别计数。入口观测不填充详情、开关对照或发行验收。受限页面、无推广、交互未确认和未采样各自保留。
+用 `node scripts/acceptance-matrix.mjs REPORT_DIR CHROMIUM_BUILD FIREFOX_BUILD` 汇总。传入实际的两个构建目录。按浏览器、包哈希和视口分别计数。入口观测不填充详情、开关对照或发行验收。受限页面、无推广、交互未确认和未采样各自保留。
 
 ## 规则执行与边界
 
@@ -87,5 +87,5 @@ The development build checks public content, a separate promotional message, act
 - `node scripts/domain-coverage.mjs` 核对 17 个入口与清单，记录十个别名在空白浏览器中的最终主机。COVERED 仅代表清单已授权目标主机。REVIEW 提示人工审查，脚本不扩充权限。
 - `node scripts/promotion-stress.mjs` 在隔离浏览器中运行离线卡片变异和路由切换，采集固定空闲状态下的堆、DOM 和资源计数。对旧构建附加 `--baseline`。
 - 运行 `.github/workflows/site-health.yml` 中的各组检查后执行 `pnpm release:gate`。中文独立样本设置 `STATIC_ONLY=1`、`PROBE_LOCALE=zh-CN`、`HEALTH_OUT=.cache/health/isolated` 并执行 `node scripts/site-health.mjs threads`。此时原生 Esc 关闭欢迎弹窗，验证没有弹窗和遮挡时仍能独立清除推广。
-- 发行检查要求七天内的同一生产内容脚本、英文全站和三组本地化 Meta 样本、独立 Threads 样本、两种配色偏好、正文保留、布局、恢复和导航。0.6.0 发行包验证会用解压后的脚本再次核对。健康任务的报告模式只保存阻断原因，不能据此认定具备发行资格。登录态、安全、性能等其他验收仍需另行通过。
+- 发行检查要求七天内的同一生产内容脚本、英文全站和三组本地化 Meta 样本、独立 Threads 样本、两种配色偏好、正文保留、布局、恢复和导航。0.6.0 开发包的验证流程还会用解压后的脚本再次核对。健康任务的报告模式只保存阻断原因，不能据此认定具备发行资格。登录态、安全、性能等其他验收仍需另行通过。
 - 自治开发版将自动回退限定在单条已审核的 Threads 标题。需要独立复现、同一构建的完整证据、变异测试和四语言复测。缺少历史版本、候选失败、已有草稿或仓库未授权时不生成 PR。详见[维护边界](AUTONOMY.md)。

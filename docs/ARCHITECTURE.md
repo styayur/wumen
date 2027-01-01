@@ -12,11 +12,11 @@ Wumen 是一个 Manifest V3 扩展，采用「本地优先 + 精确站点授权 
 
 目标：
 
-- 安装并允许六个受支持站点的访问后，自动增强，无需逐站点击。
+- 安装后在已授权且启用的站点自动运行，无需逐站点击。
 - 在用户授权范围内，移除登录遮罩、广告和 App 引导等干扰元素。
 - 判断站点在阻止什么、内容是否真的可用，并在无法访问时如实说明，不伪造成功。
-- 所有 DOM 修改可逆；暂停或撤销权限后恢复原始页面。
-- 只申请六个受支持站点的访问，不使用 `<all_urls>`。
+- 暂停或撤销权限后，撤回仍由扩展控制的 DOM 标记和样式。网站已处理的点击无法回滚。
+- 只申请 17 个受支持站点的访问，不使用 `<all_urls>`。
 - 规则与判定可审查、可测试、可逐步扩展。
 
 非目标：
@@ -38,6 +38,8 @@ src/
 ├─ core/
 │  ├─ adapter-manager/       # 适配器基类、页面作用域与规则协调
 │  ├─ page-context/          # 路由分类与页面 DOM 锚点
+│  ├─ content/               # 按区域检查页面内容
+│  ├─ continuity/            # 同一路由内的播放和阅读进度恢复
 │  ├─ observation/           # 文档共享观察器与变更批次
 │  ├─ runtime/               # 资源作用域、计数与任务调度
 │  ├─ rule-spec/             # 可校验规则规格与旧规则适配
@@ -49,8 +51,7 @@ src/
 │  └─ settings/              # 设置归一化、v1→v2 迁移与持久化
 ├─ adapters/                 # 各平台规则、GateProfile 与适配器
 ├─ shared/                   # 类型、常量、i18n、站点注册表、消息协议、上游清单
-├─ assets/                   # 图标源文件
-└─ styles/                   # 预留的共享样式
+└─ assets/                   # 图标源文件
 ```
 
 ## 权限模型
@@ -60,24 +61,24 @@ src/
 - `storage`：保存本地设置。
 - `scripting`：在已授权站点按需补注入。
 - `activeTab`：用户点击扩展时访问当前标签页。
-- 六个受支持站点的 host 访问。
+- 17 个站点的主机访问权限。
 
-站点访问通过 manifest 的 `host_permissions` 声明，沿用 rc.2 的 [十三条精确匹配](../src/shared/sites.ts)，不新增权限。alpha.1 不引入 CSS 规则后端或 DNR；既有基于 DOM 所有权标记的样式仍保留。
+站点访问通过 manifest 的 `host_permissions` 声明，v0.8.0 和 v0.9.0-alpha.1 都使用 [24 条匹配规则](../scripts/audit-manifest.mjs)，包括[原六站](../src/shared/sites.ts)的 13 条和[其他 11 站](../src/shared/social-sites.ts)的 11 条 HTTPS 规则。
 
-RedNote 不使用通配子域，也不申请 API、CDN、登录跳转或 Cookie 域名。**不包含** `<all_urls>`、`cookies`、`history`、`tabs` 或其他无关权限。内容脚本通过静态 `content_scripts` 在六个站点以 `document_start`、`all_frames: false` 运行，因此安装并授权后无需逐站点点击。
+RedNote 不使用通配子域，也不申请 API、CDN、登录跳转或 Cookie 域名。**不包含** `<all_urls>`、`cookies`、`history`、`tabs` 或其他无关权限。内容脚本通过静态 `content_scripts` 在已授权站点以 `document_start`、`all_frames: false` 运行，因此安装并授权后无需逐站点点击。
 
 首次安装：
 
-1. Chrome 在安装提示中展示六个站点的访问范围，由用户确认。
-2. 设置默认所有站点 `enabled: true`，推荐内容过滤为 `false`。
+1. Chrome 在安装提示中展示站点访问范围，由用户确认。
+2. 设置默认所有站点 `enabled: true`，普通推荐过滤和进度恢复均默认关闭。
 3. 用户访问受支持站点时，静态内容脚本自动启动并应用规则。
-4. 若权限缺失，内容脚本不运行；Popup 显示「需要权限」而不是成功。
+4. 若权限缺失，内容脚本不运行；Popup 显示「缺少浏览器访问权限」而不是成功。
 
 撤销权限或暂停遵循单一职责链：
 
-1. Popup 暂停时先写入该站点 `enabled: false`，再通知当前标签页 dispose；撤销权限时调用 `chrome.permissions.remove`。
-2. 用户从 Chrome 扩展管理页撤销时，后台 `permissions.onRemoved` 把被移除的 origins 映射为站点，只有在 `permissions.contains` 确认已不再持有时才停用，避免部分移除或 API 异常造成误伤。
-3. 停用会写入显式设置并广播 `wumen:site-disabled`；每个内容脚本只处理与自身站点匹配的消息，其他平台保持运行。
+1. Popup 暂停时先写入该站点 `enabled: false`，再通过后台向当前标签页发送 `wumen:pause`，停止适配器但保留消息监听。暂停不会撤销浏览器授权。
+2. 用户从 Chrome 扩展管理页撤销时，后台 `permissions.onRemoved` 把被移除的 origins 映射为站点，当 `permissions.contains` 确认该站点不再具备全部所需权限时停用。
+3. 停用会写入显式设置并广播 `wumen:site-disabled`；收到与自身站点匹配消息的内容脚本调用 `dispose()`，其他站点保持运行。
 4. 浏览器启动与扩展安装时，`reconcileSettingsWithPermissions` 把「已启用但权限缺失」的残留状态修复为停用。
 5. 重新授权只恢复权限，不自动开启增强；用户必须再次开启。静态脚本可能在重新授权后的下一次页面加载运行，但设置中的显式停用优先。
 
@@ -93,8 +94,8 @@ RedNote 不使用通配子域，也不申请 API、CDN、登录跳转或 Cookie 
 
 - 读取设置，站点启用且权限存在时创建适配器。
 - 监听 `chrome.storage.onChanged`：暂停即销毁适配器，功能开关变化即重建。
-- 监听 `popstate` 与 Navigation API，在 SPA 路由变化后立即重放规则，并在 300ms、1000ms 再次重放，覆盖延迟渲染；导航离开站点时销毁适配器，返回站点后重新创建。
-- 响应 `ping`、`get-diagnostics`、`refresh`、`dispose`、`site-disabled` 消息。
+- 通过 `watchRoutes` 跟踪单页应用中的地址变化。确认站内导航后切换路由或重新应用规则。准备离开站点时暂停适配器，导航失败或返回后按设置恢复。
+- 响应 `ping`、`get-diagnostics`、`refresh`、`pause`、`dispose`、`site-disabled` 消息。
 
 生命周期约束：
 
@@ -106,12 +107,12 @@ RedNote 不使用通配子域，也不申请 API、CDN、登录跳转或 Cookie 
 
 ## 适配器与规则引擎
 
-每个平台实现一个 `SiteAdapter`（当前统一继承 `BaseAdapter`）：
+旧六站各自实现 `SiteAdapter` 并继承 `BaseAdapter`。其他 11 站通过共享的 `BaseAdapter` 处理公开内容上的可选提示。
 
-- 持有 `SiteDefinition`、规则表、`GateProfile` 与环境（document、features、当前 URL）。
-- `initialize()` 创建 `RuleEngine`，应用一次规则并启动 `MutationObserver`，随后创建 `GateController` 并启动首次判定。
-- Observer 只关心 `childList` 与必要的 `class` / `id` / `hidden` / `aria-hidden` 变化，忽略自身写入的节点与样式，120ms 防抖后重放规则，并通过 `gate.requestEvaluation()` 请求判定。
-- `dispose()` 断开 Observer、清理定时器、销毁 Gate 控制器并按 ledger 恢复自己仍拥有的修改。
+- 持有 `SiteDefinition`、规则表、可选的 `GateProfile` 与环境（document、features、当前 URL）。
+- 初始化时创建 `RuleEngine`。配置了访问判定的适配器先启动 `GateController`，再依据判定结果执行规则。
+- 适配器订阅共享观察器，跟踪节点、文本和规则所需的属性变化。常规批次合并等待 120 毫秒，后台标签页的非首次变更等待 500 毫秒，首次出现 body 时立即调度。
+- `dispose()` 取消订阅、清理定时器、销毁 Gate 控制器并按 ledger 恢复自己仍拥有的修改。
 
 规则是纯数据：
 
@@ -120,6 +121,7 @@ interface Rule {
   id: string;
   platform: SiteId;
   feature: FeatureId;
+  description: string;
   selector: string;
   action: RuleAction;
   confidence: 'high' | 'medium' | 'low';
@@ -131,6 +133,7 @@ interface Rule {
   guard?: {
     requireAny?: string[];
     requireLoginSignal?: boolean;
+    destination?: 'bilibili-commercial' | 'ad-tracker';
     maxMatches?: number;
     protect?: string[];
   };
@@ -147,13 +150,13 @@ interface Rule {
 - `removeOverlay` 可同时设置 `data-wumen-scroll` 恢复滚动。
 - `restoreCopy` / `restoreSelection` 写入 `data-wumen-copy`，并在 `window` 捕获阶段拦截目标区域内的 `copy`、`cut`、`selectstart`、`dragstart` 事件。
 - `filterSponsoredContent` 仅在元素文本命中 `textPatterns` 时隐藏，并保护正文/播放器容器。
-- `requireAny` 要求页面同时存在登录锚点；`requireLoginSignal` 要求元素自身或内部具备登录语义；`maxMatches` 防止选择器异常扩大；`protect` 保证正文、播放器、评论与图片查看器不被隐藏。
+- `requireAny` 要求页面至少命中一个指定选择器；`requireLoginSignal` 要求元素自身或内部具备登录语义；`maxMatches` 防止选择器异常扩大；`protect` 保证正文、播放器、评论与图片查看器不被隐藏。
 - 页面级登录模态不会自动把无关模态认定为登录遮罩；遮罩必须自身包含登录证据，或与页面登录模态共同出现且没有正文/播放器。
 - 零命中不是错误；规则命中异常扩大时整条规则降级为不执行。
 
 ## Gate Intelligence
 
-Gate Intelligence 位于规则引擎之后，独立回答「站点在阻止什么」「内容是否可用」「如何如实说明」。详细设计见 [GATE_INTELLIGENCE.md](GATE_INTELLIGENCE.md)。
+Gate Intelligence 在规则修改页面前采集证据，独立回答「站点在阻止什么」「内容是否可用」「如何如实说明」。详细设计见 [GATE_INTELLIGENCE.md](GATE_INTELLIGENCE.md)。
 
 ```text
 GateController
@@ -165,8 +168,8 @@ GateController
 ```
 
 - 判定不依据单个 DOM 节点，也不依赖通用文案；文案只佐证平台声明容器。
-- 硬限制只有在内容为 `empty` 且置信度为 `high` 时才覆盖页面；`unknown` 不提示，`partial` 视为可用。
-- 软登录恢复只点击平台登录容器内的原生关闭控件，关闭后延迟 450ms 重查，每个访问片段最多两次。
+- 硬限制只有在内容为 `empty`、置信度为 `high` 且不会挡住原生表单或操作入口时才考虑显示说明；`unknown` 不提示，`partial` 视为可用。
+- 可选登录提示优先通过原生控件关闭。找不到可用控件时，只有通过保护检查才可临时隐藏提示。处理后等待 450 毫秒重查，每个访问片段最多尝试两次。
 - 用户主动登录（适配器登录意图窗口）时策略提前返回，不关闭登录界面。
 - 求值采用最早截止时间 debounce，持续 DOM 变异不会无限推迟判定；SPA 路由变化会重置访问片段并等待稳定窗口。
 - Restricted View 使用 Shadow DOM，单句、全屏、浅底，不删除原页面 DOM；暂停、路由变化或内容恢复时移除。
@@ -191,9 +194,9 @@ GateController
 - 强限制文案（验证码、安全验证、网络风险等）。
 - 限制路径（`signin`、`login`、`website-login/error`、`captcha` 等）。
 
-Popup 状态严格区分：`running`、`paused`、`permission-missing`、`restricted`、`not-running`、`adapter-error`、`unsupported`。`restricted` 由 Gate 判定得出：硬限制、内容为空且置信度足够。状态不根据样式表存在或隐藏数量推断成功；必须同时满足适配器运行、无错误、页面未被限制。
+Popup 状态严格区分：`running`、`paused`、`permission-missing`、`restricted`、`not-running`、`adapter-error`、`unsupported`。对接入 Gate 的站点，强制登录面板或已显示的受限说明都可以产生 `restricted` 状态。原生登录面板不应被说明层遮挡。状态不根据样式表存在或隐藏数量推断成功；必须同时满足适配器运行、无错误、页面未被限制。
 
-诊断仅包含：站点 ID、适配器版本、是否运行、Observer 状态、执行次数、最近执行时间、规则命中数、降级数、错误与性能指标。Gate 诊断额外包含阶段、类型、内容可用性、置信度、脱敏证据 token、策略动作与原因、说明层状态、用户意图与恢复次数。URL 经 `sanitizeUrl` 处理，仅保留 origin 与 pathname；错误信息压缩空白并截断到 240 字符。不包含 Cookie、Token、账号或正文。
+诊断包括页面与区域状态、播放器偏好、站点 ID、适配器版本、是否运行、Observer 状态、执行次数、最近执行时间、规则命中数、降级数、错误与性能指标。Gate 诊断额外包含阶段、类型、内容可用性、置信度、脱敏证据 token、策略动作与原因、说明层状态、用户意图与恢复次数。`sanitizeUrl` 只保留来源和少量允许的路径，其他路径写作 `/…`。错误信息经过过滤，每条最多保留 240 个字符。复制的报告只列错误数量，分享前请阅读[隐私说明](PRIVACY.md)。
 
 ## 设置存储
 
@@ -211,24 +214,27 @@ Popup 状态严格区分：`running`、`paused`、`permission-missing`、`restri
         "app-prompt": true,
         "copy": true,
         "video": true,
-        "recommend": false
+        "recommend": false,
+        "live": true,
+        "player": true,
+        "continuity": false
       }
     }
   }
 }
 ```
 
-读取时逐字段归一化：类型不符回退默认值，未知站点被丢弃，新增功能自动补默认值。v1 数据在首次读取时复制到 v2，显式 `enabled: false` 保留；v1 键不删除，便于回滚。推荐内容过滤默认关闭。
+读取时逐字段归一化：类型不符回退默认值，未知站点被丢弃，新增功能自动补默认值。v1 数据在首次读取时复制到 v2，显式 `enabled: false` 保留；v1 键不删除，便于回滚。全局暂停写入 `globallyEnabled: false`，恢复全局开关后移除该字段。
 
 ## 构建模式
 
-- `pnpm build`：正式构建。包含六个站点的静态 `content_scripts` 与精确 `host_permissions`；不包含 E2E 模拟消息。
+- `pnpm build`：正式构建。包含 17 个站点的静态 `content_scripts` 与精确 `host_permissions`；不包含 E2E 模拟消息。
 - `WUMEN_E2E=1 pnpm build`（`pnpm build:e2e`）：测试构建。额外编译 `wumen:e2e-simulate-permission-removal` 消息，用于触发与生产相同的撤销路径。该消息在正式构建中不存在。
-- `pnpm audit:manifest`：检查发行清单只包含六个站点、三个必需权限、单一内容脚本；拒绝 `<all_urls>`、无关域名、测试消息与远程代码。
+- `pnpm audit:manifest`：检查发行清单只包含 24 条站点匹配规则、三个必需权限、单一内容脚本；拒绝 `<all_urls>`、无关域名、测试消息与远程代码。
 
 ## 版本与兼容
 
-- `manifest.version`：`0.4.0`。
+- `manifest.version` 在 v0.8.0 为 `0.8.0`，在 v0.9.0-alpha.1 为 `0.8.0.1`。
 - 设置 schema：`2`，读取时兼容 schema 1。
-- 适配器与规则独立版本号，当前均为 `0.4.0`。
-- 最低 Chrome 版本：`116`（依赖 MV3、静态内容脚本与相关 API 行为）。
+- 适配器与规则独立版本号，具体见站点注册表与各站规则。
+- 两个版本的安装包均要求 Chrome 或 Edge 116 及以上，Firefox 临时安装要求 140 及以上。

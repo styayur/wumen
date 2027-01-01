@@ -9,7 +9,7 @@
 - `experimental` 代表规则覆盖有限，信息页标明实验性。
 - `unavailable` 表示长期无法提供可验证支持。一次网络错误不会自动改变支持等级。
 
-下方记录原有六站的历史验收。开发版另外配置 11 个实验性站点，请查阅[当前站点矩阵和限制](RESILIENCE.md)。没有站点完成全部稳定版验收。
+下方记录原有六站的历史验收。v0.8.0 和 v0.9.0-alpha.1 另有 11 个实验性站点，请查阅[开发期逐站观察和限制](RESILIENCE.md)。没有站点完成全部稳定版验收。
 
 [发行策略清单](../scripts/site-support.json) 与扩展逐站对比。当前保留 4 个 Beta 和 13 个 Experimental。没有把一次 HEALTHY 自动升级为 Stable。LinkedIn 的英文、简中、繁中、日语邀请仅在已审核的组织或帖子结构、另有登录入口、表单折叠且未操作时生效。新结构撤销该规则，保留原生页面。
 
@@ -32,6 +32,8 @@
 
 ## 权限范围
 
+v0.8.0 和 v0.9.0-alpha.1 各声明 24 条主机规则。下表列出原六站，其中 RedNote 的两个主机只匹配 HTTPS，其他五站的 11 条规则同时匹配 HTTP 和 HTTPS。另 11 站各限一个 HTTPS 主机，详见[完整授权清单](../scripts/audit-manifest.mjs)。若升级时浏览器提示新增站点，请先逐项核对。
+
 自 v0.3.0-rc.2 起，host 权限不再使用 `*://*.域名/*` 通配子域，而是逐平台声明实际存在用户网页的 origin。子域 API、CDN 与登录跳转域不在注入范围内。旧版本（v0.1.0-rc.1 至 v0.3.0-rc.1）授予的通配授权在浏览器语义上覆盖新的精确 origin，升级后无需重新授权，`permissions.contains` 与设置对账均按覆盖关系判断。
 
 | 平台     | 保留的 match patterns                              | 不注入的域名（示例）                                                                       | 权限用途                                         | 兼容性影响                         |
@@ -47,7 +49,9 @@ RedNote 的权限范围是 v0.4.0 新增，精确到两个 origin；它不继承
 
 收窄不改变任何已支持页面的行为：所有适配器规则的作用域名都在保留列表内。从 Chrome 扩展管理页按站点撤销访问时，收窄后的 origin 与旧通配授权都会触发相同的停用与恢复流程。
 
-## 支持矩阵
+## 原六站的功能范围
+
+v0.9.0-alpha.1 还可在知乎、抖音、Bilibili、TikTok 和 YouTube 启用[进度恢复](CONTINUITY.md)。该功能默认关闭，不能替代网站的播放授权。
 
 | 平台     | 优先级 | 状态         | 访问判定 | 免登录遮罩 | 广告/推广 | App 提示 | 复制恢复 | 视频增强 | 推荐过滤 / 直播过滤 / 播放器偏好          |
 | -------- | ------ | ------------ | -------- | ---------- | --------- | -------- | -------- | -------- | ----------------------------------------- |
@@ -77,7 +81,7 @@ RedNote 的权限范围是 v0.4.0 新增，精确到两个 origin；它不继承
 ### 小红书
 
 - 登录容器：`.login-container`、`.login-modal`；遮罩 `.reds-mask`、`.login-mask` 仅在登录容器存在且具备登录证据时处理。
-- 登录/风控错误页：`/website-login/error` 等路径与「网络存在风险」文案会报告为 `restricted`，不伪装成功。
+- 登录/风控错误页：`/website-login/error` 等路径与风险提示只提供判断依据。是否显示受限说明还取决于内容和原生操作入口。
 - App 提示：`.download-app`、`.open-app`、`.download-btn` 及同类名。
 - 推广笔记：类名含 `sponsored` / `commercial` / `note-ad` 且文本包含推广标识；笔记正文受保护。
 - 正文复制：`.note-content`、`.note-text`、`.note-detail .desc`、`.note-scroller .desc`；不再处理任意 `.desc`。
@@ -92,7 +96,7 @@ RedNote 使用独立 `SiteId`、独立适配器与独立 GateProfile；它与小
 - 推广笔记：类名含 `sponsored` / `commercial` / `note-ad` 且文本包含推广标识；笔记正文受保护。
 - 正文复制：`.note-content`、`.note-text`、`.note-detail .desc`。
 - 内容探针：笔记文本 ≥ 20 字或已解码图片 ≥ 1；信息流有效卡片 ≥ 2。
-- 真实公网：v0.4.0 本轮未执行 smoke，`live` 为未观测；自动化只达到 fixture 级证据。
+- 真实公网：v0.4.0 当时未执行公网检查，`live` 为未观测；自动化只达到 fixture 级证据。
 
 ### 抖音
 
@@ -113,7 +117,7 @@ RedNote 使用独立 `SiteId`、独立适配器与独立 GateProfile；它与小
 
 ### 微博
 
-- 登录弹窗：`#pl_login_form`、`.login-popup`、`.layer_login`、`[class*="loginLayer"]`；`/newlogin` 等限制路由优先报告为 `restricted`。
+- 登录弹窗：`#pl_login_form`、`.login-popup`、`.layer_login`、`[class*="loginLayer"]`；`/newlogin` 等限制路由仍保留可用的原生登录表单。
 - 结构化广告：`[action-type="feed_list_ad"]`、`[adid]`、`[mark="ads"]`、`.wb-ad`、`div[feedtype="ad"]`、`div[ad-data]`、`.con_ad`、`.UG_bn_a`、`.pic_ad`、`a[action-type="realtimehot_ad"]`、`.wbpro-ad-tag`。
 - App 提示：`[class*="app-download"]`、`.m-app-download`、`[class*="openApp"]`。
 - 正文复制：`.detail_wbtext`、`.WB_text`、`.weibo-text`；信息流正文受保护。
@@ -126,14 +130,16 @@ RedNote 使用独立 `SiteId`、独立适配器与独立 GateProfile；它与小
 - 静态过滤列表中的选择器可能被站点复用到正常内容；Wumen 通过登录证据、命中上限与正文/播放器保护降低误伤，但不能覆盖所有页面变体。
 - 登录遮罩移除仅影响前端展示，不能替代服务端鉴权，也不改变账号可访问的内容。
 - 不处理验证码、付费墙、DRM、地区限制或年龄限制；这些情况由 Gate Intelligence 识别并如实说明，不尝试绕过。
-- 知乎、小红书、抖音、微博的未登录公网观测被阻断，相关规则只有 fixture 与自动化证据，不能写成真实平台人工通过。
+- v0.3.0 对知乎、小红书、抖音、微博的未登录公网观测被阻断，相关规则只有 fixture 与自动化证据，不能写成真实平台人工通过。
 - RedNote 在 v0.4.0 未执行真实公网 smoke；其 `live` 为未观测，`manual` 为未执行。
-- v0.4.0 没有重跑五个既有平台的公网 smoke；文中的 `live` 结果均来自 v0.3.0，不能当作 v0.4.0 通过证据。
+- v0.4.0 没有重跑五个既有平台的公网 smoke；v0.3.0 的观测与 rc.2 局部观察分列记录，不能当作 v0.4.0 通过证据。
 - `all_frames: false`，跨域 iframe 内的限制不参与判定。
 
 ## 新增站点
 
-新增站点需要：
+新增前先确认站点采用独立适配器还是共用提示处理。后者由 [social-sites.ts](../src/shared/social-sites.ts) 定义站点标识和公开内容依据，适配器工厂按 `semanticPrompts` 选择共享实现。两类站点都要核对[站点评级](../scripts/site-support.json)、权限范围、保护条件和测试覆盖。
+
+新增独立适配器时需要完成以下工作。
 
 1. 在 `src/shared/sites.ts` 注册域名与精确 host 权限范围。
 2. 在 `src/shared/types.ts` 增加 `SiteId`。
@@ -142,6 +148,6 @@ RedNote 使用独立 `SiteId`、独立适配器与独立 GateProfile；它与小
 5. 在 `src/adapters/index.ts` 注册。
 6. 添加单元/集成测试与 fixture；在 `scripts/audit-manifest.mjs` 与 E2E 路由中同步 origin。
 7. 记录规则来源、置信度、上游固定提交与副作用。
-8. 更新本文档、`docs/research/UPSTREAM_AUDIT_V0.4.0.md`（或新版本增量审计）与 `CHANGELOG.md`。
+8. 更新本文档和 `CHANGELOG.md`。新增来源另写对应版本的增量审计，保留旧版结论。
 
 不得为新增站点扩大 `<all_urls>` 或追加与功能无关的权限；不得复用其他站点的登录容器或路由来冒充独立适配。
