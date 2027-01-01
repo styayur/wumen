@@ -8,7 +8,7 @@ v0.9.0 的 [Continuity 研究与独立实现对照](research/CONTINUITY.md) 跟�
 
 ## 固定快照
 
-| 项目                                                                            | 固定提交                                   | 许可证                                  | 参考内容                                     | 使用方式                          |
+| 项目                                                                            | 固定提交或版本                             | 许可证                                  | 参考内容                                     | 使用方式                          |
 | ------------------------------------------------------------------------------- | ------------------------------------------ | --------------------------------------- | -------------------------------------------- | --------------------------------- |
 | [margbug01/MyDouyin](https://github.com/margbug01/MyDouyin)                     | `a5d903455dc38e27b69a3eed75770f7507faf189` | Apache-2.0                              | 能力声明、作品分页、播放恢复与测试           | 仅参考设计，未复制代码或规则      |
 | [XIU2/UserScript](https://github.com/XIU2/UserScript)                           | `8ef9d3eb59974a9341ebf1b76a5f655ad266ec23` | GPL-3.0                                 | 知乎登录弹窗检测与关闭                       | 行为参考，未复制代码              |
@@ -26,8 +26,8 @@ v0.9.0 的 [Continuity 研究与独立实现对照](research/CONTINUITY.md) 跟�
 
 - Wumen 采用 AGPL-3.0-only。
 - GPL-3.0 项目与本项目同为 copyleft，但本项目未包含其源代码。
-- Bilibili-Evolved 的附加分发限制针对其内容再分发；Wumen 未复制其代码或资源，因此不触发。若未来复用，必须先完成许可证审查。
-- Consent-O-Matic（MIT）与 WaterEast RedNote 脚本（MIT）只作为架构/行为参考，未复制代码，不产生新的分发义务。
+- Bilibili-Evolved 的 MIT 许可证附有再分发限制。上表区分了选择器转换、行为参考和源代码复用。Wumen 保留了选择器来源标注，未复制该项目的代码或资源。若扩大复用范围，必须先完成许可证审查。
+- Consent-O-Matic（MIT）与 WaterEast RedNote 脚本（MIT）只作为架构/行为参考，未复制代码。
 - yawf 无许可证，因此只观察行为，不复制代码、选择器或规则文本。
 - EasyList China 采用 CC BY-SA 3.0 / GPL-3.0 双许可；转换后的选择器保留 `easylistchina@2cbb483` 来源标注，并在 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) 中单独声明。若未来直接复用源代码，必须重新审查并更新本文档与第三方许可证清单。
 
@@ -42,9 +42,9 @@ v0.9.0 的 [Continuity 研究与独立实现对照](research/CONTINUITY.md) 跟�
 - Playwright：https://playwright.dev/
 - Vitest：https://vitest.dev/
 
-## 平台页面
+## 原六站的页面来源
 
-规则依据以下公开页面的 DOM 行为观察（不包含登录后内容）：
+原六站规则依据以下公开页面的 DOM 行为观察（不包含登录后内容）。另 11 个实验站点的主机和公开内容依据见[站点配置](../src/shared/social-sites.ts)。
 
 - 知乎：https://www.zhihu.com/
 - 小红书：https://www.xiaohongshu.com/

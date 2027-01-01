@@ -1,5 +1,7 @@
 # Wumen 验收工作台 · Owner review
 
+当前的 v0.9.0-alpha.1 可用于试走验收流程。工作台不会给预发行版生成正式验收清单。正式版须在最终主线上重新验收，不能沿用 Alpha 的勾选或构建摘要。
+
 ## Windows 11 与 PowerShell 7
 
 在准备好的正式验收目录双击 [Wumen-Review.cmd](../Wumen-Review.cmd)。也可在仓库根目录运行 `pnpm review` 或 `node scripts/workbench/index.mjs`。不要在个人浏览器中打开脚本目录里的 HTML 文件。新电脑需要 Git、Node.js 22.12 或更高、仓库指定的 pnpm、GitHub CLI、Python 和 Playwright Chromium。首次从源码使用时先构建两个生产目录。
@@ -12,7 +14,7 @@ pnpm build:firefox
 pnpm review
 ```
 
-正式发行使用干净主线。E2E 构建后必须重新生成生产版。工作台只操作当前仓库的本地文件，默认验收目录为 `.cache/health`，遵循 `HEALTH_OUT`。建议每个主线提交使用独立工作区，保留旧目录及其原始时间。不要手动更换摘要或拼接长测数据。
+正式发行使用干净主线。E2E 构建后必须重新生成生产版。工作台默认将验收材料保存在 `.cache/health`，可通过 `HEALTH_OUT` 另选目录。临时浏览器配置存放在系统临时目录。自动检查会访问指定的公开站点，发行核验会读取 GitHub。建议每个主线提交使用独立工作区，保留旧目录及其原始时间。不要手动更换摘要或拼接长测数据。
 
 ## 一次真实验收
 
@@ -34,8 +36,8 @@ pnpm review
 
 ## English
 
-Double-click **Wumen-Review.cmd** in a prepared Windows checkout, or run `pnpm review` after the build steps above. Use **Review → Release checks** to inspect commit and build identity, outstanding items and local file locations. Review each site in a fresh temporary Chromium profile. Anonymous checks run in a separate browser and never mark human checks complete.
+Double-click **Wumen-Review.cmd** in a prepared Windows checkout, or run `pnpm review` after the build steps above. Select **Release checks** and expand **Version, builds and files** to verify the commit, build identities and local file locations. The workbench contacts public sites for checks and reads GitHub for release verification. Browser profiles live in the system temporary directory. Review each site in a fresh temporary Chromium profile. Anonymous checks run in a separate browser and never mark human checks complete.
 
 Open **Signed out** to review public access, search, navigation, keyboard behavior, restoration and genuine restrictions. Check media controls, fullscreen and preferences on video sites. Only the authorized owner may start **Signed in**, sign in on the site, verify session continuity and sign out. The review window does not inspect the human browser. Close all test windows and confirm each decision yourself. Failed, skipped and expired steps need another review. Export creates a Chinese summary.
 
-Once both reports, Stable status, the complete test evidence and sealed archives qualify, use **Prepare manifest**. Inspect the exact bytes before posting the generated receipt yourself on the merged PR. The workbench reads GitHub to authenticate the receipt and invokes the existing release checks. It never posts approval or publishes assets.
+The workbench blocks **Prepare manifest** for prereleases such as v0.9.0-alpha.1. Repeat the checks on the final main commit. Once both reports, at least one reviewed Stable site, the complete test evidence and sealed archives qualify, use **Prepare manifest**. Inspect the exact bytes before posting the generated receipt yourself on the merged PR. The workbench reads GitHub to authenticate the receipt and invokes the existing release checks. It never posts approval or publishes assets.
